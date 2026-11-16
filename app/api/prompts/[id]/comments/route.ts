@@ -1,0 +1,220 @@
+import { NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { comments, notifications, activities } from "@/db/schema";
+import { eq, sql } from "drizzle-orm";
+import { getCurrentUser, getRequestLang, errText, refreshBadges } from "@/lib/server-user";
+import { toIso } from "@/lib/queries";
+
+export const dynamic = "force-dynamic";
+
+type Params = { params: Promise<{ id: string }> };
+
+interface CommentRow {
+  id: string;
+  parent_id: string | null;
+  body: string;
+  mentions: string[];
+  author_email: string;
+  author_name: string;
+  created_at: Date;
+  edited_at: Date | null;
+}
+
+async function loadThread(promptId: string, viewerEmail: string | null) {
+  const rows = await db.execute<{
+    id: string;
+    parent_id: string | null;
+    body: string;
+    mentions: string[];
+    author_email: string;
+    author_name: string;
+    created_at: Date;
+    edited_at: Date | null;
+    reactions: { emoji: string; users: string[] }[];
+  }>(sql`
+    SELECT c.id, c.parent_id, c.body, c.mentions, c.author_email, c.author_name, c.created_at, c.edited_at,
+      COALESCE(
+        (SELECT json_agg(json_build_object('emoji', x.emoji, 'users', x.users))
+         FROM (
+           SELECT cr.emoji, array_agg(cr.user_email ORDER BY cr.user_email) AS users
+           FROM comment_reactions cr WHERE cr.comment_id = c.id GROUP BY cr.emoji
+         ) x),
+        '[]'::json
+      ) AS reactions
+    FROM comments c
+    WHERE c.prompt_id = ${promptId}
+    ORDER BY c.created_at ASC
+  `);
+
+  const map = new Map<
+    string,
+    {
+      id: string;
+      parentId: string | null;
+      body: string;
+      mentions: string[];
+      authorEmail: string;
+      authorName: string;
+      createdAt: string;
+      editedAt: string | null;
+      isMine: boolean;
+      reactions: { emoji: string; count: number; mine: boolean }[];
+      replies: unknown[];
+    }
+  >();
+  for (const r of rows.rows) {
+    map.set(r.id, {
+      id: r.id,
+      parentId: r.parent_id,
+      body: r.body,
+      mentions: r.mentions ?? [],
+      authorEmail: r.author_email,
+      authorName: r.author_name,
+      createdAt: toIso(r.created_at),
+      editedAt: r.edited_at ? toIso(r.edited_at) : null,
+      isMine: viewerEmail === r.author_email,
+      reactions: (r.reactions ?? []).map((x) => ({
+        emoji: x.emoji,
+        count: x.users.length,
+        mine: viewerEmail !== null && x.users.includes(viewerEmail),
+      })),
+      replies: [],
+    });
+  }
+  const roots: unknown[] = [];
+  for (const c of map.values()) {
+    if (c.parentId && map.has(c.parentId)) map.get(c.parentId)!.replies.push(c);
+    else roots.push(c);
+  }
+  return roots;
+}
+
+export async function GET(req: Request, { params }: Params) {
+  const { id } = await params;
+  const user = await getCurrentUser(req);
+  const roots = await loadThread(id, user?.email ?? null);
+  return NextResponse.json({ comments: roots }, { headers: { "cache-control": "no-store" } });
+}
+
+interface CommentBody {
+  body?: string;
+  parentId?: string | null;
+  mentions?: string[];
+}
+
+export async function POST(req: Request, { params }: Params) {
+  const { id } = await params;
+  const user = await getCurrentUser(req);
+  if (!user) return NextResponse.json({ error: errText(req, "Connectez-vous pour commenter.", "Sign in to comment.") }, { status: 401 });
+  const b = (await req.json()) as CommentBody;
+  const body = (b.body ?? "").trim();
+  if (!body) return NextResponse.json({ error: errText(req, "Le commentaire ne peut pas être vide.", "Comment cannot be empty.") }, { status: 400 });
+  if (body.length > 1500) return NextResponse.json({ error: errText(req, "Le commentaire est trop long (1500 caractères max).", "Comment is too long (1500 max).") }, { status: 400 });
+
+  // extract @mentions
+  const mentions = Array.from(body.matchAll(/@([a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+|[\wÀ-ÿ'-]+)/g))
+    .map((m) => m[1])
+    .slice(0, 5);
+
+  // a reply must target an existing comment of the same prompt
+  let parentAuthorEmail: string | null = null;
+  let parentId: string | null = null;
+  if (b.parentId) {
+    if (!/^[0-9a-f-]{36}$/i.test(b.parentId)) {
+      return NextResponse.json({ error: errText(req, "Commentaire introuvable.", "Comment not found.") }, { status: 404 });
+    }
+    const parent = await db.execute<{ author_email: string }>(
+      sql`SELECT author_email FROM comments WHERE id = ${b.parentId}::uuid AND prompt_id = ${id}`,
+    );
+    if (!parent.rows[0]) {
+      return NextResponse.json({ error: errText(req, "Le commentaire auquel vous répondez n'existe plus.", "The comment you are replying to no longer exists.") }, { status: 404 });
+    }
+    parentAuthorEmail = parent.rows[0].author_email;
+    parentId = b.parentId;
+  }
+
+  const [row] = await db
+    .insert(comments)
+    .values({
+      promptId: id,
+      parentId,
+      body,
+      mentions,
+      authorEmail: user.email,
+      authorName: user.name,
+    })
+    .returning({ id: comments.id });
+
+  await db.insert(activities).values({
+    type: "comment",
+    actorEmail: user.email,
+    actorName: user.name,
+    promptId: id,
+    promptTitle: "",
+    detail: b.parentId ? "replied to a comment" : "commented on a prompt",
+  });
+
+  // notify mentioned users + prompt author
+  const [promptRow] = await db.execute<{ author_email: string; title: string }>(
+    sql`SELECT author_email, title FROM prompts WHERE id = ${id}`,
+  ).then((r) => r.rows);
+  const lang = getRequestLang(req);
+  if (promptRow) {
+    // one notification per person and comment: reply > prompt author > mention
+    const notified = new Set<string>([user.email]);
+    if (parentAuthorEmail && !notified.has(parentAuthorEmail)) {
+      notified.add(parentAuthorEmail);
+      await db.insert(notifications).values({
+        userEmail: parentAuthorEmail,
+        type: "comment",
+        title: lang === "fr" ? `${user.name} a répondu à votre commentaire` : `${user.name} replied to your comment`,
+        body:
+          lang === "fr"
+            ? `${promptRow.title} — « ${body.slice(0, 80)} »`
+            : `${promptRow.title} — “${body.slice(0, 80)}”`,
+        promptId: id,
+      });
+    }
+    if (!notified.has(promptRow.author_email)) {
+      notified.add(promptRow.author_email);
+      await db.insert(notifications).values({
+        userEmail: promptRow.author_email,
+        type: "comment",
+        title: lang === "fr" ? `${user.name} a commenté votre prompt` : `${user.name} commented on your prompt`,
+        body:
+          lang === "fr"
+            ? `${promptRow.title} — « ${body.slice(0, 80)} »`
+            : `${promptRow.title} — “${body.slice(0, 80)}”`,
+        promptId: id,
+      });
+    }
+    // resolve mentions to real profiles by name or email prefix
+    if (mentions.length > 0) {
+      const mentioned = await db.execute<{ email: string }>(sql`
+        SELECT email FROM profiles
+        WHERE ${sql.join(
+          mentions.map((m) => sql`lower(name) LIKE ${`%${m.toLowerCase()}%`} OR lower(split_part(email, '@', 1)) = ${m.toLowerCase()}`),
+          sql` OR `,
+        )}
+      `);
+      for (const m of mentioned.rows) {
+        if (!notified.has(m.email)) {
+          notified.add(m.email);
+          await db.insert(notifications).values({
+            userEmail: m.email,
+            type: "mention",
+            title: lang === "fr" ? `${user.name} vous a mentionné` : `${user.name} mentioned you`,
+            body: lang === "fr" ? `« ${body.slice(0, 90)} »` : `“${body.slice(0, 90)}”`,
+            promptId: id,
+          });
+        }
+      }
+    }
+  }
+
+  // badge: comments count towards "Knowledge Builder"
+  await refreshBadges(user.email, { lang });
+
+  const roots = await loadThread(id, user.email);
+  return NextResponse.json({ ok: true, comments: roots }, { status: 201 });
+}

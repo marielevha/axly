@@ -1,0 +1,153 @@
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { is } from 'drizzle-orm';
+import { PgTable, getTableConfig, PgDialect } from 'drizzle-orm/pg-core';
+import * as schema from '@/db/schema';
+
+const quote = (name: string): string => `"${name.replaceAll('"', '""')}"`;
+const jsonColumns = new Set<string>();
+const booleanColumns = new Set<string>(['active', 'always', 'hasAccess', 'has_access', 'isDefault', 'is_default', 'access_set']);
+const defaults = new Map<string, Map<string, string>>();
+
+/** SQL compatibility is confined here; the original PostgreSQL schema stays authoritative. */
+export function sqliteSql(source: string): string {
+  return source
+    .replace(/\bnow\(\)\s*-\s*interval\s*'(\d+) days'/gi, "strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-$1 days')")
+    .replace(/([\w.]+)\s*\+\s*make_interval\(days\s*=>\s*(\$\d+)::int\)/gi, "strftime('%Y-%m-%dT%H:%M:%fZ', $1, '+' || $2 || ' days')")
+    .replace(/\(([\w.]+) AT TIME ZONE 'UTC'\)::date/gi, 'date($1)')
+    .replace(/FROM generate_series\(date_trunc\('day', now\(\)\) - (\$\d+)::interval, date_trunc\('day', now\(\)\), '1 day'\) AS d\(day\)/gi,
+      "FROM (WITH RECURSIVE days(day) AS (SELECT date('now', '-' || $1) UNION ALL SELECT date(day, '+1 day') FROM days WHERE day < date('now')) SELECT day FROM days) d")
+    .replace(/date_trunc\('day',\s*([\w.]+)\)/gi, 'date($1)')
+    .replace(/to_char\(([^,]+),\s*'YYYY-MM-DD'\)/gi, 'date($1)')
+    .replace(/::float\b/gi, '*1.0')
+    .replace(/::(?:uuid|int|integer|text|timestamptz|jsonb|json|date|boolean)(?:\[\])?/gi, '')
+    .replace(/\bILIKE\b/gi, 'LIKE')
+    .replace(/\bjson_agg\(/gi, 'json_group_array(')
+    .replace(/\barray_agg\(/gi, 'json_group_array(')
+    .replace(/\bjson_build_object\(/gi, 'json_object(')
+    .replace(/'users',\s*x\.users/gi, "'users', json(x.users)")
+    .replace(/trim\(both '-' from (regexp_replace\(lower\([\w.]+\), '[^']+', '[^']+', '[^']+'\))\)/gi, "trim($1, '-')")
+    .replace(/\bconcat\(/gi, 'pg_concat(')
+    .replace(/\bchar_length\(/gi, 'length(')
+    .replace(/\bbtrim\(/gi, 'trim(');
+}
+
+export class SqlitePool {
+  readonly database: DatabaseSync;
+  constructor(filename = process.env.SQLITE_PATH ?? '.data/axly.sqlite') {
+    // Runtime database files must not be bundled into a deployment artifact.
+    const path = filename === ':memory:' ? filename : resolve(/* turbopackIgnore: true */ filename);
+    if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
+    this.database = new DatabaseSync(path);
+    this.database.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
+    this.database.function('gen_random_uuid', () => randomUUID());
+    this.database.function('now', () => new Date().toISOString());
+    this.database.function('pg_concat', { varargs: true }, (...args) => args.map(v => v ?? '').join(''));
+    this.database.function('concat_ws', { varargs: true }, (separator, ...args) => args.filter(v => v !== null).join(String(separator)));
+    this.database.function('regexp_replace', { varargs: true }, (value, pattern, replacement, flags) => String(value).replace(new RegExp(String(pattern), String(flags ?? '')), String(replacement)));
+    this.initializeSchema();
+  }
+
+  private initializeSchema(): void {
+    const dialect = new PgDialect();
+    for (const value of Object.values(schema)) {
+      if (!is(value, PgTable)) continue;
+      const table = getTableConfig(value);
+      const columnDefaults = new Map<string, string>();
+      defaults.set(table.name, columnDefaults);
+      const columns = table.columns.map(column => {
+        if (column.dataType === 'json') jsonColumns.add(column.name);
+        if (column.dataType === 'boolean') booleanColumns.add(column.name);
+        const type = ['number', 'boolean'].includes(column.dataType) ? 'REAL' : 'TEXT';
+        let defaultSql = '';
+        if (column.default !== undefined) {
+          const v = column.default;
+          defaultSql = typeof v === 'object' && v !== null && 'queryChunks' in v
+            ? sqliteSql(dialect.sqlToQuery(v as Parameters<PgDialect['sqlToQuery']>[0]).sql)
+            : typeof v === 'boolean' ? String(Number(v))
+            : typeof v === 'number' ? String(v)
+            : `'${(typeof v === 'object' ? JSON.stringify(v) : String(v)).replaceAll("'", "''")}'`;
+        }
+        columnDefaults.set(column.name, defaultSql || 'NULL');
+        return `${quote(column.name)} ${type}${column.primary ? ' PRIMARY KEY' : ''}${column.notNull ? ' NOT NULL' : ''}${defaultSql ? ` DEFAULT (${defaultSql})` : ''}`;
+      });
+      for (const fk of table.foreignKeys) {
+        const ref = fk.reference();
+        columns.push(`FOREIGN KEY (${ref.columns.map(c => quote(c.name)).join(',')}) REFERENCES ${quote(getTableConfig(ref.foreignTable).name)} (${ref.foreignColumns.map(c => quote(c.name)).join(',')}) ON DELETE ${fk.onDelete ?? 'NO ACTION'}`);
+      }
+      this.database.exec(`CREATE TABLE IF NOT EXISTS ${quote(table.name)} (${columns.join(',')})`);
+      for (const index of table.indexes) {
+        const config = index.config;
+        const names = config.columns.map(c => 'name' in c ? quote(String(c.name)) : '').filter(Boolean);
+        if (names.length) this.database.exec(`CREATE ${config.unique ? 'UNIQUE ' : ''}INDEX IF NOT EXISTS ${quote(config.name!)} ON ${quote(table.name)} (${names.join(',')})`);
+      }
+    }
+  }
+
+  private insertDefaults(sql: string): string {
+    const match = sql.match(/^insert into "([^"]+)" \(([^)]+)\) values /i);
+    if (!match) return sql;
+    const cols = match[2].split(',').map(c => c.trim().replaceAll('"', ''));
+    const defs = defaults.get(match[1]);
+    let depth = 0, column = 0, quoted = false;
+    const prefix = sql.slice(0, match[0].length);
+    let rest = '';
+    const tail = sql.slice(prefix.length);
+    for (let i = 0; i < tail.length; i++) {
+      const c = tail[i];
+      if (c === "'") { if (quoted && tail[i + 1] === "'") { rest += "''"; i++; continue; } quoted = !quoted; }
+      if (!quoted) {
+        if (c === '(') { if (depth === 0) column = 0; depth++; }
+        if (c === ')') depth--;
+        if (c === ',' && depth === 1) column++;
+        if (depth === 1 && tail.slice(i).match(/^default\b/i)) { rest += `(${defs?.get(cols[column]) ?? 'NULL'})`; i += 6; continue; }
+      }
+      rest += c;
+    }
+    return prefix + rest;
+  }
+
+  async query(config: string | { text: string; rowMode?: string }, values: unknown[] = []) {
+    const original = typeof config === 'string' ? config : config.text;
+    let sql = this.insertDefaults(sqliteSql(original));
+    // PostgreSQL's authz schema uses idempotent ALTERs; SQLite checks its catalog instead.
+    if (!values.length && sql.includes(';')) {
+      for (const part of sql.split(';').map(s => s.replace(/--[^\n]*/g, '').trim()).filter(Boolean)) {
+        const alter = part.match(/^ALTER TABLE (\w+) ADD COLUMN IF NOT EXISTS (\w+) (.+)$/is);
+        if (alter) {
+          const cols = this.database.prepare(`PRAGMA table_info(${quote(alter[1])})`).all();
+          if (!cols.some(c => c.name === alter[2])) this.database.exec(`ALTER TABLE ${quote(alter[1])} ADD COLUMN ${quote(alter[2])} ${alter[3]}`);
+        } else this.database.exec(part.replace(/DEFAULT (gen_random_uuid\(\)|now\(\))/gi, 'DEFAULT ($1)'));
+      }
+      return { rows: [], rowCount: 0 };
+    }
+    const params: SQLInputValue[] = [];
+    sql = sql.replace(/\$(\d+)/g, (_, n: string) => {
+      const v = values[Number(n) - 1];
+      params.push(v == null ? null : typeof v === 'boolean' ? Number(v) : v instanceof Date ? v.toISOString() : typeof v === 'object' ? JSON.stringify(v) : v as SQLInputValue);
+      return '?';
+    });
+    const statement = this.database.prepare(sql);
+    const columns = statement.columns();
+    if (!columns.length) { const result = statement.run(...params); return { rows: [], rowCount: Number(result.changes) }; }
+    const arrayMode = typeof config !== 'string' && config.rowMode === 'array';
+    statement.setReturnArrays(true);
+    const rows = (statement.all(...params) as unknown as SQLInputValue[][]).map(row => {
+      const decoded = row.map((v, i) => {
+        const name = columns[i].column ?? columns[i].name;
+        if (v !== null && booleanColumns.has(name)) return Boolean(v);
+        if (typeof v === 'string' && (jsonColumns.has(name) || ['badges', 'prompts', 'reactions', 'roleIds', 'users'].includes(columns[i].name))) {
+          try { return JSON.parse(v) as unknown; } catch { return v; }
+        }
+        return v;
+      });
+      return arrayMode ? decoded : Object.fromEntries(columns.map((c, i) => [c.name, decoded[i]]));
+    });
+    return { rows, rowCount: rows.length };
+  }
+  async connect(): Promise<this> { return this; }
+  release(): void {}
+  async end(): Promise<void> { this.database.close(); }
+}

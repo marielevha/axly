@@ -1,0 +1,47 @@
+import { NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { commentReactions } from "@/db/schema";
+import { and, eq, sql } from "drizzle-orm";
+import { getCurrentUser, errText } from "@/lib/server-user";
+
+export const dynamic = "force-dynamic";
+
+type Params = { params: Promise<{ id: string }> };
+
+const ALLOWED = ["👏", "🔥", "💡", "❤️", "😄"];
+
+export async function POST(req: Request, { params }: Params) {
+  const { id } = await params;
+  const user = await getCurrentUser(req);
+  if (!user) return NextResponse.json({ error: errText(req, "Connectez-vous pour réagir.", "Sign in to react.") }, { status: 401 });
+  const b = (await req.json()) as { emoji?: string };
+  const emoji = b.emoji ?? "";
+  if (!ALLOWED.includes(emoji)) {
+    return NextResponse.json({ error: errText(req, "Réaction non prise en charge.", "Unsupported reaction.") }, { status: 400 });
+  }
+  const existing = await db
+    .select()
+    .from(commentReactions)
+    .where(
+      and(
+        eq(commentReactions.commentId, id),
+        eq(commentReactions.userEmail, user.email),
+        eq(commentReactions.emoji, emoji),
+      ),
+    )
+    .limit(1);
+  if (existing.length > 0) {
+    await db
+      .delete(commentReactions)
+      .where(
+        and(
+          eq(commentReactions.commentId, id),
+          eq(commentReactions.userEmail, user.email),
+          eq(commentReactions.emoji, emoji),
+        ),
+      );
+    return NextResponse.json({ ok: true, active: false });
+  }
+  await db.insert(commentReactions).values({ commentId: id, userEmail: user.email, emoji });
+  return NextResponse.json({ ok: true, active: true });
+}

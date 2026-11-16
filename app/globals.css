@@ -1,0 +1,180 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==========================================================================
+   AXLY — THE PROMPT PLAYGROUND
+   Warm, playful, light-first theme. Dark "night dive" variant available.
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+  /* Warm cream playground (default) — Leyton colors, sunny side */
+  --axly-bg: #FDF4E5;
+  --axly-surface: #FFFFFF;
+  --axly-elevated: #F9EFDB;
+  --axly-text: #012D48;
+  --axly-muted: #5C7080;
+  --axly-border: #EDDFC5;
+  --axly-brand: #EB6739;
+  --axly-brand-strong: #C24B22;
+  --axly-btn-shadow: #D4552E;
+  --axly-hero-a: rgba(235, 103, 57, 0.16);
+  --axly-hero-b: rgba(254, 215, 170, 0.55);
+  --axly-hero-c: rgba(244, 196, 48, 0.14);
+}
+
+html.dark {
+  color-scheme: dark;
+  /* Night dive — the axolotl's deep water */
+  --axly-bg: #001E30;
+  --axly-surface: #103C55;
+  --axly-elevated: #16465E;
+  --axly-text: #FFFFFF;
+  --axly-muted: #A8BAC7;
+  --axly-border: #1E4A66;
+  --axly-brand: #EB6739;
+  --axly-brand-strong: #FED7AA;
+  --axly-btn-shadow: #8A3A1E;
+  --axly-hero-a: rgba(235, 103, 57, 0.14);
+  --axly-hero-b: rgba(254, 215, 170, 0.10);
+  --axly-hero-c: rgba(56, 189, 248, 0.08);
+}
+
+body { margin: 0; min-height: 100vh; background: var(--axly-bg); }
+
+/* DigiCraft: hide dev overlay */
+nextjs-portal { display: none !important; }
+
+/* --------------------------------------------------------------------------
+   Motion library — playful, subtle, preview-safe (content visible without JS)
+   -------------------------------------------------------------------------- */
+@keyframes axly-fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes axly-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes axly-halo {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 0.9; }
+}
+@keyframes axly-wiggle {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
+}
+@keyframes axly-pop {
+  0% { transform: scale(0.85); opacity: 0.6; }
+  60% { transform: scale(1.06); }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes axly-bounce-soft {
+  0%, 100% { transform: translateY(0); }
+  35% { transform: translateY(-7px); }
+  60% { transform: translateY(2px); }
+}
+@keyframes axly-spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes axly-pulse-ring {
+  0% { transform: scale(0.9); opacity: 0.7; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+
+.motion-safe .anim-fade-up { animation: axly-fade-up 0.45s ease-out both; }
+.motion-safe .anim-float { animation: axly-float 4s ease-in-out infinite; }
+.motion-safe .anim-halo { animation: axly-halo 5s ease-in-out infinite; }
+.motion-safe .anim-wiggle { animation: axly-wiggle 1.6s ease-in-out infinite; }
+.motion-safe .anim-pop { animation: axly-pop 0.35s ease-out both; }
+.motion-safe .anim-bounce-soft { animation: axly-bounce-soft 0.6s ease-out; }
+.motion-safe .anim-spin-slow { animation: axly-spin-slow 1.1s linear infinite; }
+.motion-safe .anim-shine { animation: axly-shine 3.2s ease-in-out infinite; }
+
+/* legendary badges: a light sweep crossing the badge every few seconds */
+@keyframes axly-shine {
+  0%, 55% { transform: translateX(-120%) skewX(-18deg); }
+  100% { transform: translateX(160%) skewX(-18deg); }
+}
+
+/* Hover wiggles for stickers — only on devices with hover + motion */
+@media (hover: hover) {
+  .motion-safe .hover-wiggle:hover { animation: axly-wiggle 0.5s ease-in-out; }
+  .motion-safe .hover-lift:hover { transform: translateY(-3px) rotate(0deg) !important; }
+}
+
+/* --------------------------------------------------------------------------
+   Organic shapes & backgrounds
+   -------------------------------------------------------------------------- */
+.axly-blob {
+  border-radius: 62% 38% 55% 45% / 48% 60% 40% 52%;
+}
+
+/* Hero playground backdrop — soft warm blobs, no hard grid */
+.axly-hero-bg {
+  background-image:
+    radial-gradient(ellipse 55% 65% at 12% 15%, var(--axly-hero-a), transparent 70%),
+    radial-gradient(ellipse 45% 55% at 88% 20%, var(--axly-hero-b), transparent 75%),
+    radial-gradient(ellipse 50% 60% at 50% 100%, var(--axly-hero-c), transparent 80%);
+}
+
+/* Knowledge-network grid backdrop — kept for dark mode + secondary surfaces */
+.axly-grid-bg {
+  background-image:
+    radial-gradient(ellipse 60% 50% at 20% 10%, var(--axly-hero-a), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 85% 30%, var(--axly-hero-c), transparent 70%),
+    linear-gradient(rgba(1, 45, 72, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(1, 45, 72, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+}
+html.dark .axly-grid-bg {
+  background-image:
+    radial-gradient(ellipse 60% 50% at 20% 10%, var(--axly-hero-a), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 85% 30%, var(--axly-hero-c), transparent 70%),
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+}
+
+/* Subtle glass for modals & dropdowns */
+.axly-glass {
+  background: color-mix(in srgb, var(--axly-surface) 88%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+/* --------------------------------------------------------------------------
+   Form controls — friendlier, rounder
+   -------------------------------------------------------------------------- */
+@layer components {
+.input {
+  width: 100%;
+  height: 36px;
+  border: 1px solid var(--axly-border);
+  border-radius: 10px;
+  background: var(--axly-surface);
+  color: var(--axly-text);
+  padding: 0 10px;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 150ms ease-out;
+}
+textarea.input { height: auto; padding: 8px 10px; resize: vertical; }
+.input:focus { border-color: var(--axly-brand); }
+.input::placeholder { color: var(--axly-muted); opacity: 0.7; }
+select.input { cursor: pointer; }
+}
+option { background: #fff; color: #012D48; }
+html.dark option { background: #103C55; color: #fff; }
+
+/* --------------------------------------------------------------------------
+   Scrollbars — thin and quiet
+   -------------------------------------------------------------------------- */
+* { scrollbar-width: thin; scrollbar-color: var(--axly-border) transparent; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { background: var(--axly-border); border-radius: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
+
+/* Mobile dock safe area */
+.axly-dock { padding-bottom: env(safe-area-inset-bottom, 0px); }

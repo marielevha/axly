@@ -1,0 +1,1 @@
+ALTER TABLE "prompts" ADD COLUMN IF NOT EXISTS "variable_options" jsonb DEFAULT '{}'::jsonb NOT NULL;

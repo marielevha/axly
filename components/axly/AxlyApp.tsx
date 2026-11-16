@@ -1,0 +1,869 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Home as HomeIcon, Compass, Trophy, FlaskConical, Gem, Users, BarChart3, Settings,
+  Search, Plus, Bell, LogIn, LogOut, Sun, Moon, Rocket,
+  Loader2, Crown, Award, Medal,
+} from "lucide-react";
+import { BadgeCollectionView, BadgeCelebration } from "@/components/axly/BadgeCollection";
+import { StudioView } from "@/components/axly/studio/StudioView";
+import { useBadgeCatalog, invalidateBadges } from "@/lib/badge-client";
+import type { PublicBadge } from "@/lib/badge-rules";
+import { cn } from "@/lib/utils";
+import type { Category, Me, Notification, Prompt } from "@/lib/types";
+import { useApi } from "@/lib/client";
+import { LangProvider, useI18n } from "@/lib/i18n";
+import { AxlyLogo, AxlyMascot } from "@/components/axly/AxlyMascot";
+import { Button, Card, Avatar, Modal, timeAgo, LangToggle } from "@/components/axly/ui";
+import { DashboardView } from "@/components/axly/DashboardView";
+import { ExploreView } from "@/components/axly/ExploreView";
+import { LeaderboardView } from "@/components/axly/LeaderboardView";
+import { MyPromptsView } from "@/components/axly/MyPromptsView";
+import { PepitesView } from "@/components/axly/PepitesView";
+import { BrowserNotificationToggle, useNotificationPolling } from "@/components/axly/BrowserNotifications";
+import { CommunityView } from "@/components/axly/CommunityView";
+import { AnalyticsView } from "@/components/axly/AnalyticsView";
+import { SettingsView } from "@/components/axly/SettingsView";
+import { PromptDetailView } from "@/components/axly/PromptDetail";
+import { PromptEditor, FirstPromptCelebration } from "@/components/axly/PromptEditor";
+
+type ViewKey =
+  | "dashboard" | "explore" | "leaderboard" | "mine" | "pepites"
+  | "community" | "analytics" | "settings" | "editor" | "badges" | "studio";
+
+const VIEW_KEYS: ViewKey[] = [
+  "dashboard", "explore", "leaderboard", "mine", "pepites",
+  "community", "analytics", "settings", "editor", "badges", "studio",
+];
+const ID_RE = /^[0-9a-f-]{36}$/i;
+
+/** Address of each page (English, whatever the interface language). */
+const VIEW_PATHS: Record<Exclude<ViewKey, "editor">, string> = {
+  dashboard: "/",
+  explore: "/explore",
+  leaderboard: "/leaderboard",
+  mine: "/lab",
+  pepites: "/gems",
+  community: "/community",
+  analytics: "/analytics",
+  settings: "/settings",
+  badges: "/badges",
+  studio: "/studio",
+};
+const PATH_VIEWS = new Map<string, ViewKey>(
+  Object.entries(VIEW_PATHS).filter(([, p]) => p !== "/").map(([v, p]) => [p.slice(1), v as ViewKey]),
+);
+
+interface UrlState {
+  /** null = a prompt page: keep the section the visitor came from */
+  view: ViewKey | null;
+  category: string | null;
+  prompt: string | null;
+  edit: string | null;
+}
+
+/** Old addresses (/?view=…&category=…&prompt=…&edit=…), still accepted and rewritten. */
+function readLegacyQuery(): UrlState | null {
+  const p = new URLSearchParams(window.location.search);
+  if (!p.has("view") && !p.has("prompt")) return null;
+  const v = p.get("view") as ViewKey | null;
+  const prompt = p.get("prompt");
+  const edit = p.get("edit");
+  return {
+    view: v && VIEW_KEYS.includes(v) ? v : "dashboard",
+    category: p.get("category"),
+    prompt: prompt && ID_RE.test(prompt) ? prompt : null,
+    edit: edit && ID_RE.test(edit) ? edit : null,
+  };
+}
+
+/** Where the visitor is, from the address bar. Unknown addresses fall back to the home page. */
+function readUrl(): UrlState {
+  const legacy = readLegacyQuery();
+  if (legacy) return legacy;
+  const parts = window.location.pathname.split("/").filter(Boolean).map((s) => {
+    try {
+      return decodeURIComponent(s);
+    } catch {
+      return s;
+    }
+  });
+  const home: UrlState = { view: "dashboard", category: null, prompt: null, edit: null };
+  if (parts.length === 0) return home;
+  const [first, second, third] = parts;
+  if (first === "prompts" && second && ID_RE.test(second)) {
+    if (third === "edit") return { view: "editor", category: null, prompt: null, edit: second };
+    if (!third) return { view: null, category: null, prompt: second, edit: null };
+    return home;
+  }
+  if (first === "new" && parts.length === 1) return { view: "editor", category: null, prompt: null, edit: null };
+  if (first === "explore" && parts.length <= 2) return { view: "explore", category: second ?? null, prompt: null, edit: null };
+  const v = PATH_VIEWS.get(first);
+  if (v && parts.length === 1) return { view: v, category: null, prompt: null, edit: null };
+  return home;
+}
+
+/** The address of the current screen. */
+function buildPath(view: ViewKey, category: string | null, promptId: string | null, editing: Prompt | null): string {
+  if (view === "editor") return editing ? `/prompts/${editing.id}/edit` : "/new";
+  if (promptId) return `/prompts/${promptId}`;
+  if (view === "explore" && category) return `/explore/${encodeURIComponent(category)}`;
+  return VIEW_PATHS[view];
+}
+
+const BADGES_NAV = { key: "badges" as ViewKey, fr: "Mes badges", en: "My badges", icon: Award };
+const STUDIO_NAV = { key: "studio" as ViewKey, fr: "Badge Studio", en: "Badge Studio", icon: Medal };
+const ANALYTICS_NAV = { key: "analytics" as ViewKey, fr: "Analytique", en: "Analytics", icon: BarChart3 };
+
+const NAV: { key: ViewKey; fr: string; en: string; icon: React.ElementType }[] = [
+  { key: "dashboard", fr: "Accueil", en: "Home", icon: HomeIcon },
+  { key: "explore", fr: "Explorer", en: "Explore", icon: Compass },
+  { key: "leaderboard", fr: "Le Podium", en: "The Podium", icon: Trophy },
+  { key: "mine", fr: "Le Labo", en: "The Lab", icon: FlaskConical },
+  { key: "pepites", fr: "Mes pépites", en: "My Gems", icon: Gem },
+  { key: "community", fr: "Le Club", en: "The Club", icon: Users },
+];
+
+export function AxlyApp() {
+  return (
+    <LangProvider>
+      <HomeInner />
+    </LangProvider>
+  );
+}
+
+function HomeInner() {
+  const { t } = useI18n();
+  const [view, setView] = useState<ViewKey>("dashboard");
+  const [exploreCategory, setExploreCategory] = useState<string | null>(null);
+  const [openPromptId, setOpenPromptId] = useState<string | null>(null);
+  const [promptFocus, setPromptFocus] = useState<{ target: "reviews" | "comments"; nonce: number } | null>(null);
+  const [theme, setTheme] = useState<"dark" | "light">("light");
+  const [editingPrompt, setEditingPrompt] = useState<Prompt | null>(null);
+  // where to go back when leaving the editor page
+  const [editorReturn, setEditorReturn] = useState<{ view: ViewKey; promptId: string | null }>({ view: "dashboard", promptId: null });
+  const [firstPublish, setFirstPublish] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [top3Celebration, setTop3Celebration] = useState(false);
+  // true once the address bar has been read, so a refresh keeps the current page
+  const [routed, setRouted] = useState(false);
+  const firstSync = useRef(true);
+
+  const applyUrl = useCallback(async () => {
+    const u = readUrl();
+    let editing: Prompt | null = null;
+    if (u.view === "editor" && u.edit) {
+      try {
+        const res = await fetch(`/api/prompts/${u.edit}`, { cache: "no-store" });
+        if (res.ok) editing = ((await res.json()) as { prompt: Prompt }).prompt;
+      } catch {
+        /* fall back to a new prompt */
+      }
+    }
+    // all at once, so the URL-writing effect never sees a half-applied state
+    const nextView = u.view;
+    if (nextView) setView(nextView);
+    else setView((v) => (v === "editor" ? "dashboard" : v));
+    setExploreCategory(u.category);
+    setOpenPromptId(u.prompt);
+    setEditingPrompt(editing);
+    setRouted(true);
+  }, []);
+
+  // refresh and browser back/forward: restore the page from the address bar
+  useEffect(() => {
+    applyUrl();
+    const onPop = () => {
+      applyUrl();
+      window.scrollTo({ top: 0 });
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [applyUrl]);
+
+  // keep the address bar in sync with the current page
+  useEffect(() => {
+    if (!routed) return;
+    const url = buildPath(view, exploreCategory, openPromptId, editingPrompt);
+    const current = window.location.pathname + window.location.search;
+    const first = firstSync.current;
+    firstSync.current = false;
+    if (url === current) return;
+    if (first) window.history.replaceState(window.history.state, "", url);
+    else window.history.pushState(null, "", url);
+  }, [routed, view, exploreCategory, openPromptId, editingPrompt]);
+
+  const meApi = useApi<Me>("/api/me");
+  const notifApi = useApi<{ notifications: Notification[] }>("/api/notifications");
+  const me = meApi.data;
+  const signedIn = Boolean(me?.authenticated);
+  const meEmail = me?.email ?? null;
+  const role = me?.role ?? null;
+  const isAdmin = role === "Administrateur";
+  const canModerate = role === "Modérateur" || isAdmin;
+  const pendingTotal = (me?.pendingCategories ?? 0) + (me?.pendingModels ?? 0);
+
+  // theme bootstrap — warm light playground by default, night dive optional
+  useEffect(() => {
+    const saved = localStorage.getItem("axly-theme");
+    if (saved === "dark") {
+      setTheme("dark");
+      document.documentElement.classList.add("dark");
+    }
+  }, []);
+  const toggleTheme = useCallback(() => {
+    setTheme((current) => {
+      const next = current === "dark" ? "light" : "dark";
+      document.documentElement.classList.toggle("dark", next === "dark");
+      localStorage.setItem("axly-theme", next);
+      return next;
+    });
+  }, []);
+
+  // Ctrl+K command palette
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const navigate = useCallback((v: string, categorySlug?: string) => {
+    if (v === "explore") setExploreCategory(categorySlug ?? null);
+    setView(v as ViewKey);
+    setOpenPromptId(null);
+    setPaletteOpen(false);
+  }, []);
+
+  const openPrompt = useCallback((id: string, target?: "reviews" | "comments") => {
+    setOpenPromptId(id);
+    setPromptFocus(target ? { target, nonce: Date.now() } : null);
+    setPaletteOpen(false);
+  }, []);
+
+  // live notifications: refresh the bell every 30s + system popups when opted in
+  useNotificationPolling({
+    signedIn,
+    onList: (list) => notifApi.setData({ notifications: list }),
+    onOpen: async (n) => {
+      if (!n.isRead) {
+        await fetch("/api/notifications", {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ id: n.id }),
+        });
+        await notifApi.reload();
+      }
+      if (n.type === "badge" && !n.promptId) navigate("badges");
+      else if (n.promptId) openPrompt(n.promptId, n.type === "review" ? "reviews" : n.type === "comment" || n.type === "mention" ? "comments" : undefined);
+    },
+  });
+
+  const categoriesApi = useApi<{ categories: Category[] }>("/api/stats");
+  const categories = categoriesApi.data?.categories ?? [];
+
+  function signIn() {
+    window.location.href = "/api/auth/login";
+  }
+  function signOut() {
+    window.location.href = "/api/auth/logout";
+  }
+
+  function openEditor(prompt?: Prompt) {
+    setEditingPrompt(prompt ?? null);
+    if (view !== "editor") setEditorReturn({ view, promptId: openPromptId });
+    setView("editor");
+    setOpenPromptId(null);
+    setPaletteOpen(false);
+    window.scrollTo({ top: 0 });
+  }
+
+  function closeEditor() {
+    setView(editorReturn.view);
+    setOpenPromptId(editorReturn.promptId);
+    setEditingPrompt(null);
+    window.scrollTo({ top: 0 });
+  }
+
+  async function reloadAll() {
+    await Promise.all([meApi.reload(), notifApi.reload(), categoriesApi.reload()]);
+  }
+
+  const unread = notifApi.data
+    ? notifApi.data.notifications.filter((n) => !n.isRead).length
+    : me?.unreadNotifications ?? 0;
+  // admins get an extra "Analytique" pill; moderators and admins get the Badge Studio
+  const navList = [
+    ...NAV.slice(0, 5),
+    BADGES_NAV,
+    ...(isAdmin ? [ANALYTICS_NAV] : []),
+    NAV[5],
+    ...(canModerate ? [STUDIO_NAV] : []),
+  ];
+
+  // badge celebration: pop a modal when a fresh "badge" notification arrives
+  const { byId: badgeById } = useBadgeCatalog();
+  const seenNotifs = useRef<Set<string> | null>(null);
+  const [pendingBadgeId, setPendingBadgeId] = useState<string | null>(null);
+  const [celebrated, setCelebrated] = useState<PublicBadge | null>(null);
+  useEffect(() => {
+    const list = notifApi.data?.notifications;
+    if (!list) return;
+    if (!seenNotifs.current) {
+      seenNotifs.current = new Set(list.map((n) => n.id));
+      return;
+    }
+    const fresh = list.filter((n) => !seenNotifs.current!.has(n.id));
+    fresh.forEach((n) => seenNotifs.current!.add(n.id));
+    const badgeNotif = fresh.find((n) => n.type === "badge" && !n.isRead && n.badgeId);
+    if (badgeNotif?.badgeId) {
+      invalidateBadges();
+      setPendingBadgeId(badgeNotif.badgeId);
+    }
+  }, [notifApi.data]);
+  useEffect(() => {
+    if (!pendingBadgeId) return;
+    const b = badgeById.get(pendingBadgeId);
+    if (!b) return;
+    setPendingBadgeId(null);
+    // the first prompt already has its own celebration
+    if (b.key !== "first_prompt") setCelebrated(b);
+  }, [pendingBadgeId, badgeById]);
+
+  return (
+    <div className="min-h-screen bg-page font-body text-ink">
+      {/* ---------------- FLOATING HEADER ---------------- */}
+      <header className="sticky top-0 z-30 border-b border-line bg-panel/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-14 max-w-[1280px] 2xl:max-w-[1600px] items-center gap-2 px-3 md:px-6">
+          <button className="cursor-pointer" onClick={() => navigate("dashboard")} aria-label={t("Accueil Axly", "Axly home")}>
+            <AxlyLogo />
+          </button>
+
+          {/* desktop: floating horizontal nav pill */}
+          <nav className="mx-auto hidden min-w-0 shrink items-center gap-0.5 rounded-full border border-line bg-page p-1 lg:flex">
+            {navList.map((n) => (
+              <button
+                key={n.key}
+                onClick={() => navigate(n.key)}
+                title={t(n.fr, n.en)}
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-semibold transition-all duration-150 cursor-pointer",
+                  view === n.key && !openPromptId
+                    ? "bg-brand text-white shadow-chunky-sm"
+                    : "text-subtle hover:bg-[var(--axly-elevated)] hover:text-ink",
+                )}
+              >
+                <n.icon size={14} className="shrink-0" />
+                <span className={cn("whitespace-nowrap", view === n.key && !openPromptId ? "inline" : "hidden 2xl:inline")}>{t(n.fr, n.en)}</span>
+              </button>
+            ))}
+          </nav>
+
+          {/* global search -> opens palette */}
+          <button
+            onClick={() => setPaletteOpen(true)}
+            className="ml-auto flex h-9 w-9 items-center justify-center rounded-full text-subtle transition-colors hover:bg-[var(--axly-elevated)] hover:text-ink cursor-pointer lg:ml-0"
+            aria-label={t("Rechercher", "Search")}
+          >
+            <Search size={17} />
+          </button>
+
+          <div className="flex items-center gap-1">
+            <Button size="sm" className="hidden md:inline-flex" onClick={() => openEditor()}>
+              <Plus size={14} /> {t("Créer", "Create")}
+            </Button>
+
+            <LangToggle />
+
+            {/* notifications */}
+            <div className="relative">
+              <button
+                onClick={() => setNotifOpen((o) => !o)}
+                className="relative rounded-full p-2 text-subtle hover:bg-[var(--axly-elevated)] hover:text-ink cursor-pointer"
+                aria-label={t("Notifications", "Notifications")}
+              >
+                <Bell size={17} />
+                {unread > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[9px] font-bold text-white tabular-nums">
+                    {unread}
+                  </span>
+                )}
+              </button>
+              {notifOpen && (
+                <Card className="absolute right-0 top-11 z-30 w-[320px] overflow-hidden p-0 shadow-xl anim-fade-up">
+                  <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
+                    <span className="text-[13px] font-semibold text-ink">{t("Notifications", "Notifications")}</span>
+                    {signedIn && unread > 0 && (
+                      <button
+                        className="text-[11px] text-brand hover:underline cursor-pointer"
+                        onClick={async () => {
+                          await fetch("/api/notifications", {
+                            method: "PATCH",
+                            headers: { "content-type": "application/json" },
+                            body: JSON.stringify({ all: true }),
+                          });
+                          await Promise.all([notifApi.reload(), meApi.reload()]);
+                        }}
+                      >
+                        {t("Tout marquer comme lu", "Mark all read")}
+                      </button>
+                    )}
+                  </div>
+                  <div className="max-h-80 overflow-y-auto">
+                    {!signedIn ? (
+                      <p className="px-4 py-6 text-center text-[13px] text-subtle">
+                        {t("Connectez-vous pour recevoir des notifications.", "Sign in to receive notifications.")}
+                      </p>
+                    ) : (notifApi.data?.notifications ?? []).length === 0 ? (
+                      <p className="px-4 py-6 text-center text-[13px] text-subtle">
+                        {t(
+                          "Rien pour l'instant — publiez et notez des prompts pour faire vivre le club.",
+                          "Nothing yet — publish and review to get the club talking.",
+                        )}
+                      </p>
+                    ) : (
+                      (notifApi.data?.notifications ?? []).map((n) => (
+                        <button
+                          key={n.id}
+                          onClick={async () => {
+                            if (!n.isRead) {
+                              await fetch("/api/notifications", {
+                                method: "PATCH",
+                                headers: { "content-type": "application/json" },
+                                body: JSON.stringify({ id: n.id }),
+                              });
+                              await Promise.all([notifApi.reload(), meApi.reload()]);
+                            }
+                            if (n.type === "badge" && !n.promptId) navigate("badges");
+                            else if (n.promptId) openPrompt(n.promptId, n.type === "review" ? "reviews" : n.type === "comment" || n.type === "mention" ? "comments" : undefined);
+                            setNotifOpen(false);
+                          }}
+                          className={cn(
+                            "block w-full border-b border-line px-4 py-3 text-left transition-colors last:border-0 hover:bg-[var(--axly-elevated)] cursor-pointer",
+                            !n.isRead && "bg-brand/5",
+                          )}
+                        >
+                          <span className="flex items-center gap-2">
+                            {n.type === "top3" ? (
+                              <Crown size={14} className="shrink-0 text-[#F4C430]" />
+                            ) : n.type === "badge" ? (
+                              <Award size={14} className="shrink-0 text-brand" />
+                            ) : (
+                              <Bell size={13} className="shrink-0 text-subtle" />
+                            )}
+                            <span className="text-[12.5px] font-medium leading-snug text-ink">{n.title}</span>
+                          </span>
+                          {n.body && <span className="mt-1 block line-clamp-2 text-[12px] text-subtle">{n.body}</span>}
+                          <span className="mt-1 block text-[10px] text-subtle/70">{timeAgo(n.createdAt)}</span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                  {signedIn && <BrowserNotificationToggle className="border-t border-line bg-[var(--axly-elevated)]" />}
+                </Card>
+              )}
+            </div>
+
+            {/* theme switch */}
+            <button
+              onClick={toggleTheme}
+              className="rounded-full p-2 text-subtle hover:bg-[var(--axly-elevated)] hover:text-ink cursor-pointer"
+              aria-label={t("Changer de thème", "Toggle theme")}
+              title={t("Basculer clair/sombre", "Toggle light/dark")}
+            >
+              {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
+            </button>
+
+            {/* settings / account */}
+            {signedIn ? (
+              <>
+              <button
+                onClick={() => navigate("settings")}
+                className="relative cursor-pointer"
+                aria-label={t("Paramètres du compte", "Account settings")}
+                title={
+                  canModerate && pendingTotal > 0
+                    ? t(`${pendingTotal} proposition(s) à valider (catégories, modèles)`, `${pendingTotal} suggestion(s) to review (categories, models)`)
+                    : undefined
+                }
+              >
+                <Avatar name={me?.name ?? "?"} color={me?.profile?.color} size={30} />
+                {canModerate && pendingTotal > 0 && (
+                  <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-panel bg-brand px-1 text-[9px] font-bold leading-none text-white tabular-nums">
+                    {pendingTotal}
+                  </span>
+                )}
+              </button>
+              <button
+                onClick={signOut}
+                className="rounded-full p-2 text-subtle hover:bg-[var(--axly-elevated)] hover:text-ink cursor-pointer"
+                aria-label={t("Se déconnecter", "Sign out")}
+                title={t("Se déconnecter", "Sign out")}
+              >
+                <LogOut size={17} />
+              </button>
+              </>
+            ) : (
+              <Button size="sm" variant="outline" onClick={signIn}>
+                <LogIn size={13} /> <span className="hidden sm:inline">{t("Se connecter", "Sign in")}</span>
+              </Button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* ---------------- MAIN ---------------- */}
+      <main className="mx-auto max-w-[1280px] p-4 pb-28 md:p-6 lg:pb-8 lg:p-7">
+        {!routed ? (
+          <div className="flex justify-center py-24 text-subtle">
+            <Loader2 size={20} className="animate-spin" />
+          </div>
+        ) : view === "editor" ? (
+          signedIn ? (
+            <PromptEditor
+              key={editingPrompt?.id ?? "new"}
+              categories={categories}
+              editing={editingPrompt}
+              onCancel={closeEditor}
+              onSaved={async (res) => {
+                await reloadAll();
+                setEditingPrompt(null);
+                if (res.firstPrompt) {
+                  setView("mine");
+                  setFirstPublish(true);
+                } else if (editorReturn.promptId) {
+                  setView(editorReturn.view);
+                  setOpenPromptId(editorReturn.promptId);
+                } else {
+                  setView("mine");
+                }
+                window.scrollTo({ top: 0 });
+              }}
+            />
+          ) : (
+            <div className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-panel p-10 text-center">
+              <AxlyMascot variant="sleep" size={96} />
+              <h3 className="font-display text-lg font-semibold text-ink">{t("Connectez-vous pour créer des prompts", "Sign in to create prompts")}</h3>
+              <div className="mt-1 flex gap-2">
+                <Button variant="outline" onClick={closeEditor}>{t("Plus tard", "Later")}</Button>
+                <Button onClick={signIn}>
+                  <LogIn size={14} /> {t("Se connecter", "Sign in")}
+                </Button>
+              </div>
+            </div>
+          )
+        ) : openPromptId ? (
+          <PromptDetailView
+            promptId={openPromptId}
+            focus={promptFocus}
+            onBack={() => setOpenPromptId(null)}
+            signedIn={signedIn}
+            onSignIn={signIn}
+            meEmail={meEmail}
+            canModerate={canModerate}
+            onEdit={(p) => openEditor(p)}
+            onTop3Celebration={() => setTop3Celebration(true)}
+          />
+        ) : view === "dashboard" ? (
+          <DashboardView
+            onOpenPrompt={openPrompt}
+            onNavigate={navigate}
+            onCreate={() => openEditor()}
+            me={me}
+            signedIn={signedIn}
+            onSignIn={signIn}
+          />
+        ) : view === "explore" ? (
+          <ExploreView
+            onOpenPrompt={openPrompt}
+            categories={categories}
+            signedIn={signedIn}
+            onSignIn={signIn}
+            initialCategory={exploreCategory}
+          />
+        ) : view === "leaderboard" ? (
+          <LeaderboardView onOpenPrompt={openPrompt} />
+        ) : view === "mine" ? (
+          <MyPromptsView
+            meEmail={meEmail}
+            onEdit={(p) => openEditor(p)}
+            onOpenPrompt={openPrompt}
+            onChanged={reloadAll}
+          />
+        ) : view === "pepites" ? (
+          <PepitesView
+            onOpenPrompt={openPrompt}
+            signedIn={signedIn}
+            onSignIn={signIn}
+            onExplore={() => navigate("explore")}
+            onChanged={reloadAll}
+          />
+        ) : view === "community" ? (
+          <CommunityView onOpenPrompt={openPrompt} meEmail={meEmail} />
+        ) : view === "analytics" ? (
+          <AnalyticsView />
+        ) : view === "badges" ? (
+          <BadgeCollectionView signedIn={signedIn} onSignIn={signIn} />
+        ) : view === "studio" ? (
+          canModerate ? (
+            <StudioView categories={categories} />
+          ) : (
+            <div className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-panel p-10 text-center">
+              <AxlyMascot variant="curious" size={96} />
+              <h3 className="font-display text-lg font-semibold text-ink">{t("Réservé aux modérateurs et administrateurs", "Moderators and administrators only")}</h3>
+              <p className="max-w-sm text-sm text-subtle">{t("Le Badge Studio est accessible aux modérateurs et aux administrateurs du playground.", "The Badge Studio is available to playground moderators and administrators.")}</p>
+              <Button variant="outline" onClick={() => navigate("badges")}>{t("Voir mes badges", "See my badges")}</Button>
+            </div>
+          )
+        ) : (
+          <SettingsView me={me} theme={theme} onToggleTheme={toggleTheme} onReloadMe={meApi.reload} onOpenBadges={() => navigate("badges")} />
+        )}
+      </main>
+
+      {/* ---------------- MOBILE DOCK ---------------- */}
+      <nav className="axly-dock fixed inset-x-0 bottom-0 z-30 border-t border-line bg-panel/95 backdrop-blur-sm lg:hidden">
+        <div className="mx-auto flex max-w-md items-stretch justify-around px-2 py-1.5">
+          {(isAdmin
+            ? [...NAV, { key: "analytics" as ViewKey, fr: "Analytique", en: "Analytics", icon: BarChart3 }]
+            : NAV
+          ).map((n) => (
+            <button
+              key={n.key}
+              onClick={() => navigate(n.key)}
+              className={cn(
+                "flex min-w-0 flex-1 cursor-pointer flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 transition-colors",
+                view === n.key && !openPromptId ? "text-brand" : "text-subtle",
+              )}
+              aria-label={t(n.fr, n.en)}
+            >
+              <span
+                className={cn(
+                  "inline-flex h-8 w-10 items-center justify-center rounded-full transition-all",
+                  view === n.key && !openPromptId && "bg-brand/15",
+                )}
+              >
+                <n.icon size={19} className={view === n.key && !openPromptId ? "stroke-[2.4]" : ""} />
+              </span>
+              <span className="w-full truncate text-center text-[10px] font-semibold leading-none">
+                {t(n.fr, n.en)}
+              </span>
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      {/* first prompt celebration */}
+      <FirstPromptCelebration
+        open={firstPublish}
+        onClose={() => setFirstPublish(false)}
+        onExplore={() => {
+          setFirstPublish(false);
+          navigate("mine");
+        }}
+      />
+
+      {/* new badge celebration */}
+      <BadgeCelebration
+        badge={celebrated}
+        onClose={() => setCelebrated(null)}
+        onSeeAll={() => {
+          setCelebrated(null);
+          navigate("badges");
+        }}
+      />
+
+      {/* Top 3 celebration */}
+      <Modal open={top3Celebration} onClose={() => setTop3Celebration(false)}>
+        <div className="flex flex-col items-center gap-3 p-8 text-center">
+          <AxlyMascot variant="celebrate" size={120} className="anim-float" />
+          <h3 className="font-display text-xl font-bold text-ink">
+            <span className="inline-flex items-center gap-1.5">
+              <Crown size={20} className="text-[#F4C430]" /> {t("Ce prompt mérite son trophée !", "This prompt earned its trophy!")}
+            </span>
+          </h3>
+          <p className="max-w-sm text-sm text-subtle">
+            {t(
+              "Un prompt vient d'entrer sur le podium du playground. De vraies notes, un vrai classement — le club s'exprime. Continuez comme ça !",
+              "A prompt just entered the playground podium. Real reviews, real ranking — the club is talking. Keep it up!",
+            )}
+          </p>
+          <Button className="mt-1" onClick={() => setTop3Celebration(false)}>{t("Allons-y", "Let's go")}</Button>
+        </div>
+      </Modal>
+
+      {/* ---------------- COMMAND PALETTE ---------------- */}
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onNavigate={navigate}
+        onOpenPrompt={openPrompt}
+        isAdmin={isAdmin}
+        canStudio={canModerate}
+        onCreate={() => {
+          setPaletteOpen(false);
+          openEditor();
+        }}
+        signedIn={signedIn}
+      />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Command palette (Ctrl+K)
+// ---------------------------------------------------------------------------
+function CommandPalette({
+  open,
+  onClose,
+  onNavigate,
+  onOpenPrompt,
+  isAdmin,
+  canStudio,
+  onCreate,
+  signedIn,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onNavigate: (view: string, categorySlug?: string) => void;
+  onOpenPrompt: (id: string) => void;
+  isAdmin: boolean;
+  canStudio: boolean;
+  onCreate: () => void;
+  signedIn: boolean;
+}) {
+  const [q, setQ] = useState("");
+  const [results, setResults] = useState<Prompt[]>([]);
+  const [loading, setLoading] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const { t } = useI18n();
+  const paletteNav = [
+    ...NAV,
+    BADGES_NAV,
+    ...(isAdmin ? [ANALYTICS_NAV] : []),
+    ...(canStudio ? [STUDIO_NAV] : []),
+    { key: "settings" as ViewKey, fr: "Paramètres", en: "Settings", icon: Settings },
+  ];
+  const nav = paletteNav.map((n) => ({ label: t(n.fr, n.en), view: n.key, icon: n.icon }));
+
+  useEffect(() => {
+    if (open) {
+      setQ("");
+      setResults([]);
+      setTimeout(() => inputRef.current?.focus(), 30);
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (!q.trim()) {
+      setResults([]);
+      return;
+    }
+    setLoading(true);
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/prompts?search=${encodeURIComponent(q)}`, { cache: "no-store" });
+        if (res.ok) {
+          const d = (await res.json()) as { prompts: Prompt[] };
+          setResults(d.prompts.slice(0, 6));
+        }
+      } finally {
+        setLoading(false);
+      }
+    }, 180);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  if (!open) return null;
+
+  const pages = nav.filter((p) => p.label.toLowerCase().includes(q.toLowerCase()));
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-4 pt-[12vh]" onClick={onClose}>
+      <div
+        className="w-full max-w-xl overflow-hidden rounded-3xl border border-line bg-panel shadow-xl anim-fade-up"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center gap-2.5 border-b border-line px-4 py-3">
+          <Search size={16} className="text-subtle" />
+          <input
+            ref={inputRef}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && onClose()}
+            placeholder={t("Tapez pour chercher un prompt ou aller à une page…", "Type to search prompts or jump to a page…")}
+            className="flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-subtle"
+          />
+          <kbd className="rounded border border-line px-1.5 py-0.5 text-[10px] text-subtle">ESC</kbd>
+        </div>
+        <div className="max-h-[50vh] overflow-y-auto p-2">
+          {q.trim() === "" && (
+            <>
+              <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-subtle">{t("Actions", "Actions")}</p>
+              <PaletteItem
+                icon={Rocket}
+                label={signedIn ? t("Balance un nouveau prompt !", "Drop a new prompt!") : t("Se connecter pour créer des prompts", "Sign in to create prompts")}
+                hint="↵"
+                onClick={signedIn ? onCreate : () => { window.location.href = "/api/auth/login"; }}
+              />
+              <p className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-subtle">{t("Aller à", "Jump to")}</p>
+              {pages.map((p) => (
+                <PaletteItem key={p.view} icon={p.icon} label={p.label} onClick={() => onNavigate(p.view)} />
+              ))}
+            </>
+          )}
+          {q.trim() !== "" && (
+            <>
+              <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-subtle">{t("Prompts", "Prompts")}</p>
+              {loading && (
+                <p className="flex items-center justify-center gap-2 py-4 text-[13px] text-subtle">
+                  <Loader2 size={14} className="animate-spin" /> {t("Axly fouille…", "Axly is digging…")}
+                </p>
+              )}
+              {!loading && results.length === 0 && (
+                <p className="px-3 py-4 text-[13px] text-subtle">{t(`Oups, aucune pépite pour « ${q} »… pour l'instant !`, `Oops, no gems for “${q}”… yet!`)}</p>
+              )}
+              {results.map((p) => (
+                <PaletteItem
+                  key={p.id}
+                  icon={Compass}
+                  label={p.title}
+                  hint={p.categoryName}
+                  onClick={() => onOpenPrompt(p.id)}
+                />
+              ))}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PaletteItem({
+  icon: Icon,
+  label,
+  hint,
+  onClick,
+}: {
+  icon: React.ElementType;
+  label: string;
+  hint?: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13.5px] text-ink transition-colors hover:bg-[var(--axly-elevated)] cursor-pointer"
+    >
+      <Icon size={15} className="shrink-0 text-brand" />
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {hint && <span className="shrink-0 text-[11px] text-subtle">{hint}</span>}
+    </button>
+  );
+}
