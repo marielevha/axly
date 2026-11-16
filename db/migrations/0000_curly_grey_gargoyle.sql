@@ -229,7 +229,7 @@ CREATE INDEX IF NOT EXISTS "prompts_category_idx" ON "prompts" USING btree ("cat
 CREATE UNIQUE INDEX IF NOT EXISTS "reviews_prompt_user_idx" ON "reviews" USING btree ("prompt_id","user_email");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "reviews_prompt_idx" ON "reviews" USING btree ("prompt_id");
 --> statement-breakpoint
--- DigiCraft: columns of tables that may already exist (created by the app at runtime)
+-- Axly: columns of tables that may already exist (created by the app at runtime)
 ALTER TABLE "activities" ADD COLUMN IF NOT EXISTS "id" uuid DEFAULT gen_random_uuid() NOT NULL;--> statement-breakpoint
 ALTER TABLE "activities" ADD COLUMN IF NOT EXISTS "type" text;--> statement-breakpoint
 ALTER TABLE "activities" ADD COLUMN IF NOT EXISTS "actor_email" text;--> statement-breakpoint

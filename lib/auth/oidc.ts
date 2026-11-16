@@ -30,7 +30,7 @@ export function originFromRequest(req: Request): string {
  * Used only by the "Sign in" button on the signed-out page. Without it, that
  * button re-authenticates silently and the logout looks like it did nothing.
  * With it, signing out of this app means something — and the realm session is
- * left intact, so other apps in the realm (and Digicraft, where it shares the
+ * left intact, so other apps in the realm (and Axly, where it shares the
  * realm) are unaffected. That breadth is what made full RP-initiated logout
  * too blunt and got it reverted in 068583e3.
  */
@@ -59,7 +59,7 @@ export function buildAuthorizeUrl(
  * "+", meaning "the redirect URIs already registered".
  *
  * NOTE the breadth: this signs the user out of every app in the realm, and of
- * Digicraft wherever KEYCLOAK_REALM == KEYCLOAK_APPS_REALM. That is the agreed
+ * Axly wherever KEYCLOAK_REALM == KEYCLOAK_APPS_REALM. That is the agreed
  * behaviour for this app's "Log out".
  */
 export function buildLogoutUrl(postLogoutRedirectUri: string, idToken?: string): string {

@@ -13,7 +13,7 @@ export async function POST(req: Request) {
   const user = await authenticate(email, password);
   if (!user) return NextResponse.json({ error: 'Connexion refusée. Vérifiez vos identifiants ou réessayez dans 15 minutes.' }, { status: 401 });
   const response = NextResponse.json({ authenticated: true });
-  response.cookies.set(SESSION_COOKIE, await signSession(user), { httpOnly: true, secure: new URL(req.url).protocol === 'https:', sameSite: 'lax', path: '/', maxAge: SESSION_AGE });
+  response.cookies.set(SESSION_COOKIE, await signSession(user), { httpOnly: true, secure: new URL(req.url).protocol === 'https:', sameSite: 'lax', path: '/', ...(body.remember === false ? {} : { maxAge: SESSION_AGE }) });
   return response;
 }
 

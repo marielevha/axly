@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 // Shown when someone signed in but the owner hasn't given them access to this
-// app (Access & roles in Digicraft). Signing in again with another account
+// app (Access & roles in Axly). Signing in again with another account
 // asks Keycloak for credentials instead of reusing the current SSO session.
 export async function GET(): Promise<NextResponse> {
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>No access</title>

@@ -1,8 +1,7 @@
 /**
- * Transactional email — YouCraft Mail.
+ * Transactional email — Axly Mail.
  *
- * Env vars DIGICRAFT_MAIL_URL and DIGICRAFT_MAIL_TOKEN are injected by the
- * platform when mail is enabled. sendMail NEVER throws: email is a
+ * Configure AXLY_MAIL_URL and AXLY_MAIL_TOKEN to enable email delivery. sendMail NEVER throws: email is a
  * side-channel, a failure must never break the action that triggered it.
  */
 
@@ -15,8 +14,8 @@ interface SendMailOptions {
 }
 
 export async function sendMail({ to, subject, html, text, replyTo }: SendMailOptions): Promise<boolean> {
-  const url = process.env.DIGICRAFT_MAIL_URL;
-  const token = process.env.DIGICRAFT_MAIL_TOKEN;
+  const url = process.env.AXLY_MAIL_URL;
+  const token = process.env.AXLY_MAIL_TOKEN;
   if (!url || !token || !to) return false;
   try {
     const res = await fetch(url, {
@@ -79,8 +78,8 @@ export async function sendTop3Email(params: {
       : "Your badge";
   const cta = lang === "fr" ? "Voir mon prompt sur le podium" : "See my prompt on the podium";
   const footer = lang === "fr"
-    ? "Axly — The Prompt Playground · DigiCraft by Leyton Cognitx"
-    : "Axly — The Prompt Playground · DigiCraft by Leyton Cognitx";
+    ? "Axly — The Prompt Playground · Axly"
+    : "Axly — The Prompt Playground · Axly";
 
   const html = `<!DOCTYPE html>
 <html lang="${lang}">
@@ -287,7 +286,7 @@ export async function sendBadgeEmail(params: {
       : `${copy.emoji} ${firstName}, you unlocked the "${copy.label}" badge!`;
   const greeting = lang === "fr" ? `Bravo ${firstName} !` : `Well done ${firstName}!`;
   const badgeTitle = lang === "fr" ? "Nouveau badge débloqué" : "New badge unlocked";
-  const footer = "Axly — The Prompt Playground · DigiCraft by Leyton Cognitx";
+  const footer = "Axly — The Prompt Playground · Axly";
 
   const html = `<!DOCTYPE html>
 <html lang="${lang}">

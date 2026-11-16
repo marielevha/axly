@@ -21,7 +21,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body suppressHydrationWarning>
         {children}
-        <script src="/editor-hook.js" defer></script>
       </body>
     </html>
   );

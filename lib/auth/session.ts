@@ -8,7 +8,8 @@ export async function verifySession(token: string | undefined | null): Promise<S
   if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
   await ensureInternalAuth();
   const result = await getDatabasePool().query(`SELECT u.id AS sub,u.email,u.name FROM internal_sessions s
-    JOIN internal_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at > $2`, [tokenHash(token), new Date().toISOString()]);
+    JOIN internal_users u ON u.id=s.user_id LEFT JOIN internal_user_state state ON state.user_id=u.id
+    WHERE s.token_hash=$1 AND s.expires_at > $2 AND COALESCE(state.status,'active')='active'`, [tokenHash(token), new Date().toISOString()]);
   return result.rows[0] ?? null;
 }
 export async function getSessionFromRequest(req: Request): Promise<SessionPayload | null> {

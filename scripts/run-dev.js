@@ -45,9 +45,9 @@ function parseCliArgs(argv) {
   return { preferredPort, passthrough };
 }
 
-// Ports the Digicraft host itself binds. If a project's run-dev script
-// inherits PORT=2000 from Digicraft's environment and falls back to it,
-// the project's dev server would shadow Digicraft's URL.
+// Ports the Axly host itself binds. If a project's run-dev script
+// inherits PORT=2000 from Axly's environment and falls back to it,
+// the project's dev server would shadow Axly's URL.
 const RESERVED_HOST_PORTS = new Set([2000, 2001]);
 
 function resolvePort(preferredPort) {

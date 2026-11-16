@@ -25,25 +25,25 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# Agent sandbox jail dirs (DIGICRAFT_AGENT_SANDBOX) — per-run scratch
+# Agent sandbox jail dirs (AXLY_AGENT_SANDBOX) — per-run scratch
 # HOME/TMPDIR created + torn down by lib/services/sandbox; never a real
 # project artifact, must never enter a checkpoint/snapshot commit.
 .sandbox-home/
 .sandbox-home-*/
 .sandbox-tmp/
 .sandbox-tmp-*/
-# Preview sandbox jail dirs (DIGICRAFT_PREVIEW_SANDBOX) — per-preview
+# Preview sandbox jail dirs (AXLY_PREVIEW_SANDBOX) — per-preview
 # HOME/TMPDIR for the uid995-jailed `next dev` (see sandbox/preview-profile.ts).
 # The tmp tree holds 0600 node-compile-cache files the admin-run checkpoint
 # `git add -A` cannot read, which otherwise aborts the whole checkpoint.
 .sandbox-preview-home/
 .sandbox-preview-tmp/
-# Persistent per-project agent session store (DIGICRAFT_AGENT_SANDBOX):
+# Persistent per-project agent session store (AXLY_AGENT_SANDBOX):
 # CLAUDE_CONFIG_DIR/projects transcripts kept across turns by
 # agent-sandbox-wrapper.sh. Platform state, not a project artifact — must
 # never enter a checkpoint/snapshot commit.
 .agent-sessions/
-# Rewritten on their own by the TypeScript build cache and by Digicraft
+# Rewritten on their own by the TypeScript build cache and by Axly
 # (code map, compaction marker): not app changes. Tracked, each rewrite made
 # the repo dirty right after a deploy ("1 change ahead of prod").
 *.tsbuildinfo

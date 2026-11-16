@@ -42,7 +42,7 @@ ALTER TABLE app_access ADD COLUMN IF NOT EXISTS access_set boolean NOT NULL DEFA
 `;
 
 /**
- * Tables this module creates itself, outside db/schema.ts. Digicraft lists them
+ * Tables this module creates itself, outside db/schema.ts. Axly lists them
  * in drizzle.config's tablesFilter, or the preview schema sync would see them as
  * tables to drop and stop on its data-loss prompt.
  */

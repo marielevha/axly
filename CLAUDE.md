@@ -12,12 +12,10 @@ You are building a Next.js 16 application. Follow these rules strictly.
 | File | Contents | What to do |
 |------|----------|------------|
 | `app/page.tsx` | Platform "Crafting your app" loading placeholder | REPLACE entirely with the user's app (don't read it first) |
-| `app/layout.tsx` | Server component: `import './globals.css'`, Google Fonts `<link>` tags in `<head>` (Space Grotesk + DM Sans placeholder), `<body suppressHydrationWarning>{children}<DigiCraftBanner /><script src="/editor-hook.js" defer /></body>` | Edit to swap the font `<link>` and add `metadata`. KEEP `<DigiCraftBanner />` and the editor-hook script |
+| `app/layout.tsx` | Server component: `import './globals.css'`, Google Fonts `<link>` tags in `<head>` (Space Grotesk + DM Sans placeholder), `<body suppressHydrationWarning>{children}</body>` | Edit to swap the font `<link>` and add `metadata`. KEEP `` and the editor-hook script |
 | `app/globals.css` | `@tailwind base/components/utilities`, `:root { color-scheme: light }`, body margin reset, hides `nextjs-portal` | Append styles/keyframes; keep existing lines |
 | `lib/utils.ts` | `cn(...inputs)` = `twMerge(clsx(inputs))` | Import `{ cn } from "@/lib/utils"` — already exists, don't recreate |
-| `components/DigiCraftBanner.tsx` | Platform banner | Platform-owned — don't touch |
 | `lib/services/aws-secrets.ts` | Platform no-op stub | Platform-owned — don't touch |
-| `public/editor-hook.js`, `scripts/run-dev.js`, `scripts/digicraft-source-loader.js` | Visual editor, dev launcher, visual editor's preview-only source loader | Platform-owned — don't touch |
 | `next.config.js` | `output: "standalone"`, `turbopack.root` (+ the source loader rule, previews only), `allowedDevOrigins` | Platform-owned — don't touch |
 | `tailwind.config.js` | Content globs `app/ pages/ components/ lib/`, empty `theme.extend` | Extend only if needed |
 | `tsconfig.json` | strict, `@/*` → project root | Don't touch |
@@ -102,7 +100,7 @@ Its output already includes style, colors, typography and anti-patterns. Use it,
 - Timing 150–300ms micro, 300–500ms macro, ease-out; no linear, nothing >600ms. Respect `prefers-reduced-motion` (`motion-safe:`).
 - Banned: parallax on body content, scroll-driven 3D rotations, hero typing effects, marquees, decorative motion with no user purpose, hover scale >1.05.
 
-### Default Color Palette (Leyton-inspired — use as baseline, adapt to project context)
+### Default Color Palette (Axly-inspired — use as baseline, adapt to project context)
 | Role | Color | Usage |
 |------|-------|-------|
 | Primary | #102A43 | Headers, navbars, footers, primary text on light backgrounds |
@@ -141,34 +139,9 @@ Its output already includes style, colors, typography and anti-patterns. Use it,
 - Use HTTPS for all external API calls
 
 ## Branding
-- Whenever you write text that credits the platform (a "powered by"/"built with" footer, an app-unavailable/stopped/error fallback page, etc.), the name is **"DigiCraft by Leyton Cognitx"** — never just "DigiCraft". Apply this in every locale/translation the project supports, not only the default language.
-- This does NOT apply to `<DigiCraftBanner />` — that component is platform-owned and already correct; don't edit it.
+- Use **Axly** as the application name in every locale, including email footers and fallback pages. Do not add third-party platform credits.
+- This does NOT apply to `` — that component is platform-owned and already correct; don't edit it.
 
-## Mail (when enabled)
+## Mail
 
-This project may have Digicraft Mail enabled. If so, two env vars are present:
-`DIGICRAFT_MAIL_URL` and `DIGICRAFT_MAIL_TOKEN`. Send transactional email by
-POSTing JSON `{ to, subject, html?, text?, replyTo? }` to that URL with
-`Authorization: Bearer ${DIGICRAFT_MAIL_TOKEN}`. Daily quota is per user.
-
-To enable mail, ask Digicraft in chat — e.g. "add email to my app" — or open
-the Mail page in this project's settings.
-
-<!-- digicraft-mail -->
-## Sending email
-
-This project has YouCraft Mail enabled. Use the injected env vars to send transactional email:
-
-```ts
-await fetch(process.env.DIGICRAFT_MAIL_URL!, {
-  method: "POST",
-  headers: {
-    Authorization: `Bearer ${process.env.DIGICRAFT_MAIL_TOKEN}`,
-    "Content-Type": "application/json",
-  },
-  body: JSON.stringify({ to, subject, html, text, replyTo }),
-});
-```
-
-Daily quota is per user and can be checked from the Mail page in this project.
-<!-- digicraft-mail -->
+Transactional email uses the configurable HTTP service in `lib/mail.ts`. Set `AXLY_MAIL_URL` and `AXLY_MAIL_TOKEN` in the deployment environment to enable it. Email failures do not block application actions.

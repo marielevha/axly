@@ -31,7 +31,7 @@ async function readyStore(): Promise<AuthzStore> {
 }
 
 /**
- * Whether this email may use the app at all (Access & roles in Digicraft):
+ * Whether this email may use the app at all (Access & roles in Axly):
  * the owner and org admins always, anyone else only with access and a role
  * (with access alone while the app has no roles).
  */
@@ -40,7 +40,7 @@ export async function checkAppAccess(email: string | null, store?: AuthzStore): 
   if (!store) {
     const { ensureInternalAuth } = await import('@/lib/auth/internal');
     await ensureInternalAuth();
-    const result = await getDatabasePool().query('SELECT id FROM internal_users WHERE email=$1', [email]);
+    const result = await getDatabasePool().query("SELECT u.id FROM internal_users u LEFT JOIN internal_user_state s ON s.user_id=u.id WHERE u.email=$1 AND COALESCE(s.status,'active')='active'", [email]);
     return result.rows.length > 0;
   }
   const s = store ?? (await readyStore());
@@ -56,7 +56,7 @@ type SessionModule = {
 };
 // `@/lib/auth/session` resolves to the generated project's session helper at runtime.
 // The dynamic import and cast keep the type check valid when this template is dragged
-// into Digicraft's tsc graph by a test import (where `@/` points elsewhere).
+// into Axly's tsc graph by a test import (where `@/` points elsewhere).
 async function sessionOf(req: Request) {
   const mod = (await import("@/lib/auth/session")) as unknown as SessionModule;
   return mod.getSessionFromRequest(req);
@@ -64,7 +64,7 @@ async function sessionOf(req: Request) {
 
 /**
  * The signed-in user and their role in this app, as the owner set it in
- * Digicraft (Access & roles). `role` is the role's name exactly as confirmed
+ * Axly (Access & roles). `role` is the role's name exactly as confirmed
  * (e.g. "Manager"); null when they have none. Null when nobody is signed in.
  */
 export async function getAccess(
@@ -103,7 +103,7 @@ export async function hasPermission(store: AuthzStore, identity: Identity, perm:
 
 // Server-side guard for route handlers / server actions.
 // Uses a dynamic import to avoid resolving @/lib/auth/session at module load time
-// (important when this template file is imported from Digicraft's own vitest context).
+// (important when this template file is imported from Axly's own vitest context).
 export async function requirePermission(req: Request, perm: string): Promise<void> {
   // getSessionFromRequest is async: without the await every check saw a pending
   // promise as the session, with no `sub`, and failed.

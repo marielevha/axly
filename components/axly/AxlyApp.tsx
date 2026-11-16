@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Home as HomeIcon, Compass, Trophy, FlaskConical, Gem, Users, BarChart3, Settings,
   Search, Plus, Bell, LogIn, LogOut, Sun, Moon, Rocket,
-  Loader2, Crown, Award, Medal,
+  Loader2, Crown, Award, Medal, UsersRound,
 } from "lucide-react";
 import { BadgeCollectionView, BadgeCelebration } from "@/components/axly/BadgeCollection";
 import { StudioView } from "@/components/axly/studio/StudioView";
@@ -27,14 +27,15 @@ import { AnalyticsView } from "@/components/axly/AnalyticsView";
 import { SettingsView } from "@/components/axly/SettingsView";
 import { PromptDetailView } from "@/components/axly/PromptDetail";
 import { PromptEditor, FirstPromptCelebration } from "@/components/axly/PromptEditor";
+import { AccountsView } from '@/components/axly/AccountsView';
 
 type ViewKey =
   | "dashboard" | "explore" | "leaderboard" | "mine" | "pepites"
-  | "community" | "analytics" | "settings" | "editor" | "badges" | "studio";
+  | "community" | "analytics" | "settings" | "editor" | "badges" | "studio" | "accounts";
 
 const VIEW_KEYS: ViewKey[] = [
   "dashboard", "explore", "leaderboard", "mine", "pepites",
-  "community", "analytics", "settings", "editor", "badges", "studio",
+  "community", "analytics", "settings", "editor", "badges", "studio", "accounts",
 ];
 const ID_RE = /^[0-9a-f-]{36}$/i;
 
@@ -50,6 +51,7 @@ const VIEW_PATHS: Record<Exclude<ViewKey, "editor">, string> = {
   settings: "/settings",
   badges: "/badges",
   studio: "/studio",
+  accounts: "/accounts",
 };
 const PATH_VIEWS = new Map<string, ViewKey>(
   Object.entries(VIEW_PATHS).filter(([, p]) => p !== "/").map(([v, p]) => [p.slice(1), v as ViewKey]),
@@ -115,6 +117,7 @@ function buildPath(view: ViewKey, category: string | null, promptId: string | nu
 const BADGES_NAV = { key: "badges" as ViewKey, fr: "Mes badges", en: "My badges", icon: Award };
 const STUDIO_NAV = { key: "studio" as ViewKey, fr: "Badge Studio", en: "Badge Studio", icon: Medal };
 const ANALYTICS_NAV = { key: "analytics" as ViewKey, fr: "Analytique", en: "Analytics", icon: BarChart3 };
+const ACCOUNTS_NAV = { key: "accounts" as ViewKey, fr: "Utilisateurs et rôles", en: "Users and roles", icon: UsersRound };
 
 const NAV: { key: ViewKey; fr: string; en: string; icon: React.ElementType }[] = [
   { key: "dashboard", fr: "Accueil", en: "Home", icon: HomeIcon },
@@ -302,7 +305,7 @@ function HomeInner() {
   const navList = [
     ...NAV.slice(0, 5),
     BADGES_NAV,
-    ...(isAdmin ? [ANALYTICS_NAV] : []),
+    ...(isAdmin ? [ANALYTICS_NAV, ACCOUNTS_NAV] : []),
     NAV[5],
     ...(canModerate ? [STUDIO_NAV] : []),
   ];
@@ -608,6 +611,8 @@ function HomeInner() {
           <CommunityView onOpenPrompt={openPrompt} meEmail={meEmail} />
         ) : view === "analytics" ? (
           <AnalyticsView />
+        ) : view === "accounts" ? (
+          meApi.loading ? <div className="flex justify-center p-12"><Loader2 className="animate-spin text-brand" size={24} /></div> : isAdmin ? <AccountsView /> : <div className="rounded-2xl border border-line bg-panel p-10 text-center"><h2 className="font-display text-lg font-semibold text-ink">{t('Accès administrateur requis', 'Administrator access required')}</h2><p className="mt-2 text-sm text-subtle">{t('La gestion des utilisateurs et rôles est réservée aux administrateurs.', 'User and role management is restricted to administrators.')}</p><Button className="mt-4" variant="outline" onClick={() => navigate('dashboard')}>{t('Retour à l’accueil', 'Back to home')}</Button></div>
         ) : view === "badges" ? (
           <BadgeCollectionView signedIn={signedIn} onSignIn={signIn} />
         ) : view === "studio" ? (
@@ -630,7 +635,7 @@ function HomeInner() {
       <nav className="axly-dock fixed inset-x-0 bottom-0 z-30 border-t border-line bg-panel/95 backdrop-blur-sm lg:hidden">
         <div className="mx-auto flex max-w-md items-stretch justify-around px-2 py-1.5">
           {(isAdmin
-            ? [...NAV, { key: "analytics" as ViewKey, fr: "Analytique", en: "Analytics", icon: BarChart3 }]
+            ? [...NAV, ANALYTICS_NAV, ACCOUNTS_NAV]
             : NAV
           ).map((n) => (
             <button
@@ -745,7 +750,7 @@ function CommandPalette({
   const paletteNav = [
     ...NAV,
     BADGES_NAV,
-    ...(isAdmin ? [ANALYTICS_NAV] : []),
+    ...(isAdmin ? [ANALYTICS_NAV, ACCOUNTS_NAV] : []),
     ...(canStudio ? [STUDIO_NAV] : []),
     { key: "settings" as ViewKey, fr: "Paramètres", en: "Settings", icon: Settings },
   ];

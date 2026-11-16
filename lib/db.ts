@@ -21,7 +21,7 @@ export function getDatabasePool(): Pool {
 
 function resolveProjectConnectionString(url: string | undefined): string {
   if (!url) {
-    throw new Error("DATABASE_URL is not set. This app's YouCraft-managed database is not configured.");
+    throw new Error("DATABASE_URL is not set. This app's Axly-managed database is not configured.");
   }
   let dbName: string;
   try {

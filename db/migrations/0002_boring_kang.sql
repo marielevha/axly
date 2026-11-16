@@ -159,7 +159,7 @@ CREATE INDEX IF NOT EXISTS "badge_rule_conditions_set_idx" ON "badge_rule_condit
 CREATE UNIQUE INDEX IF NOT EXISTS "badge_rule_sets_badge_idx" ON "badge_rule_sets" USING btree ("badge_id");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "badge_rule_versions_badge_idx" ON "badge_rule_versions" USING btree ("badge_id");
 --> statement-breakpoint
--- DigiCraft: columns of tables that may already exist (created by the app at runtime)
+-- Axly: columns of tables that may already exist (created by the app at runtime)
 ALTER TABLE "badge_assignment_history" ADD COLUMN IF NOT EXISTS "id" uuid DEFAULT gen_random_uuid() NOT NULL;--> statement-breakpoint
 ALTER TABLE "badge_assignment_history" ADD COLUMN IF NOT EXISTS "assignment_id" uuid;--> statement-breakpoint
 ALTER TABLE "badge_assignment_history" ADD COLUMN IF NOT EXISTS "badge_id" uuid;--> statement-breakpoint

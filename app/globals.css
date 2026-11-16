@@ -9,7 +9,7 @@
 
 :root {
   color-scheme: light;
-  /* Warm cream playground (default) — Leyton colors, sunny side */
+  /* Warm cream playground (default) — Axly colors, sunny side */
   --axly-bg: #FDF4E5;
   --axly-surface: #FFFFFF;
   --axly-elevated: #F9EFDB;
@@ -43,7 +43,7 @@ html.dark {
 
 body { margin: 0; min-height: 100vh; background: var(--axly-bg); }
 
-/* DigiCraft: hide dev overlay */
+/* Axly: hide dev overlay */
 nextjs-portal { display: none !important; }
 
 /* --------------------------------------------------------------------------

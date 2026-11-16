@@ -9,8 +9,7 @@ export async function proxy(req: NextRequest) {
     url.pathname = canonical;
     return NextResponse.redirect(url, 308);
   }
-  if (path === '/login' || path.startsWith('/api/auth/') || path.startsWith('/_next/') || ['/favicon.ico', '/editor-hook.js', '/digicraft-snapshot.js', '/axly-notif.svg'].includes(path)) return NextResponse.next();
-  if (path.startsWith('/api/digicraft-authz')) return NextResponse.json({ error: 'Service externe désactivé.' }, { status: 403 });
+  if (path === '/login' || path === '/register' || path.startsWith('/api/auth/') || path.startsWith('/_next/') || ['/favicon.ico', '/axly-notif.svg'].includes(path)) return NextResponse.next();
   if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.headers.get('origin') !== req.nextUrl.origin) return NextResponse.json({ error: 'Origine refusée.' }, { status: 403 });
   if (await getSessionFromRequest(req)) return NextResponse.next();
   if (path.startsWith('/api/')) return NextResponse.json({ error: 'Authentification requise.' }, { status: 401 });

@@ -110,6 +110,10 @@ export class SqlitePool {
   }
 
   async query(config: string | { text: string; rowMode?: string }, values: unknown[] = []) {
+    return this.querySync(config, values);
+  }
+
+  querySync(config: string | { text: string; rowMode?: string }, values: unknown[] = []) {
     const original = typeof config === 'string' ? config : config.text;
     let sql = this.insertDefaults(sqliteSql(original));
     // PostgreSQL's authz schema uses idempotent ALTERs; SQLite checks its catalog instead.

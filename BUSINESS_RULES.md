@@ -2,11 +2,13 @@
 
 ## Navigation et adresse (URL)
 
+- Les pages de connexion et de création de compte conservent le branding Axly : orange `#EB6739`, pêche `#FED7AA` et bleu profond `#012D48`, sans violet.
+
 - Chaque page a sa propre adresse : actualiser (F5), partager le lien ou utiliser Précédent / Suivant ramène à la même page, et non à l'Accueil.
   - Accueil `/` · Explorer `/explore` (catégorie : `/explore/<catégorie>`) · Le Podium `/leaderboard` · Le Labo `/lab` · Mes pépites `/gems` · Le Club `/community` · Mes badges `/badges` · Paramètres `/settings` · Analytique `/analytics` (administrateurs) et Badge Studio `/studio` (modérateurs et administrateurs).
   - Fiche d'un prompt `/prompts/<id>` · Modifier un prompt `/prompts/<id>/edit` · Nouveau prompt `/new`.
   - Les adresses sont en anglais quelle que soit la langue de l'interface. Une adresse inconnue affiche l'Accueil.
-  - Connexion `/login` · Gestion des comptes `/accounts`. Les anciennes adresses françaises redirigent vers leurs équivalents anglais en conservant les paramètres de requête.
+  - Connexion `/login` · Création de compte `/register` · Gestion des comptes `/accounts`. Les anciennes adresses françaises redirigent vers leurs équivalents anglais en conservant les paramètres de requête.
   - Les anciens liens (`/?view=…&prompt=…`) restent valides et sont convertis automatiquement.
   - Non conservés après actualisation : les filtres et la recherche de l'explorateur, et le brouillon non enregistré de l'éditeur.
 
@@ -15,10 +17,16 @@
 - Trois rôles confirmés, du plus au moins d'accès : Administrateur, Modérateur, Contributeur.
 - L'authentification est interne à Axly : inscription et connexion par e-mail et mot de passe ; Keycloak et les identités de prévisualisation ne donnent plus accès.
 - Le premier compte créé est Administrateur. Les inscriptions suivantes créent des Contributeurs ; les administrateurs attribuent ensuite les rôles dans Paramètres → Comptes et rôles. Un administrateur ne peut pas modifier son propre rôle.
+- La page `/accounts`, accessible depuis le menu et Ctrl+K uniquement aux administrateurs, regroupe les utilisateurs, les rôles et permissions et le journal d'administration. Les trois rôles métier restent fixes ; leur attribution est modifiable.
+- Un administrateur peut créer un compte, modifier son nom et son rôle, suspendre ou réactiver son accès, réinitialiser son mot de passe et fermer ses sessions. L'adresse e-mail reste stable pour préserver les contributions liées au compte.
+- Une suspension interdit la connexion et révoque les sessions, sans supprimer les prompts, avis ou commentaires. Un changement de rôle ou de mot de passe révoque aussi les sessions du membre.
+- Un administrateur ne peut pas suspendre son propre compte ; il doit toujours rester au moins un administrateur actif. Les contrôles et les modifications sont exécutés dans une même transaction.
+- Les actions d'administration sont journalisées avec l'auteur, le membre concerné et la date, sans mot de passe ni jeton de session ; les 100 dernières sont consultables dans la page de gestion.
 - Les sessions expirent après sept jours et sont révoquées à la déconnexion. Les permissions sont relues côté serveur à chaque requête.
+- Sur le formulaire de connexion, décocher « Rester connecté pendant 7 jours » crée un cookie limité à la session du navigateur ; sa validité côté serveur reste plafonnée à sept jours.
 - SQLite est la base de remplacement par défaut. Les migrations PostgreSQL sont conservées pour le futur environnement ; changer de moteur ne transfère pas automatiquement les données.
 
-## Notifications e-mail (YouCraft Mail)
+## Notifications e-mail (Axly Mail)
 
 - **Entrée au podium (Top 3)** : quand un prompt entre pour la première fois dans le Top 3 (détection à chaque nouvel avis, une seule fois par prompt — minimum 3 avis, score bayésien), son auteur reçoit :
   - une notification dans l'app ;

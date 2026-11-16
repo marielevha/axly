@@ -4,20 +4,20 @@ export interface RoleRow { id: string; name: string; description: string; isDefa
 export interface UserRow { id: string; email: string | null; name: string | null; roleIds: string[] }
 /**
  * Who may use the app, by email, so the owner can set it before someone's
- * first sign-in. `always`: the project owner or an org admin, whom Digicraft
+ * first sign-in. `always`: the project owner or an org admin, whom Axly
  * keeps let in. Emails are stored lowercase.
  */
 export interface AccessRow { email: string; hasAccess: boolean; roleId: string | null; always: boolean }
 export interface RoleInput { name: string; description: string }
-/** The role someone tests the preview with (Digicraft's Access & roles), by email. */
+/** The role someone tests the preview with (Axly's Access & roles), by email. */
 export interface TestRoleRow { email: string; roleId: string }
 
 /**
- * A preview, not the deployed app (DIGICRAFT_APP_ENV, set by Digicraft). Only
+ * A preview, not the deployed app (AXLY_APP_ENV, set by Axly). Only
  * there does a test role stand in for the role someone was given.
  */
 export function inPreview(): boolean {
-  return process.env.DIGICRAFT_APP_ENV === "preview";
+  return process.env.AXLY_APP_ENV === "preview";
 }
 
 export interface AuthzStore {
