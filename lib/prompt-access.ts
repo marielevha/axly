@@ -1,0 +1,10 @@
+import { getDatabasePool } from '@/lib/db';
+import { getSessionFromRequest } from '@/lib/auth/session';
+/** Shared by direct Community routes and the Teams dispatcher: children inherit parent visibility. */
+export async function promptAccessResponse(req: Request, id: string, comment = false): Promise<Response | null> {
+  const user = await getSessionFromRequest(req);
+  const sql = `SELECT p.id FROM prompts p ${comment ? 'JOIN comments c ON c.prompt_id=p.id' : ''}
+    WHERE ${comment ? 'c.id' : 'p.id'}=$1 AND (p.author_email=$2 OR (p.status='published' AND p.visibility='team'))`;
+  const result = await getDatabasePool().query(sql, [id, user?.email ?? '']);
+  return result.rows.length ? null : Response.json({ error: 'Ressource introuvable.' }, { status: 404 });
+}

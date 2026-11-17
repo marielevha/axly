@@ -1,3 +1,4 @@
+import { promptAccessResponse } from '@/lib/prompt-access';
 import { NextResponse } from "next/server";
 import { resolveChallenge } from "@/lib/challenges";
 import { checkCategoryUsable } from "@/lib/category-access";
@@ -15,6 +16,8 @@ type Params = { params: Promise<{ id: string }> };
 
 export async function GET(req: Request, { params }: Params) {
   const { id } = await params;
+  const accessDenied = await promptAccessResponse(req, id);
+  if (accessDenied) return accessDenied;
   const user = await getCurrentUser(req);
   const prompt = await getPromptById(id, user?.email ?? null);
   if (!prompt) return NextResponse.json({ error: errText(req, "Prompt introuvable.", "Prompt not found.") }, { status: 404 });
@@ -64,6 +67,8 @@ interface PatchBody {
 
 export async function PATCH(req: Request, { params }: Params) {
   const { id } = await params;
+  const accessDenied = await promptAccessResponse(req, id);
+  if (accessDenied) return accessDenied;
   const user = await getCurrentUser(req);
   if (!user) return NextResponse.json({ error: errText(req, "Connexion requise.", "Sign in required.") }, { status: 401 });
 
@@ -162,6 +167,8 @@ export async function PATCH(req: Request, { params }: Params) {
 
 export async function DELETE(req: Request, { params }: Params) {
   const { id } = await params;
+  const accessDenied = await promptAccessResponse(req, id);
+  if (accessDenied) return accessDenied;
   const user = await getCurrentUser(req);
   if (!user) return NextResponse.json({ error: errText(req, "Connexion requise.", "Sign in required.") }, { status: 401 });
   const [existing] = await db.select().from(prompts).where(eq(prompts.id, id)).limit(1);

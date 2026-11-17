@@ -1,3 +1,4 @@
+import { promptAccessResponse } from '@/lib/prompt-access';
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { comments, notifications, activities } from "@/db/schema";
@@ -91,6 +92,8 @@ async function loadThread(promptId: string, viewerEmail: string | null) {
 
 export async function GET(req: Request, { params }: Params) {
   const { id } = await params;
+  const accessDenied = await promptAccessResponse(req, id);
+  if (accessDenied) return accessDenied;
   const user = await getCurrentUser(req);
   const roots = await loadThread(id, user?.email ?? null);
   return NextResponse.json({ comments: roots }, { headers: { "cache-control": "no-store" } });
@@ -104,6 +107,8 @@ interface CommentBody {
 
 export async function POST(req: Request, { params }: Params) {
   const { id } = await params;
+  const accessDenied = await promptAccessResponse(req, id);
+  if (accessDenied) return accessDenied;
   const user = await getCurrentUser(req);
   if (!user) return NextResponse.json({ error: errText(req, "Connectez-vous pour commenter.", "Sign in to comment.") }, { status: 401 });
   const b = (await req.json()) as CommentBody;

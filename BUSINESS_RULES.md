@@ -14,6 +14,14 @@
 
 ## Rôles et accès
 
+- Axly Community reste gratuit, actif et utilisable sans organisation ni abonnement Teams. Aucun compte ni contenu existant n'est transféré automatiquement dans une entreprise.
+- Un compte personnel peut appartenir à plusieurs organisations avec des rôles distincts : Organization Owner, Organization Admin, Team Manager, Contributor, Viewer. Ces rôles sont indépendants des trois rôles globaux Community.
+- Le contexte actif reste visible lors de la consultation et de la publication. Les contenus, avis, badges, notifications et classements privés d'un workspace ne doivent jamais alimenter Community ni un autre workspace.
+- Les classements conservent le score bayésien existant, calculé exclusivement sur les publications et avis éligibles du périmètre concerné.
+- Les contenus professionnels ne sont jamais rendus publics automatiquement. Le partage professionnel vers Community est désactivé par défaut ; une publication publique distincte exige autorisation de l'organisation, droits de publication, confirmation et contrôle de confidentialité.
+- Les tarifs et quotas Starter, Team et Business sont configurables et ne sont pas fixés arbitrairement. Une résiliation Teams ne ferme pas le compte personnel et ne supprime pas ses contributions Community.
+- Les administrateurs globaux peuvent gérer les métadonnées commerciales des entreprises ; cela ne leur donne aucun accès automatique aux contenus confidentiels des workspaces.
+
 - Trois rôles confirmés, du plus au moins d'accès : Administrateur, Modérateur, Contributeur.
 - L'authentification est interne à Axly : inscription et connexion par e-mail et mot de passe ; Keycloak et les identités de prévisualisation ne donnent plus accès.
 - Le premier compte créé est Administrateur. Les inscriptions suivantes créent des Contributeurs ; les administrateurs attribuent ensuite les rôles dans Paramètres → Comptes et rôles. Un administrateur ne peut pas modifier son propre rôle.
@@ -106,3 +114,6 @@ Même fonctionnement que les catégories, pour la liste « Modèle recommandé �
 - Un Modérateur ou un Administrateur crée un défi (thème, description, dates de début et de fin, catégorie facultative) depuis le Badge Studio ; il peut le modifier, l'archiver, ou le supprimer tant qu'aucun prompt n'y est rattaché.
 - Un auteur rattache son prompt à un défi en cours depuis l'éditeur de prompt. Si le défi a une catégorie, le prompt doit appartenir à cette catégorie.
 - Participation = prompt publié rattaché au défi ; un même défi ne compte qu'une fois par membre.
+## Axly Teams — commercial configuration
+
+Starter costs $4.99, Team $9.99, Business $14.99 per month per workspace, never per member. Currency is configurable (USD is the initial configuration, pending confirmation). Annual prices, seat quotas and trial durations remain unset until configured. Community remains free. A pending commercial configuration permits local development, but does not grant a paid entitlement in production.

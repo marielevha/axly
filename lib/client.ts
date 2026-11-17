@@ -1,4 +1,6 @@
 "use client";
+import { scopedFetch } from '@/lib/workspace-client';
+
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -15,7 +17,7 @@ export function useApi<T>(url: string | null, deps: unknown[] = []) {
     // silent refresh (live updates): keep showing the current data, no spinner
     if (silent !== true) setLoading(true);
     try {
-      const res = await fetch(urlRef.current, { cache: "no-store" });
+      const res = await scopedFetch(urlRef.current, { cache: "no-store" });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
       setData((await res.json()) as T);
       setError(null);
@@ -43,7 +45,7 @@ export async function apiSend<T = unknown>(
   method: "POST" | "PATCH" | "DELETE",
   body?: unknown,
 ): Promise<T> {
-  const res = await fetch(url, {
+  const res = await scopedFetch(url, {
     method,
     headers: body ? { "content-type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,

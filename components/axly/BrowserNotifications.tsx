@@ -1,4 +1,6 @@
 "use client";
+import { scopedFetch, scopedApiPath } from '@/lib/workspace-client';
+
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BellRing, BellOff, Loader2 } from "lucide-react";
@@ -48,7 +50,7 @@ export function useNotificationPolling({
 
   const poll = useCallback(async () => {
     try {
-      const res = await fetch("/api/notifications", { cache: "no-store" });
+      const res = await scopedFetch("/api/notifications", { cache: "no-store" });
       if (!res.ok) return;
       const data = (await res.json()) as { notifications: AppNotification[] };
       const list = data.notifications ?? [];
@@ -79,7 +81,7 @@ export function useNotificationPolling({
     // real time: the server pushes a "change" event the moment something happens
     let source: EventSource | null = null;
     if ("EventSource" in window) {
-      source = new EventSource("/api/notifications/stream");
+      source = new EventSource(scopedApiPath("/api/notifications/stream"));
       source.addEventListener("change", () => poll());
       // after a reconnection, catch up on anything missed while disconnected
       source.addEventListener("ready", () => {

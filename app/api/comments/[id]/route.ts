@@ -1,3 +1,4 @@
+import { promptAccessResponse } from '@/lib/prompt-access';
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { comments } from "@/db/schema";
@@ -10,6 +11,8 @@ type Params = { params: Promise<{ id: string }> };
 
 export async function PATCH(req: Request, { params }: Params) {
   const { id } = await params;
+  const accessDenied = await promptAccessResponse(req, id, true);
+  if (accessDenied) return accessDenied;
   const user = await getCurrentUser(req);
   if (!user) return NextResponse.json({ error: errText(req, "Connexion requise.", "Sign in required.") }, { status: 401 });
   const [existing] = await db.select().from(comments).where(eq(comments.id, id)).limit(1);
@@ -26,6 +29,8 @@ export async function PATCH(req: Request, { params }: Params) {
 
 export async function DELETE(req: Request, { params }: Params) {
   const { id } = await params;
+  const accessDenied = await promptAccessResponse(req, id, true);
+  if (accessDenied) return accessDenied;
   const user = await getCurrentUser(req);
   if (!user) return NextResponse.json({ error: errText(req, "Connexion requise.", "Sign in required.") }, { status: 401 });
   const [existing] = await db.select().from(comments).where(eq(comments.id, id)).limit(1);

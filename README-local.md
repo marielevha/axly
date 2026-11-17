@@ -36,3 +36,16 @@ L'authentification reste interne, indépendamment du moteur de base. Le changeme
 Le test `scripts/check-local.cjs` vérifie l'inscription, les sessions, les rôles, les API principales et les opérations métier. Il efface uniquement les tables de `.tools/integration.sqlite`. Il doit cibler un serveur fraîchement démarré avec `SQLITE_PATH=.tools/integration.sqlite`, puis être lancé dans un second terminal avec cette même variable. Ne pas le lancer contre le serveur habituel. `TEST_URL` permet de sélectionner son adresse.
 
 Après ce test, redémarrer le serveur avec la même base de test et lancer `node scripts/check-persistence.cjs` pour vérifier la persistance des données et sessions, les hachages de mots de passe et l'expiration d'une session. Les deux scripts refusent une instance qui n'utilise pas la base d'intégration isolée.
+## Axly Community + Teams
+
+Community reste accessible sans organisation et sans abonnement. Le sélecteur d’espace permet de créer un workspace (`/teams/create`) ou d’ouvrir `/w/<slug>`. Changer d’espace recharge l’application pour réinitialiser son contexte et ses caches. Les rôles Community et Teams sont indépendants.
+
+SQLite conserve Community dans sa base actuelle et crée les contenus Teams dans des fichiers voisins : `.data/axly-workspaces/<uuid>.sqlite` avec la configuration par défaut. Sauvegarder ensemble la base principale et ces fichiers. Les migrations sont additives ; aucune publication existante n’est déplacée. La migration PostgreSQL `0005_axly_teams.sql` est incluse. Un retour à l’ancienne version conserve les tables supplémentaires ; ne pas supprimer des tables contenant des données clients.
+
+Les prix mensuels par workspace sont 4,99 / 9,99 / 14,99 dollars. La devise initiale USD reste configurable dans l’administration globale. Les quotas, essais et prix annuels restent à configurer. Les administrateurs globaux voient les métadonnées commerciales des entreprises, sans accès implicite à leurs contenus privés.
+
+Pour préparer Stripe, configurer côté serveur `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` et `NEXT_PUBLIC_APP_URL`, puis associer les identifiants `price_…` aux plans depuis `/accounts`, onglet entreprises/offres. Le webhook est `/api/billing/webhook` et traite les événements `checkout.session.completed` et `customer.subscription.*`. Configurer aussi le portail client Stripe. Aucun paiement réel ne fonctionne sans cette configuration. Une redirection navigateur n’active jamais l’abonnement. En production, un abonnement `configuration_pending` ne permet pas de publier.
+
+Après `check-local.cjs` sur un serveur de test fraîchement démarré, exécuter `node scripts/check-teams.cjs`, puis `node scripts/check-teams-sharing.cjs` et `node scripts/check-teams-metrics.cjs` avec `SQLITE_PATH=.tools/integration.sqlite`. Ces deux derniers utilisent les comptes temporaires du premier. Les métriques vérifient le minimum de trois avis, la pondération, les podiums distincts et l’attribution privée des badges. `node scripts/check-billing.cjs` vérifie les signatures et transitions avec un prestataire simulé, sans réseau ni paiement. Les tests Teams ne doivent jamais cibler la base normale.
+
+Les limites et les vérifications nécessaires avant un déploiement PostgreSQL/Stripe sont détaillées dans `TEAMS_ARCHITECTURE.md`. SQLite n’offre pas de Row Level Security native.

@@ -20,7 +20,7 @@ async function main() {
   }
   database.exec('COMMIT;');
   database.close();
-  assert.equal((await request('/api/prompts')).status, 401);
+  assert.equal((await request('/api/prompts')).status, 200);
   const password = randomBytes(24).toString('hex');
   const email = 'admin-' + Date.now() + '@test.invalid';
   assert.equal((await request('/api/auth/register', { body: { email, name: 'Test Admin', password }, origin: 'https://other.invalid' })).status, 403);

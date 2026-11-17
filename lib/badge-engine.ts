@@ -3,6 +3,7 @@
 // simulation, catalog bootstrap. Rules are interpreted, never executed.
 // ---------------------------------------------------------------------------
 import { db } from "@/lib/db";
+import { activeWorkspace, scopeKey } from '@/lib/workspace-context';
 import { sql, eq, and, inArray, type SQL } from "drizzle-orm";
 import {
   badgeDefinitions,
@@ -128,7 +129,7 @@ export async function loadBadges(filter?: { ids?: string[]; activeOnly?: boolean
             style: design.style as BadgeDesign["style"],
             iconType: design.iconType as BadgeDesign["iconType"],
             iconValue: design.iconValue,
-            imageUrl: design.iconType === "image" && design.imageData ? `/api/badge-image/${def.id}?v=${toDate(design.updatedAt)?.getTime() ?? 0}` : null,
+            imageUrl: design.iconType === "image" && design.imageData ? `${activeWorkspace() ? `/api/w/${activeWorkspace()!.slug}` : '/api'}/badge-image/${def.id}?v=${toDate(design.updatedAt)?.getTime() ?? 0}` : null,
             showMascot: design.showMascot,
           }
         : { ...DEFAULT_DESIGN },
@@ -197,14 +198,14 @@ async function computeMetric(c: RuleCondition, emails: string[] | null, periodFr
     case "prompts_published":
     case "category_prompts":
       q = sql`SELECT p.author_email AS email, count(*)::float AS n FROM prompts p
-        WHERE p.status = 'published'${cat}${since(sql`p.published_at`, from)}${emailIn(sql`p.author_email`, emails)}
+        WHERE p.status = 'published' AND p.visibility='team'${cat}${since(sql`p.published_at`, from)}${emailIn(sql`p.author_email`, emails)}
         GROUP BY 1`;
       break;
     case "prompts_min_rating":
       q = sql`SELECT email, count(*)::float AS n FROM (
           SELECT p.author_email AS email, p.id FROM prompts p
           JOIN reviews r ON r.prompt_id = p.id AND r.user_email <> p.author_email
-          WHERE p.status = 'published'${cat}${since(sql`p.published_at`, from)}${emailIn(sql`p.author_email`, emails)}
+          WHERE p.status = 'published' AND p.visibility='team'${cat}${since(sql`p.published_at`, from)}${emailIn(sql`p.author_email`, emails)}
           GROUP BY p.author_email, p.id
           HAVING count(r.id) >= ${minReviews} AND avg(r.rating) >= ${minRating}
         ) x GROUP BY email`;
@@ -213,13 +214,13 @@ async function computeMetric(c: RuleCondition, emails: string[] | null, periodFr
       q = sql`SELECT p.author_email AS email,
           CASE WHEN count(r.id) >= ${minReviews} THEN round(avg(r.rating)::numeric, 2)::float ELSE 0 END AS n
         FROM prompts p JOIN reviews r ON r.prompt_id = p.id AND r.user_email <> p.author_email
-        WHERE p.status = 'published'${since(sql`r.created_at`, from)}${emailIn(sql`p.author_email`, emails)}
+        WHERE p.status = 'published' AND p.visibility='team'${since(sql`r.created_at`, from)}${emailIn(sql`p.author_email`, emails)}
         GROUP BY 1`;
       break;
     case "reviews_received":
       q = sql`SELECT p.author_email AS email, count(*)::float AS n
         FROM reviews r JOIN prompts p ON p.id = r.prompt_id
-        WHERE p.status = 'published' AND r.user_email <> p.author_email${since(sql`r.created_at`, from)}${emailIn(sql`p.author_email`, emails)}
+        WHERE p.status = 'published' AND p.visibility='team' AND r.user_email <> p.author_email${since(sql`r.created_at`, from)}${emailIn(sql`p.author_email`, emails)}
         GROUP BY 1`;
       break;
     case "comments_written":
@@ -268,7 +269,7 @@ async function computeMetric(c: RuleCondition, emails: string[] | null, periodFr
       break;
     case "challenge_participations":
       q = sql`SELECT p.author_email AS email, count(DISTINCT p.challenge_id)::float AS n
-        FROM prompts p WHERE p.status = 'published' AND p.challenge_id IS NOT NULL
+        FROM prompts p WHERE p.status = 'published' AND p.visibility='team' AND p.challenge_id IS NOT NULL
         ${p.challengeId ? sql`AND p.challenge_id = ${p.challengeId}::uuid` : sql``}${since(sql`p.published_at`, from)}${emailIn(sql`p.author_email`, emails)}
         GROUP BY 1`;
       break;
@@ -278,7 +279,7 @@ async function computeMetric(c: RuleCondition, emails: string[] | null, periodFr
           SELECT p.author_email AS email, p.id, count(pc.id) AS n FROM prompts p
           JOIN prompt_copies pc ON pc.prompt_id = p.id AND pc.user_email <> p.author_email
             AND pc.created_at <= p.published_at + make_interval(days => ${Math.round(days)}::int)
-          WHERE p.status = 'published' AND p.published_at IS NOT NULL${since(sql`p.published_at`, from)}${emailIn(sql`p.author_email`, emails)}
+          WHERE p.status = 'published' AND p.visibility='team' AND p.published_at IS NOT NULL${since(sql`p.published_at`, from)}${emailIn(sql`p.author_email`, emails)}
           GROUP BY p.author_email, p.id
         ) x GROUP BY email`;
       break;
@@ -314,6 +315,12 @@ async function computeValues(
 
 /** Every real member known by the hub (demo accounts excluded). */
 export async function realMembers(): Promise<string[]> {
+  const workspace = activeWorkspace();
+  if (workspace) {
+    const { getIdentityPool } = await import('@/lib/db');
+    const members = await getIdentityPool().query("SELECT u.email FROM organization_memberships m JOIN internal_users u ON u.id=m.user_id WHERE m.organization_id=$1 AND m.status='active'", [workspace.id]);
+    return members.rows.map(row => String(row.email));
+  }
   const res = await db.execute<{ email: string }>(sql`
     SELECT email FROM profiles
     UNION SELECT author_email FROM prompts
@@ -502,12 +509,13 @@ export async function evaluateUsers(emails: string[] | null, opts: EvaluateOptio
 }
 
 const PERIODIC_MS = 6 * 3600_000;
-let periodicRunning = false;
+const periodicRunning = new Set<string>();
 
 /** Opportunistic background recompute, at most every 6 hours. */
 export async function maybeRunPeriodicEvaluation(): Promise<void> {
-  if (periodicRunning) return;
-  periodicRunning = true;
+  const key = scopeKey();
+  if (periodicRunning.has(key)) return;
+  periodicRunning.add(key);
   try {
     const last = await db.execute<{ at: string | null }>(
       sql`SELECT max(created_at)::text AS at FROM badge_evaluation_logs WHERE trigger = 'periodic'`,
@@ -518,7 +526,7 @@ export async function maybeRunPeriodicEvaluation(): Promise<void> {
   } catch (e) {
     console.error("[badges] periodic evaluation failed", e);
   } finally {
-    periodicRunning = false;
+    periodicRunning.delete(key);
   }
 }
 
@@ -955,6 +963,7 @@ const LEGACY: Array<{
 let catalogPromise: Promise<void> | null = null;
 
 export function ensureBadgeCatalog(): Promise<void> {
+  if (activeWorkspace()) return Promise.resolve();
   catalogPromise ??= bootstrapCatalog().catch((e) => {
     console.error("[badges] catalog bootstrap failed", e);
     catalogPromise = null;

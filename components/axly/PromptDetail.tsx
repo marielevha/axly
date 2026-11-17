@@ -1,4 +1,6 @@
 "use client";
+import { scopedFetch, scopedApiPath } from '@/lib/workspace-client';
+
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Copy, Cpu, Signal, MessageCircle, Reply, Edit3, Trash2, Flag, Layers, History, Loader2, RotateCcw, Check } from "lucide-react";
@@ -11,6 +13,7 @@ import {
 } from "@/components/axly/ui";
 import { apiSend, useApi } from "@/lib/client";
 import { cn } from "@/lib/utils";
+import { PromptSharingTools } from '@/components/axly/PromptSharingTools';
 
 interface ReviewsPayload {
   reviews: Review[];
@@ -72,7 +75,7 @@ export function PromptDetailView({
     let source: EventSource | null = null;
     let first = true;
     if ("EventSource" in window) {
-      source = new EventSource(`/api/prompts/${promptId}/stream`);
+      source = new EventSource(scopedApiPath(`/api/prompts/${promptId}/stream`));
       source.addEventListener("change", refreshAll);
       // after a reconnection, catch up on anything missed while disconnected
       source.addEventListener("ready", () => {
@@ -200,6 +203,7 @@ export function PromptDetailView({
 
   return (
     <div className="space-y-5 anim-fade-up">
+      <PromptSharingTools key={prompt.id} prompt={prompt} isOwn={isOwn} />
       <button
         onClick={onBack}
         className="inline-flex items-center gap-1.5 text-sm text-subtle hover:text-brand cursor-pointer transition-colors"
@@ -787,7 +791,7 @@ function CommentNode({
   async function react(emoji: string) {
     try {
       await apiSend(`/api/comments/${comment.id}/react`, "POST", { emoji });
-      const res = await fetch(`/api/prompts/${promptId}/comments`, { cache: "no-store" });
+      const res = await scopedFetch(`/api/prompts/${promptId}/comments`, { cache: "no-store" });
       if (res.ok) {
         const data = (await res.json()) as { comments: PromptComment[] };
         onSet(data.comments);
@@ -801,7 +805,7 @@ function CommentNode({
     if (!editBody.trim()) return;
     await apiSend(`/api/comments/${comment.id}`, "PATCH", { body: editBody });
     setEditing(false);
-    const res = await fetch(`/api/prompts/${promptId}/comments`, { cache: "no-store" });
+    const res = await scopedFetch(`/api/prompts/${promptId}/comments`, { cache: "no-store" });
     if (res.ok) {
       const data = (await res.json()) as { comments: PromptComment[] };
       onSet(data.comments);

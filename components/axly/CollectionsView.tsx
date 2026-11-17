@@ -1,4 +1,6 @@
 "use client";
+import { scopedFetch } from '@/lib/workspace-client';
+
 
 import { useEffect, useState } from "react";
 import { FolderPlus, Plus, Users, Lock, Trash2, X, Search, Loader2 } from "lucide-react";
@@ -41,7 +43,7 @@ export function CollectionsView({
     let cancelled = false;
     setSearchLoading(true);
     const t = setTimeout(async () => {
-      const res = await fetch(`/api/prompts?${new URLSearchParams(search ? { search } : {})}`, { cache: "no-store" });
+      const res = await scopedFetch(`/api/prompts?${new URLSearchParams(search ? { search } : {})}`, { cache: "no-store" });
       if (res.ok && !cancelled) {
         const d = (await res.json()) as { prompts: Prompt[] };
         setAllPrompts(d.prompts);

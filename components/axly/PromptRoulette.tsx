@@ -1,4 +1,6 @@
 "use client";
+import { scopedFetch } from '@/lib/workspace-client';
+
 
 import { useRef, useState } from "react";
 import { Dices, Sparkles, ArrowRight, RefreshCw } from "lucide-react";
@@ -28,7 +30,7 @@ export function PromptRoulette({ onOpenPrompt }: { onOpenPrompt: (id: string) =>
     // let the mascot "dig" for at least 900ms for the effect
     const started = Date.now();
     try {
-      const res = await fetch("/api/prompts/random", { cache: "no-store" });
+      const res = await scopedFetch("/api/prompts/random", { cache: "no-store" });
       const data = (await res.json()) as { prompt?: Prompt; error?: string };
       const wait = Math.max(0, 900 - (Date.now() - started));
       if (timer.current) clearTimeout(timer.current);

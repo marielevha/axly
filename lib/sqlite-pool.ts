@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { is } from 'drizzle-orm';
 import { PgTable, getTableConfig, PgDialect } from 'drizzle-orm/pg-core';
 import * as schema from '@/db/schema';
+import { activeWorkspace } from '@/lib/workspace-context';
 
 const quote = (name: string): string => `"${name.replaceAll('"', '""')}"`;
 const jsonColumns = new Set<string>();
@@ -22,7 +23,7 @@ export function sqliteSql(source: string): string {
     .replace(/date_trunc\('day',\s*([\w.]+)\)/gi, 'date($1)')
     .replace(/to_char\(([^,]+),\s*'YYYY-MM-DD'\)/gi, 'date($1)')
     .replace(/::float\b/gi, '*1.0')
-    .replace(/::(?:uuid|int|integer|text|timestamptz|jsonb|json|date|boolean)(?:\[\])?/gi, '')
+    .replace(/::(?:uuid|int|integer|numeric|text|timestamptz|jsonb|json|date|boolean)(?:\[\])?/gi, '')
     .replace(/\bILIKE\b/gi, 'LIKE')
     .replace(/\bjson_agg\(/gi, 'json_group_array(')
     .replace(/\barray_agg\(/gi, 'json_group_array(')
@@ -36,7 +37,8 @@ export function sqliteSql(source: string): string {
 
 export class SqlitePool {
   readonly database: DatabaseSync;
-  constructor(filename = process.env.SQLITE_PATH ?? '.data/axly.sqlite') {
+  constructor(filename = process.env.SQLITE_PATH ?? '.data/axly.sqlite', readonly organizationId?: string) {
+    if (organizationId && !/^[0-9a-f-]{36}$/i.test(organizationId)) throw new Error('Invalid organization identifier');
     // Runtime database files must not be bundled into a deployment artifact.
     const path = filename === ':memory:' ? filename : resolve(/* turbopackIgnore: true */ filename);
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
@@ -48,6 +50,41 @@ export class SqlitePool {
     this.database.function('concat_ws', { varargs: true }, (separator, ...args) => args.filter(v => v !== null).join(String(separator)));
     this.database.function('regexp_replace', { varargs: true }, (value, pattern, replacement, flags) => String(value).replace(new RegExp(String(pattern), String(flags ?? '')), String(replacement)));
     this.initializeSchema();
+    if (organizationId) this.initializeWorkspace();
+  }
+
+  private initializeWorkspace(): void {
+    const id = this.organizationId!;
+    for (const value of Object.values(schema)) {
+      if (!is(value, PgTable)) continue;
+      const name = getTableConfig(value).name;
+      const columns = this.database.prepare(`PRAGMA main.table_info(${quote(name)})`).all();
+      if (!columns.some(c => c.name === 'organization_id')) {
+        this.database.exec(`ALTER TABLE main.${quote(name)} ADD COLUMN organization_id TEXT NOT NULL DEFAULT '${id}' CHECK(organization_id='${id}');`);
+      }
+    }
+    const promptColumns = this.database.prepare('PRAGMA main.table_info(prompts)').all();
+    if (!promptColumns.some(c => c.name === 'access_team_id')) this.database.exec('ALTER TABLE main.prompts ADD COLUMN access_team_id TEXT');
+    this.database.function('workspace_user', () => {
+      const context = activeWorkspace();
+      if (!context || context.id !== id) throw new Error('Workspace context required');
+      return context.email;
+    });
+    this.database.function('workspace_team', teamId => {
+      const context = activeWorkspace();
+      if (!context || context.id !== id) throw new Error('Workspace context required');
+      const member = global.__sqlitePool?.database.prepare('SELECT user_id FROM team_memberships WHERE organization_id=? AND team_id=? AND user_id=?').get(id, String(teamId), context.userId);
+      return member ? 1 : 0;
+    });
+    this.database.exec(`CREATE TEMP VIEW prompts AS SELECT * FROM main.prompts WHERE
+      author_email=workspace_user() OR (status='published' AND visibility='team' AND (access_team_id IS NULL OR workspace_team(access_team_id)));`);
+    const children = ['reviews', 'comments', 'prompt_versions', 'favorites', 'prompt_copies', 'prompt_views'];
+    for (const name of children) this.database.exec(`CREATE TEMP VIEW ${quote(name)} AS SELECT * FROM main.${quote(name)} WHERE prompt_id IN (SELECT id FROM temp.prompts);`);
+    this.database.exec(`CREATE TEMP VIEW comment_reactions AS SELECT * FROM main.comment_reactions WHERE comment_id IN (SELECT id FROM temp.comments);
+      CREATE TEMP VIEW collections AS SELECT * FROM main.collections WHERE is_shared OR owner_email=workspace_user();
+      CREATE TEMP VIEW collection_prompts AS SELECT * FROM main.collection_prompts WHERE collection_id IN (SELECT id FROM temp.collections) AND prompt_id IN (SELECT id FROM temp.prompts);
+      CREATE TEMP VIEW notifications AS SELECT * FROM main.notifications WHERE user_email=workspace_user();
+      CREATE TEMP VIEW activities AS SELECT * FROM main.activities WHERE prompt_id IS NULL OR prompt_id IN (SELECT id FROM temp.prompts);`);
   }
 
   private initializeSchema(): void {
@@ -116,6 +153,14 @@ export class SqlitePool {
   querySync(config: string | { text: string; rowMode?: string }, values: unknown[] = []) {
     const original = typeof config === 'string' ? config : config.text;
     let sql = this.insertDefaults(sqliteSql(original));
+    if (this.organizationId) {
+      const context = activeWorkspace();
+      if (!context || context.id !== this.organizationId) throw new Error('Workspace context mismatch');
+      const membership = global.__sqlitePool?.database.prepare(`SELECT m.role FROM organization_memberships m JOIN organizations o ON o.id=m.organization_id LEFT JOIN internal_user_state s ON s.user_id=m.user_id WHERE m.organization_id=? AND m.user_id=? AND m.status='active' AND o.status='active' AND COALESCE(s.status,'active')='active'`).get(context.id, context.userId);
+      if (!membership || membership.role !== context.role) throw new Error('Workspace access revoked or role changed');
+      // Read policies live in temporary views. Writes target the guarded physical tables.
+      sql = sql.replace(/^(\s*(?:insert\s+into|update|delete\s+from))\s+"?(\w+)"?/i, '$1 main."$2"');
+    }
     // PostgreSQL's authz schema uses idempotent ALTERs; SQLite checks its catalog instead.
     if (!values.length && sql.includes(';')) {
       for (const part of sql.split(';').map(s => s.replace(/--[^\n]*/g, '').trim()).filter(Boolean)) {

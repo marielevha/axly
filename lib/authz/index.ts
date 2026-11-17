@@ -3,7 +3,7 @@ import type { AuthzStore } from "./store";
 import { createPgAuthzStore } from "./pg-store";
 import { reconcile } from "./store";
 import { PERMISSIONS } from "./permissions";
-import { getDatabasePool } from '@/lib/db';
+import { getIdentityPool as getDatabasePool } from '@/lib/db';
 
 export type Identity = { sub: string; email: string | null; name: string | null };
 

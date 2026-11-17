@@ -37,6 +37,9 @@ export interface Prompt {
   variableOptions: Record<string, string[]>;
   status: PromptStatus;
   visibility: Visibility;
+  organizationId?: string | null;
+  accessTeamId?: string | null;
+  contentScope?: 'community' | 'personal_private' | 'organization';
   authorEmail: string;
   authorName: string;
   createdAt: string;

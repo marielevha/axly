@@ -1,3 +1,4 @@
+import { promptAccessResponse } from '@/lib/prompt-access';
 import { db } from "@/lib/db";
 import { sql } from "drizzle-orm";
 import { getCurrentUser } from "@/lib/server-user";
@@ -21,6 +22,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const user = await getCurrentUser(req);
   if (!user) return new Response("Unauthorized", { status: 401 });
   const { id } = await params;
+  const accessDenied = await promptAccessResponse(req, id);
+  if (accessDenied) return accessDenied;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return new Response("Not found", { status: 404 });
   const encoder = new TextEncoder();
 

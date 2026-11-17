@@ -5,6 +5,7 @@ import { or, eq, sql } from "drizzle-orm";
 import { ensureSeeded } from "@/lib/seed";
 import { getCurrentUser, errText } from "@/lib/server-user";
 import { toIso } from "@/lib/queries";
+import { promptAccessResponse } from "@/lib/prompt-access";
 
 export const dynamic = "force-dynamic";
 
@@ -25,11 +26,11 @@ export async function GET(req: Request) {
     prompts: { id: string; title: string }[];
   }>(sql`
     SELECT col.id, col.name, col.description, col.owner_email, col.owner_name, col.is_shared, col.created_at,
-      (SELECT count(*)::int FROM collection_prompts cp WHERE cp.collection_id = col.id) AS prompt_count,
+      (SELECT count(*)::int FROM collection_prompts cp JOIN prompts p ON p.id=cp.prompt_id WHERE cp.collection_id = col.id AND (p.author_email=${user.email} OR (p.status='published' AND p.visibility='team'))) AS prompt_count,
       COALESCE((
         SELECT json_agg(json_build_object('id', p.id, 'title', p.title) ORDER BY cp.added_at DESC)
         FROM collection_prompts cp JOIN prompts p ON p.id = cp.prompt_id
-        WHERE cp.collection_id = col.id AND p.status = 'published'
+        WHERE cp.collection_id = col.id AND (p.author_email=${user.email} OR (p.status = 'published' AND p.visibility='team'))
       ), '[]'::json) AS prompts
     FROM collections col
     WHERE col.owner_email = ${user.email} OR (col.is_shared = true AND col.owner_email <> ${user.email})
@@ -61,6 +62,9 @@ export async function POST(req: Request) {
   const b = (await req.json()) as { name?: string; description?: string; isShared?: boolean; promptIds?: string[] };
   const name = (b.name ?? "").trim();
   if (!name) return NextResponse.json({ error: errText(req, "Le nom de la collection est obligatoire.", "Collection name is required.") }, { status: 400 });
+  for (const id of b.promptIds ?? []) {
+    if (typeof id !== 'string' || (await promptAccessResponse(req, id))) return NextResponse.json({ error: 'Prompt inaccessible.' }, { status: 404 });
+  }
 
   const [row] = await db
     .insert(collections)

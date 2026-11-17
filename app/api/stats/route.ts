@@ -50,7 +50,7 @@ export async function GET(req: Request) {
     getCategoriesWithCounts(),
     db.execute<{ id: string; type: string; actor_name: string; prompt_id: string | null; prompt_title: string; detail: string; created_at: Date }>(sql`
       SELECT id, type, actor_name, prompt_id, prompt_title, detail, created_at
-      FROM activities ORDER BY created_at DESC LIMIT 8
+      FROM activities WHERE (prompt_id IN (SELECT id FROM prompts WHERE status='published' AND visibility='team') OR (prompt_id IS NULL AND (type IN ('badge','top3') OR (type='collection' AND detail='created a shared collection')))) ORDER BY created_at DESC LIMIT 8
     `),
   ]);
 

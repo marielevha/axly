@@ -14,6 +14,13 @@ interface SendMailOptions {
 }
 
 export async function sendMail({ to, subject, html, text, replyTo }: SendMailOptions): Promise<boolean> {
+  const { activeWorkspace } = await import('@/lib/workspace-context');
+  const workspace = activeWorkspace();
+  if (workspace) {
+    const { getIdentityPool } = await import('@/lib/db');
+    const recipient = await getIdentityPool().query("SELECT u.id FROM organization_memberships m JOIN internal_users u ON u.id=m.user_id WHERE m.organization_id=$1 AND u.email=$2 AND m.status='active'", [workspace.id, to]);
+    if (!recipient.rows.length) return false;
+  }
   const url = process.env.AXLY_MAIL_URL;
   const token = process.env.AXLY_MAIL_TOKEN;
   if (!url || !token || !to) return false;

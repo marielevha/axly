@@ -4,6 +4,8 @@ import { collections, collectionPrompts } from "@/db/schema";
 import { and, eq, or } from "drizzle-orm";
 import { getCurrentUser, errText } from "@/lib/server-user";
 
+import { promptAccessResponse } from "@/lib/prompt-access";
+
 export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
@@ -46,6 +48,9 @@ export async function POST(req: Request, { params }: Params) {
   const b = (await req.json()) as { promptId?: string; action?: string };
   const promptId = b.promptId ?? "";
   if (!promptId) return NextResponse.json({ error: errText(req, "Identifiant du prompt requis.", "promptId required.") }, { status: 400 });
+
+  const denied = await promptAccessResponse(req, promptId);
+  if (denied) return denied;
 
   const existing = await db
     .select()

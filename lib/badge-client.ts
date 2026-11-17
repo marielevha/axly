@@ -1,4 +1,6 @@
 "use client";
+import { scopedFetch } from '@/lib/workspace-client';
+
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
@@ -11,7 +13,7 @@ let inflight: Promise<PublicBadge[]> | null = null;
 async function fetchCatalog(force = false): Promise<PublicBadge[]> {
   if (!force && cache) return cache;
   if (!force && inflight) return inflight;
-  inflight = fetch("/api/badges", { cache: "no-store" })
+  inflight = scopedFetch("/api/badges", { cache: "no-store" })
     .then((r) => (r.ok ? r.json() : { badges: [] }))
     .then((d: { badges?: PublicBadge[] }) => {
       cache = d.badges ?? [];

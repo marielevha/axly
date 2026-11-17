@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { currentWorkspaceSlug } from '@/lib/workspace-client';
+import type { WorkspaceOverview } from '@/lib/workspace-types';
 import { Flame, Calendar, Copy, Layers } from "lucide-react";
 import { useApi } from "@/lib/client";
 import { useI18n } from "@/lib/i18n";
@@ -15,9 +17,15 @@ type Scope = "all" | "month" | "copies";
 export function LeaderboardView({ onOpenPrompt }: { onOpenPrompt: (id: string) => void }) {
   const [scope, setScope] = useState<Scope>("all");
   const [category, setCategory] = useState<string>("all");
+  const [slug, setSlug] = useState<string | null>(null), [teamId, setTeamId] = useState('');
+  useEffect(() => setSlug(currentWorkspaceSlug()), []);
+  const workspaceApi = useApi<WorkspaceOverview>(slug ? `/api/workspaces/${slug}` : null);
+  const me = useApi<{ email: string }>('/api/me');
+  const memberId = workspaceApi.data?.members.find(member => member.email === me.data?.email)?.user_id;
+  const teams = workspaceApi.data?.teams.filter(team => memberId && team.member_ids.includes(memberId)) ?? [];
   const { t } = useI18n();
   const { data, loading } = useApi<{ top: { rank: number; prompt: Prompt }[]; categories: Category[] }>(
-    `/api/top?scope=${scope}&category=${category}&limit=10`,
+    `/api/top?scope=${scope}&category=${category}&limit=10${teamId ? `&teamId=${encodeURIComponent(teamId)}` : ''}`,
   );
 
   const SCOPES: { key: Scope; label: string; icon: React.ElementType }[] = [
@@ -28,6 +36,7 @@ export function LeaderboardView({ onOpenPrompt }: { onOpenPrompt: (id: string) =
 
   return (
     <div className="space-y-5">
+      {slug && <label className="block max-w-sm text-xs text-subtle">Périmètre du classement<select aria-label="Périmètre du classement" className="input mt-2 w-full" value={teamId} onChange={event => setTeamId(event.target.value)}><option value="">Publications de toute l’organisation</option>{teams.map(team => <option key={team.id} value={team.id}>{team.name}</option>)}</select></label>}
       <div>
         <h1 className="font-display text-xl font-bold tracking-tight text-ink">{t("Le Podium", "The Podium")}</h1>
         <p className="text-sm text-subtle">

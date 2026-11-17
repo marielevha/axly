@@ -1,4 +1,6 @@
 "use client";
+import { scopedFetch } from '@/lib/workspace-client';
+
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, FlaskConical, Save, Upload, History, Loader2, AlertTriangle, CheckCircle2, X, Search } from "lucide-react";
@@ -176,7 +178,7 @@ export function BadgeEditor({
       return;
     }
     setLoading(true);
-    fetch(`/api/studio/badges/${badgeId}`, { cache: "no-store" })
+    scopedFetch(`/api/studio/badges/${badgeId}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((d: { badge?: StudioBadge; versions?: Version[]; error?: string }) => {
         if (cancelled) return;
@@ -279,7 +281,7 @@ export function BadgeEditor({
             ? t(`Enregistré. Recalcul effectué : ${res.recompute.awarded} nouvelle(s) attribution(s).`, `Saved. Recomputed: ${res.recompute.awarded} new award(s).`)
             : t("Modifications enregistrées.", "Changes saved."),
         );
-        fetch(`/api/studio/badges/${original.id}`, { cache: "no-store" })
+        scopedFetch(`/api/studio/badges/${original.id}`, { cache: "no-store" })
           .then((r) => r.json())
           .then((d: { versions?: Version[] }) => setVersions(d.versions ?? []))
           .catch(() => undefined);

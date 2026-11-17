@@ -7,8 +7,9 @@ import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { ACCOUNT_ROLES, type AccountRole, type ManagedAccount, type AccountsData } from '@/lib/account-types';
 import { Button, Card } from '@/components/axly/ui';
+import { PlatformOrganizationsPanel } from '@/components/axly/PlatformOrganizationsPanel';
 
-type Tab = 'users' | 'roles' | 'history';
+type Tab = 'users' | 'roles' | 'history' | 'organizations';
 type DialogState = { action: 'create' | 'update' | 'reset-password' | 'suspend' | 'revoke-sessions'; user?: ManagedAccount };
 const inputClass = 'input w-full !rounded-lg';
 const PAGE_SIZE = 12;
@@ -73,6 +74,7 @@ export function AccountsView() {
     { key: 'users' as const, label: t('Utilisateurs', 'Users'), icon: Users },
     { key: 'roles' as const, label: t('Rôles et permissions', 'Roles and permissions'), icon: ShieldCheck },
     { key: 'history' as const, label: t('Journal d’administration', 'Administration log'), icon: History },
+    { key: 'organizations' as const, label: t('Entreprises et offres', 'Organizations and plans'), icon: ShieldCheck },
   ];
   const eventLabel = (action: string): string => ({ create: t('Compte créé', 'Account created'), update: t('Profil ou rôle modifié', 'Profile or role changed'), suspend: t('Compte suspendu', 'Account suspended'), activate: t('Compte réactivé', 'Account reactivated'), 'reset-password': t('Mot de passe réinitialisé', 'Password reset'), 'revoke-sessions': t('Sessions fermées', 'Sessions closed') })[action] ?? action;
   const dialogTitle = !dialog ? '' : ({ create: t('Nouvel utilisateur', 'New user'), update: t('Modifier le compte', 'Edit account'), 'reset-password': t('Réinitialiser le mot de passe', 'Reset password'), suspend: t('Suspendre ce compte ?', 'Suspend this account?'), 'revoke-sessions': t('Fermer toutes les sessions ?', 'Close all sessions?') })[dialog.action];
@@ -89,6 +91,7 @@ export function AccountsView() {
     {notice && <p role="status" className="rounded-lg border border-[#B9D8C5] bg-[#F0F9F3] p-3 text-sm text-[#245D3B]">{notice}</p>}
     {!dialog && error && <p role="alert" className="rounded-lg border border-bad/30 bg-bad/5 p-3 text-sm text-bad">{error}</p>}
     {api.error ? <Card className="p-6 text-center"><p role="alert" className="mb-4 text-sm text-bad">{t('Impossible de charger les comptes. Vérifiez votre accès administrateur.', 'Cannot load accounts. Check your administrator access.')}</p><Button variant="outline" onClick={() => api.reload()}>{t('Réessayer', 'Try again')}</Button></Card> : <div id="accounts-panel" role="tabpanel">
+      {tab === 'organizations' && <PlatformOrganizationsPanel />}
       {tab === 'users' && <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
           <div className="relative min-w-[180px] flex-1"><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle" /><input aria-label={t('Rechercher un utilisateur', 'Search users')} placeholder={t('Rechercher un nom, un e-mail, une équipe…', 'Search a name, email or team…')} className={cn(inputClass, '!pl-9')} value={search} onChange={e => setSearch(e.target.value)} /></div>

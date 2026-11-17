@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { profiles, favorites, notifications } from "@/db/schema";
 import { eq, and, sql } from "drizzle-orm";
 import { getAccess } from "@/lib/authz";
+import { activeWorkspace } from '@/lib/workspace-context';
 import { ensureBadgeCatalog, evaluateUsers } from "@/lib/badge-engine";
 
 export interface CurrentUser {
@@ -19,6 +20,8 @@ export type AppRole = (typeof ROLE_ORDER)[number];
  * Toute personne connectée sans rôle explicite est Contributeur par défaut.
  */
 export async function getRole(req: Request): Promise<AppRole | null> {
+  const workspace = activeWorkspace();
+  if (workspace) return workspace.role === 'owner' || workspace.role === 'admin' ? 'Administrateur' : workspace.role === 'manager' ? 'Modérateur' : 'Contributeur';
   const access = await getAccess(req);
   if (!access) return null;
   const role = access.role;

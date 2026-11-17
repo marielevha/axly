@@ -1,4 +1,6 @@
 "use client";
+import { scopedFetch, currentWorkspaceSlug, workspacePagePath } from '@/lib/workspace-client';
+
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -28,14 +30,17 @@ import { SettingsView } from "@/components/axly/SettingsView";
 import { PromptDetailView } from "@/components/axly/PromptDetail";
 import { PromptEditor, FirstPromptCelebration } from "@/components/axly/PromptEditor";
 import { AccountsView } from '@/components/axly/AccountsView';
+import { WorkspaceSwitcher } from '@/components/axly/WorkspaceSwitcher';
+import { WorkspaceAdminView } from '@/components/axly/WorkspaceAdminView';
+import type { WorkspaceSummary } from '@/lib/workspace-types';
 
 type ViewKey =
   | "dashboard" | "explore" | "leaderboard" | "mine" | "pepites"
-  | "community" | "analytics" | "settings" | "editor" | "badges" | "studio" | "accounts";
+  | "community" | "analytics" | "settings" | "editor" | "badges" | "studio" | "accounts" | "members" | "teams" | "billing";
 
 const VIEW_KEYS: ViewKey[] = [
   "dashboard", "explore", "leaderboard", "mine", "pepites",
-  "community", "analytics", "settings", "editor", "badges", "studio", "accounts",
+  "community", "analytics", "settings", "editor", "badges", "studio", "accounts", "members", "teams", "billing",
 ];
 const ID_RE = /^[0-9a-f-]{36}$/i;
 
@@ -52,6 +57,7 @@ const VIEW_PATHS: Record<Exclude<ViewKey, "editor">, string> = {
   badges: "/badges",
   studio: "/studio",
   accounts: "/accounts",
+  members: '/members', teams: '/teams', billing: '/billing',
 };
 const PATH_VIEWS = new Map<string, ViewKey>(
   Object.entries(VIEW_PATHS).filter(([, p]) => p !== "/").map(([v, p]) => [p.slice(1), v as ViewKey]),
@@ -84,13 +90,14 @@ function readLegacyQuery(): UrlState | null {
 function readUrl(): UrlState {
   const legacy = readLegacyQuery();
   if (legacy) return legacy;
-  const parts = window.location.pathname.split("/").filter(Boolean).map((s) => {
+  let parts = window.location.pathname.split("/").filter(Boolean).map((s) => {
     try {
       return decodeURIComponent(s);
     } catch {
       return s;
     }
   });
+  if (parts[0] === 'w' && parts[1]) parts = parts.slice(2);
   const home: UrlState = { view: "dashboard", category: null, prompt: null, edit: null };
   if (parts.length === 0) return home;
   const [first, second, third] = parts;
@@ -108,16 +115,19 @@ function readUrl(): UrlState {
 
 /** The address of the current screen. */
 function buildPath(view: ViewKey, category: string | null, promptId: string | null, editing: Prompt | null): string {
-  if (view === "editor") return editing ? `/prompts/${editing.id}/edit` : "/new";
-  if (promptId) return `/prompts/${promptId}`;
-  if (view === "explore" && category) return `/explore/${encodeURIComponent(category)}`;
-  return VIEW_PATHS[view];
+  if (view === "editor") return workspacePagePath(editing ? `/prompts/${editing.id}/edit` : "/new");
+  if (promptId) return workspacePagePath(`/prompts/${promptId}`);
+  if (view === "explore" && category) return workspacePagePath(`/explore/${encodeURIComponent(category)}`);
+  return workspacePagePath(VIEW_PATHS[view]);
 }
 
 const BADGES_NAV = { key: "badges" as ViewKey, fr: "Mes badges", en: "My badges", icon: Award };
+const PERSONAL_VIEWS = new Set<string>(['mine', 'pepites', 'badges']);
+const isPersonalView = (view: string): view is 'mine' | 'pepites' | 'badges' => PERSONAL_VIEWS.has(view);
 const STUDIO_NAV = { key: "studio" as ViewKey, fr: "Badge Studio", en: "Badge Studio", icon: Medal };
 const ANALYTICS_NAV = { key: "analytics" as ViewKey, fr: "Analytique", en: "Analytics", icon: BarChart3 };
 const ACCOUNTS_NAV = { key: "accounts" as ViewKey, fr: "Utilisateurs et rôles", en: "Users and roles", icon: UsersRound };
+const MEMBERS_NAV = { key: 'members' as ViewKey, fr: 'Membres', en: 'Members', icon: UsersRound };
 
 const NAV: { key: ViewKey; fr: string; en: string; icon: React.ElementType }[] = [
   { key: "dashboard", fr: "Accueil", en: "Home", icon: HomeIcon },
@@ -152,6 +162,8 @@ function HomeInner() {
   const [top3Celebration, setTop3Celebration] = useState(false);
   // true once the address bar has been read, so a refresh keeps the current page
   const [routed, setRouted] = useState(false);
+  const [workspaceSlug, setWorkspaceSlug] = useState<string | null>(null);
+  useEffect(() => setWorkspaceSlug(currentWorkspaceSlug()), []);
   const firstSync = useRef(true);
 
   const applyUrl = useCallback(async () => {
@@ -159,7 +171,7 @@ function HomeInner() {
     let editing: Prompt | null = null;
     if (u.view === "editor" && u.edit) {
       try {
-        const res = await fetch(`/api/prompts/${u.edit}`, { cache: "no-store" });
+        const res = await scopedFetch(`/api/prompts/${u.edit}`, { cache: "no-store" });
         if (res.ok) editing = ((await res.json()) as { prompt: Prompt }).prompt;
       } catch {
         /* fall back to a new prompt */
@@ -202,10 +214,20 @@ function HomeInner() {
   const notifApi = useApi<{ notifications: Notification[] }>("/api/notifications");
   const me = meApi.data;
   const signedIn = Boolean(me?.authenticated);
+  useEffect(() => {
+    if (routed && !meApi.loading && !signedIn && !openPromptId && isPersonalView(view)) {
+      const next = workspacePagePath(VIEW_PATHS[view]);
+      window.location.replace(`/login?next=${encodeURIComponent(next)}`);
+    }
+  }, [routed, meApi.loading, signedIn, openPromptId, view]);
+  const membershipsApi = useApi<{ workspaces: WorkspaceSummary[] }>(signedIn ? '/api/workspaces' : null);
+  const workspace = membershipsApi.data?.workspaces.find(w => w.slug === workspaceSlug);
+  const isWorkspace = Boolean(workspaceSlug);
   const meEmail = me?.email ?? null;
   const role = me?.role ?? null;
   const isAdmin = role === "Administrateur";
   const canModerate = role === "Modérateur" || isAdmin;
+  const canStudio = canModerate && (!isWorkspace || (isAdmin && workspace?.plan_key !== 'starter'));
   const pendingTotal = (me?.pendingCategories ?? 0) + (me?.pendingModels ?? 0);
 
   // theme bootstrap — warm light playground by default, night dive optional
@@ -238,11 +260,15 @@ function HomeInner() {
   }, []);
 
   const navigate = useCallback((v: string, categorySlug?: string) => {
+    if (!signedIn && isPersonalView(v)) {
+      window.location.assign(`/login?next=${encodeURIComponent(workspacePagePath(VIEW_PATHS[v]))}`);
+      return;
+    }
     if (v === "explore") setExploreCategory(categorySlug ?? null);
     setView(v as ViewKey);
     setOpenPromptId(null);
     setPaletteOpen(false);
-  }, []);
+  }, [signedIn]);
 
   const openPrompt = useCallback((id: string, target?: "reviews" | "comments") => {
     setOpenPromptId(id);
@@ -256,7 +282,7 @@ function HomeInner() {
     onList: (list) => notifApi.setData({ notifications: list }),
     onOpen: async (n) => {
       if (!n.isRead) {
-        await fetch("/api/notifications", {
+        await scopedFetch("/api/notifications", {
           method: "PATCH",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ id: n.id }),
@@ -303,12 +329,13 @@ function HomeInner() {
     : me?.unreadNotifications ?? 0;
   // admins get an extra "Analytique" pill; moderators and admins get the Badge Studio
   const navList = [
-    ...NAV.slice(0, 5),
-    BADGES_NAV,
-    ...(isAdmin ? [ANALYTICS_NAV, ACCOUNTS_NAV] : []),
+    ...NAV.slice(0, 5).filter(n => signedIn || !PERSONAL_VIEWS.has(n.key)),
+    ...(signedIn ? [BADGES_NAV] : []),
+    ...(isAdmin ? [ANALYTICS_NAV, ...(!isWorkspace ? [ACCOUNTS_NAV] : [])] : []),
     NAV[5],
-    ...(canModerate ? [STUDIO_NAV] : []),
-  ];
+    ...(canStudio ? [STUDIO_NAV] : []),
+    ...(isWorkspace ? [MEMBERS_NAV] : []),
+  ].filter(n => !isWorkspace || workspace?.plan_key !== 'starter' || n.key !== 'analytics').map(n => isWorkspace && n.key === 'explore' ? { ...n, fr: 'Bibliothèque interne', en: 'Internal library' } : isWorkspace && n.key === 'leaderboard' ? { ...n, fr: 'Podium de l’équipe', en: 'Team podium' } : n);
 
   // badge celebration: pop a modal when a fresh "badge" notification arrives
   const { byId: badgeById } = useBadgeCatalog();
@@ -347,6 +374,7 @@ function HomeInner() {
           <button className="cursor-pointer" onClick={() => navigate("dashboard")} aria-label={t("Accueil Axly", "Axly home")}>
             <AxlyLogo />
           </button>
+          <WorkspaceSwitcher />
 
           {/* desktop: floating horizontal nav pill */}
           <nav className="mx-auto hidden min-w-0 shrink items-center gap-0.5 rounded-full border border-line bg-page p-1 lg:flex">
@@ -378,11 +406,11 @@ function HomeInner() {
           </button>
 
           <div className="flex items-center gap-1">
-            <Button size="sm" className="hidden md:inline-flex" onClick={() => openEditor()}>
+            <Button size="sm" className={cn("hidden md:inline-flex", isWorkspace && workspace?.role === 'viewer' && "!hidden")} onClick={() => openEditor()}>
               <Plus size={14} /> {t("Créer", "Create")}
             </Button>
 
-            <LangToggle />
+            <span className="hidden sm:inline-flex"><LangToggle /></span>
 
             {/* notifications */}
             <div className="relative">
@@ -406,7 +434,7 @@ function HomeInner() {
                       <button
                         className="text-[11px] text-brand hover:underline cursor-pointer"
                         onClick={async () => {
-                          await fetch("/api/notifications", {
+                          await scopedFetch("/api/notifications", {
                             method: "PATCH",
                             headers: { "content-type": "application/json" },
                             body: JSON.stringify({ all: true }),
@@ -436,7 +464,7 @@ function HomeInner() {
                           key={n.id}
                           onClick={async () => {
                             if (!n.isRead) {
-                              await fetch("/api/notifications", {
+                              await scopedFetch("/api/notifications", {
                                 method: "PATCH",
                                 headers: { "content-type": "application/json" },
                                 body: JSON.stringify({ id: n.id }),
@@ -523,12 +551,13 @@ function HomeInner() {
 
       {/* ---------------- MAIN ---------------- */}
       <main className="mx-auto max-w-[1280px] p-4 pb-28 md:p-6 lg:pb-8 lg:p-7">
-        {!routed ? (
+        {isWorkspace && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line border-l-4 bg-panel px-4 py-3" style={{ borderLeftColor: workspace?.accent ?? '#EB6739' }}><div><p className="text-xs font-bold text-ink">Axly Teams · {workspace?.name ?? workspaceSlug}</p><p className="mt-1 text-[11px] text-subtle">Espace professionnel privé · aucune publication automatique dans Community</p></div><a href={`/w/${workspaceSlug}/members`} className="text-xs font-semibold text-brand">Membres et paramètres</a></div>}
+        {!routed || (!signedIn && !openPromptId && PERSONAL_VIEWS.has(view)) ? (
           <div className="flex justify-center py-24 text-subtle">
             <Loader2 size={20} className="animate-spin" />
           </div>
         ) : view === "editor" ? (
-          signedIn ? (
+          signedIn && (!isWorkspace || workspace?.role !== 'viewer') ? (
             <PromptEditor
               key={editingPrompt?.id ?? "new"}
               categories={categories}
@@ -611,12 +640,14 @@ function HomeInner() {
           <CommunityView onOpenPrompt={openPrompt} meEmail={meEmail} />
         ) : view === "analytics" ? (
           <AnalyticsView />
+        ) : isWorkspace && (['members','teams','billing','settings'].includes(view)) ? (
+          <WorkspaceAdminView key={view} initialTab={view === 'settings' ? 'settings' : view === 'teams' ? 'teams' : view === 'billing' ? 'billing' : 'members'} />
         ) : view === "accounts" ? (
-          meApi.loading ? <div className="flex justify-center p-12"><Loader2 className="animate-spin text-brand" size={24} /></div> : isAdmin ? <AccountsView /> : <div className="rounded-2xl border border-line bg-panel p-10 text-center"><h2 className="font-display text-lg font-semibold text-ink">{t('Accès administrateur requis', 'Administrator access required')}</h2><p className="mt-2 text-sm text-subtle">{t('La gestion des utilisateurs et rôles est réservée aux administrateurs.', 'User and role management is restricted to administrators.')}</p><Button className="mt-4" variant="outline" onClick={() => navigate('dashboard')}>{t('Retour à l’accueil', 'Back to home')}</Button></div>
+          meApi.loading ? <div className="flex justify-center p-12"><Loader2 className="animate-spin text-brand" size={24} /></div> : isAdmin && !isWorkspace ? <AccountsView /> : <div className="rounded-2xl border border-line bg-panel p-10 text-center"><h2 className="font-display text-lg font-semibold text-ink">{t('Accès administrateur requis', 'Administrator access required')}</h2><p className="mt-2 text-sm text-subtle">{t('La gestion des utilisateurs et rôles est réservée aux administrateurs.', 'User and role management is restricted to administrators.')}</p><Button className="mt-4" variant="outline" onClick={() => navigate('dashboard')}>{t('Retour à l’accueil', 'Back to home')}</Button></div>
         ) : view === "badges" ? (
           <BadgeCollectionView signedIn={signedIn} onSignIn={signIn} />
         ) : view === "studio" ? (
-          canModerate ? (
+          canStudio ? (
             <StudioView categories={categories} />
           ) : (
             <div className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-panel p-10 text-center">
@@ -635,9 +666,9 @@ function HomeInner() {
       <nav className="axly-dock fixed inset-x-0 bottom-0 z-30 border-t border-line bg-panel/95 backdrop-blur-sm lg:hidden">
         <div className="mx-auto flex max-w-md items-stretch justify-around px-2 py-1.5">
           {(isAdmin
-            ? [...NAV, ANALYTICS_NAV, ACCOUNTS_NAV]
-            : NAV
-          ).map((n) => (
+            ? [...NAV, ANALYTICS_NAV, ...(isWorkspace ? [MEMBERS_NAV] : [ACCOUNTS_NAV])]
+            : [...NAV, ...(isWorkspace ? [MEMBERS_NAV] : [])]
+          ).filter(n => signedIn || !PERSONAL_VIEWS.has(n.key)).map((n) => (
             <button
               key={n.key}
               onClick={() => navigate(n.key)}
@@ -709,7 +740,7 @@ function HomeInner() {
         onNavigate={navigate}
         onOpenPrompt={openPrompt}
         isAdmin={isAdmin}
-        canStudio={canModerate}
+        canStudio={canStudio}
         onCreate={() => {
           setPaletteOpen(false);
           openEditor();
@@ -750,11 +781,12 @@ function CommandPalette({
   const paletteNav = [
     ...NAV,
     BADGES_NAV,
-    ...(isAdmin ? [ANALYTICS_NAV, ACCOUNTS_NAV] : []),
+    ...(isAdmin ? [ANALYTICS_NAV, ...(currentWorkspaceSlug() ? [] : [ACCOUNTS_NAV])] : []),
+    ...(currentWorkspaceSlug() ? [MEMBERS_NAV] : []),
     ...(canStudio ? [STUDIO_NAV] : []),
     { key: "settings" as ViewKey, fr: "Paramètres", en: "Settings", icon: Settings },
   ];
-  const nav = paletteNav.map((n) => ({ label: t(n.fr, n.en), view: n.key, icon: n.icon }));
+  const nav = paletteNav.filter(n => signedIn || !PERSONAL_VIEWS.has(n.key)).map((n) => ({ label: t(n.fr, n.en), view: n.key, icon: n.icon }));
 
   useEffect(() => {
     if (open) {
@@ -772,7 +804,7 @@ function CommandPalette({
     setLoading(true);
     const t = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/prompts?search=${encodeURIComponent(q)}`, { cache: "no-store" });
+        const res = await scopedFetch(`/api/prompts?search=${encodeURIComponent(q)}`, { cache: "no-store" });
         if (res.ok) {
           const d = (await res.json()) as { prompts: Prompt[] };
           setResults(d.prompts.slice(0, 6));

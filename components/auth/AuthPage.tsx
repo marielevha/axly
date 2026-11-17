@@ -94,7 +94,8 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
       }
       const response = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (!response.ok) throw new Error((await response.json()).error ?? 'Connexion impossible.');
-      window.location.assign('/');
+      const next = new URLSearchParams(window.location.search).get('next') ?? '/';
+      window.location.assign(next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') ? next : '/');
     } catch (e) { setError(e instanceof Error ? e.message : 'Connexion impossible. Réessayez.'); }
     finally { setBusy(false); }
   }

@@ -1,6 +1,6 @@
 ﻿import { NextResponse } from 'next/server';
 import { createUser, ensureInternalAuth } from '@/lib/auth/internal';
-import { getDatabasePool } from '@/lib/db';
+import { getIdentityPool as getDatabasePool } from '@/lib/db';
 export async function GET() {
   await ensureInternalAuth();
   const result = await getDatabasePool().query('SELECT count(*) AS n FROM internal_users');

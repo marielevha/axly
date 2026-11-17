@@ -1,7 +1,7 @@
 ﻿import { NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { getAccess } from '@/lib/authz';
-import { getDatabasePool } from '@/lib/db';
+import { getIdentityPool as getDatabasePool } from '@/lib/db';
 import { ensureInternalAuth, passwordHash } from '@/lib/auth/internal';
 import { ACCOUNT_ROLES, type AccountRole } from '@/lib/account-types';
 import { AccountError, mutateAccount, type AccountMutation } from '@/lib/account-management';

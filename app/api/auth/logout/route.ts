@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getDatabasePool } from '@/lib/db';
+import { getIdentityPool as getDatabasePool } from '@/lib/db';
 import { ensureInternalAuth, tokenHash } from '@/lib/auth/internal';
 import { SESSION_COOKIE } from '@/lib/auth/session';
 async function logout(req: Request) {

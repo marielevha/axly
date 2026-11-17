@@ -1,5 +1,5 @@
 ﻿import { randomBytes, randomUUID, scrypt, timingSafeEqual, createHash } from 'node:crypto';
-import { getDatabasePool } from '@/lib/db';
+import { getIdentityPool as getDatabasePool } from '@/lib/db';
 import { databaseProvider } from '@/lib/database-config';
 const derive = (password: string, salt: string): Promise<Buffer> => new Promise((resolve, reject) => {
   scrypt(password, salt, 64, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }, (error, key) => error ? reject(error) : resolve(key));

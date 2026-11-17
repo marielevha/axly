@@ -1,4 +1,4 @@
-﻿import { getDatabasePool } from '@/lib/db';
+﻿import { getIdentityPool as getDatabasePool } from '@/lib/db';
 import { ensureInternalAuth, issueSession, tokenHash } from './internal';
 export const SESSION_COOKIE = 'app_session';
 export interface SessionPayload { sub: string; email: string | null; name: string | null; idToken?: string; iat?: number; chk?: number }

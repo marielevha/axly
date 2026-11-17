@@ -3,6 +3,7 @@ import { Pool } from "pg";
 import * as schema from "@/db/schema";
 import { databaseProvider } from './database-config';
 import { SqlitePool } from './sqlite-pool';
+import { activeWorkspace } from './workspace-context';
 
 declare global {
   // eslint-disable-next-line no-var
@@ -10,7 +11,7 @@ declare global {
   var __sqlitePool: SqlitePool | undefined;
 }
 
-export function getDatabasePool(): Pool {
+export function getIdentityPool(): Pool {
   if (databaseProvider === 'sqlite') {
     global.__sqlitePool ??= new SqlitePool();
     return global.__sqlitePool as unknown as Pool;
@@ -18,6 +19,8 @@ export function getDatabasePool(): Pool {
   global.__pgPool ??= new Pool({ connectionString: resolveProjectConnectionString(process.env.DATABASE_URL) });
   return global.__pgPool;
 }
+
+export function getDatabasePool(): Pool { return activeWorkspace()?.pool ?? getIdentityPool(); }
 
 function resolveProjectConnectionString(url: string | undefined): string {
   if (!url) {
@@ -45,11 +48,13 @@ function createDb() {
   return drizzle(pool, { schema });
 }
 
-let _db: ReturnType<typeof createDb> | undefined;
+const databases = new WeakMap<Pool, ReturnType<typeof createDb>>();
 
 export const db = new Proxy({} as ReturnType<typeof createDb>, {
   get(_target, prop) {
-    _db ??= createDb();
+    const pool = getDatabasePool();
+    let _db = databases.get(pool);
+    if (!_db) { _db = createDb(); databases.set(pool, _db); }
     return _db[prop as keyof typeof _db];
   },
 });

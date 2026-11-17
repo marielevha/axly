@@ -1,0 +1,18 @@
+"use client";
+export function currentWorkspaceSlug(): string | null {
+  if (typeof window === 'undefined') return null;
+  const match = window.location.pathname.match(/^\/w\/([a-z0-9-]+)(?:\/|$)/);
+  return match?.[1] ?? null;
+}
+export function scopedApiPath(path: string): string {
+  const slug = currentWorkspaceSlug();
+  if (!slug || !path.startsWith('/api/') || /^\/api\/(auth|workspaces|invitations|billing|platform|w)(?:\/|\?|$)/.test(path)) return path;
+  return `/api/w/${slug}/${path.slice(5)}`;
+}
+export function scopedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  return fetch(typeof input === 'string' ? scopedApiPath(input) : input, init);
+}
+export function workspacePagePath(path: string): string {
+  const slug = currentWorkspaceSlug();
+  return slug ? `/w/${slug}${path === '/' ? '' : path}` : path;
+}

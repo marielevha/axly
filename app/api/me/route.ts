@@ -1,4 +1,5 @@
-import { NextResponse, after } from "next/server";
+import { NextResponse } from "next/server";
+import { after } from '@/lib/scoped-after';
 import { db } from "@/lib/db";
 import { profiles, prompts, favorites } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";

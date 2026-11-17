@@ -1,4 +1,6 @@
 "use client";
+import { currentWorkspaceSlug } from '@/lib/workspace-client';
+import type { WorkspaceOverview } from '@/lib/workspace-types';
 
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -90,6 +92,13 @@ export function PromptEditor({
   const [aiModel, setAiModel] = useState(editing?.aiModel ?? "Any model");
   const [difficulty, setDifficulty] = useState(editing?.difficulty ?? "Intermediate");
   const [visibility, setVisibility] = useState<"team" | "private">(editing?.visibility ?? "team");
+  const [workspaceSlug, setWorkspaceSlug] = useState<string | null>(null);
+  const [accessTeamId, setAccessTeamId] = useState(editing?.accessTeamId ?? '');
+  useEffect(() => setWorkspaceSlug(currentWorkspaceSlug()), []);
+  const workspaceApi = useApi<WorkspaceOverview>(workspaceSlug ? `/api/workspaces/${workspaceSlug}` : null);
+  const memberApi = useApi<{ email: string }>('/api/me');
+  const memberId = workspaceApi.data?.members.find(member => member.email === memberApi.data?.email)?.user_id;
+  const allowedTeams = workspaceApi.data?.teams.filter(team => memberId && team.member_ids.includes(memberId)) ?? [];
   const [body, setBody] = useState(editing?.body ?? "");
   const [challengeId, setChallengeId] = useState(editing?.challengeId ?? "");
   const challengesApi = useApi<{ challenges: OpenChallenge[] }>("/api/challenges");
@@ -132,7 +141,7 @@ export function PromptEditor({
     return out;
   }, [variables, variableTypes, optionsMap]);
 
-  const snapshot = JSON.stringify({ title, description, body, categoryId, challengeId, tags, aiModel, difficulty, visibility, variableTypes, variableOptions });
+  const snapshot = JSON.stringify({ title, description, body, categoryId, challengeId, tags, aiModel, difficulty, visibility, variableTypes, variableOptions, accessTeamId });
   const [lastSaved, setLastSaved] = useState(snapshot);
   const dirty = snapshot !== lastSaved;
 
@@ -153,6 +162,7 @@ export function PromptEditor({
           aiModel,
           difficulty,
           visibility,
+          ...(workspaceSlug ? { accessTeamId: accessTeamId || null } : {}),
           variableTypes,
           variableOptions,
         });
@@ -197,6 +207,7 @@ export function PromptEditor({
       aiModel,
       difficulty,
       visibility,
+      ...(workspaceSlug ? { accessTeamId: accessTeamId || null } : {}),
       variableTypes,
       variableOptions,
       status,
@@ -252,6 +263,7 @@ export function PromptEditor({
 
   return (
     <div className="space-y-6">
+      <div className="rounded-xl border border-line bg-panel px-4 py-3 text-xs text-subtle"><strong className="text-ink">{workspaceSlug ? `${workspaceApi.data?.workspace.name ?? 'Workspace professionnel'} · publication privée` : 'Axly Community · compte personnel'}</strong><p className="mt-1">{workspaceSlug ? 'Ce prompt reste dans votre workspace. Il ne sera jamais publié automatiquement dans Community.' : 'Choisissez explicitement une publication publique ou un prompt personnel privé.'}</p></div>
       {/* ---------- page header ---------- */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex items-start gap-3">
@@ -453,12 +465,13 @@ export function PromptEditor({
               <Field label={t("Visibilité", "Visibility")}>
                 <select
                   value={visibility}
-                  onChange={(e) => setVisibility(e.target.value as "team" | "private")}
+                  onChange={(e) => { setVisibility(e.target.value as "team" | "private"); if (e.target.value === 'private') setAccessTeamId(''); }}
                   className="input cursor-pointer"
                 >
-                  <option value="team">{t("Publique (Tout le monde)", "Public (everyone)")}</option>
+                  <option value="team">{workspaceSlug ? t('Organisation ou équipe', 'Organization or team') : t("Publique (Tout le monde)", "Public (everyone)")}</option>
                   <option value="private">{t("Privé (moi seul)", "Private to me")}</option>
                 </select>
+                {workspaceSlug && visibility === 'team' && <select className="input mt-2" aria-label="Destinataires du prompt professionnel" value={accessTeamId} onChange={event => setAccessTeamId(event.target.value)}><option value="">Toute l’organisation</option>{allowedTeams.map(team => <option key={team.id} value={team.id}>Équipe · {team.name}</option>)}</select>}
               </Field>
             </div>
             <Field label={t("Tags", "Tags")} hint={`${tags.length}/8`}>

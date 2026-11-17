@@ -1,3 +1,4 @@
+import { promptAccessResponse } from '@/lib/prompt-access';
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { commentReactions } from "@/db/schema";
@@ -12,6 +13,8 @@ const ALLOWED = ["👏", "🔥", "💡", "❤️", "😄"];
 
 export async function POST(req: Request, { params }: Params) {
   const { id } = await params;
+  const accessDenied = await promptAccessResponse(req, id, true);
+  if (accessDenied) return accessDenied;
   const user = await getCurrentUser(req);
   if (!user) return NextResponse.json({ error: errText(req, "Connectez-vous pour réagir.", "Sign in to react.") }, { status: 401 });
   const b = (await req.json()) as { emoji?: string };

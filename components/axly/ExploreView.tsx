@@ -1,4 +1,6 @@
 "use client";
+import { scopedFetch } from '@/lib/workspace-client';
+
 
 import { useEffect, useState } from "react";
 import { Search, LayoutGrid, List, SlidersHorizontal, X } from "lucide-react";
@@ -64,7 +66,7 @@ export function ExploreView({
     if (category) params.set("category", category);
     if (model) params.set("model", model);
     params.set("sort", sort);
-    fetch(`/api/prompts?${params}`, { cache: "no-store" })
+    scopedFetch(`/api/prompts?${params}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((d: { prompts: Prompt[] }) => {
         if (!cancelled) {

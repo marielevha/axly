@@ -1,4 +1,6 @@
 "use client";
+import { scopedFetch } from '@/lib/workspace-client';
+
 
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { Star, Copy, Check, Bookmark, BookmarkCheck, Loader2 } from "lucide-react";
@@ -47,7 +49,7 @@ export function Card({ children, className, ...props }: React.HTMLAttributes<HTM
   return (
     <div
       className={cn(
-        "rounded-2xl border border-line bg-panel transition-all duration-200",
+        "min-w-0 rounded-2xl border border-line bg-panel transition-all duration-200",
         className,
       )}
       {...props}
@@ -80,6 +82,7 @@ export function StarRating({
       <span className="inline-flex" role={interactive ? "radiogroup" : undefined}>
         {[1, 2, 3, 4, 5].map((i) => {
           const filled = (hover ?? value) >= i - 0.5;
+          if (!interactive) return <Star key={i} size={size} aria-hidden="true" className={filled ? "fill-[#F4C430] text-[#F4C430]" : "text-[var(--axly-muted)]"} strokeWidth={1.8} />;
           return (
             <button
               key={i}
@@ -157,7 +160,7 @@ export function CopyButton({
         timer.current = setTimeout(() => setCopied(false), 1600);
         if (promptId) {
           try {
-            const res = await fetch(`/api/prompts/${promptId}/copy`, { method: "POST" });
+            const res = await scopedFetch(`/api/prompts/${promptId}/copy`, { method: "POST" });
             if (res.ok) {
               const data = (await res.json()) as { copyCount?: number };
               onCopied?.(data.copyCount);
@@ -210,7 +213,7 @@ export function FavoriteButton({
         }
         setBusy(true);
         try {
-          const res = await fetch(`/api/prompts/${promptId}/favorite`, { method: "POST" });
+          const res = await scopedFetch(`/api/prompts/${promptId}/favorite`, { method: "POST" });
           if (res.ok) {
             const data = (await res.json()) as { isFavorite: boolean };
             onChange?.(data.isFavorite);

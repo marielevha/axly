@@ -3,6 +3,7 @@ import { getSessionFromRequest } from '@/lib/auth/session';
 import { englishPagePath } from '@/lib/route-aliases';
 export async function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
+  if (path === '/api/billing/webhook' && req.method === 'POST') return NextResponse.next();
   const canonical = englishPagePath(path);
   if (canonical && ['GET', 'HEAD'].includes(req.method)) {
     const url = req.nextUrl.clone();
@@ -11,9 +12,14 @@ export async function proxy(req: NextRequest) {
   }
   if (path === '/login' || path === '/register' || path.startsWith('/api/auth/') || path.startsWith('/_next/') || ['/favicon.ico', '/axly-notif.svg'].includes(path)) return NextResponse.next();
   if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.headers.get('origin') !== req.nextUrl.origin) return NextResponse.json({ error: 'Origine refusée.' }, { status: 403 });
+  const publicPage = /^\/(?:explore(?:\/[^/]+)?|leaderboard|community|prompts\/[0-9a-f-]{36})?\/?$/i.test(path);
+  const publicApi = /^\/api\/(?:me|stats|community|categories|ai-models|top|prompts(?:\/(?:random|[0-9a-f-]{36}(?:\/(?:comments|reviews))?))?)$/i.test(path);
+  if (['GET','HEAD'].includes(req.method) && (publicPage || publicApi || path === '/api/community/catalog' || /^\/api\/prompts\/[0-9a-f-]{36}\/reuse$/i.test(path) || path.startsWith('/invite/') || path.startsWith('/api/invitations/'))) return NextResponse.next();
   if (await getSessionFromRequest(req)) return NextResponse.next();
   if (path.startsWith('/api/')) return NextResponse.json({ error: 'Authentification requise.' }, { status: 401 });
-  return NextResponse.redirect(new URL('/login', req.url));
+  const login = new URL('/login', req.url);
+  login.searchParams.set('next', req.nextUrl.pathname + req.nextUrl.search);
+  return NextResponse.redirect(login);
 }
 export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'] };
 

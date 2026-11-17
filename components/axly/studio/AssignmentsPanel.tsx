@@ -1,4 +1,6 @@
 "use client";
+import { scopedFetch } from '@/lib/workspace-client';
+
 
 import { useEffect, useState } from "react";
 import { Gift, Loader2, Search, Undo2, UserCheck } from "lucide-react";
@@ -291,7 +293,7 @@ function AwardModal({
   useEffect(() => {
     if (!open) return;
     const id = setTimeout(() => {
-      fetch(`/api/studio/users?q=${encodeURIComponent(search.trim())}`, { cache: "no-store" })
+      scopedFetch(`/api/studio/users?q=${encodeURIComponent(search.trim())}`, { cache: "no-store" })
         .then((r) => r.json())
         .then((d: { users?: Member[] }) => setMembers(d.users ?? []))
         .catch(() => setMembers([]));

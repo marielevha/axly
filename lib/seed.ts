@@ -1,5 +1,6 @@
 import { ensureBadgeCatalog } from "@/lib/badge-engine";
 import { db } from "@/lib/db";
+import { activeWorkspace } from '@/lib/workspace-context';
 import {
   profiles,
   categories,
@@ -89,6 +90,7 @@ let seedPromise: Promise<void> | null = null;
  * first run it short-circuits on a flag stored in memory + a profiles count.
  */
 export function ensureSeeded(): Promise<void> {
+  if (activeWorkspace()) return Promise.resolve();
   seedPromise ??= runSeed().then(() => ensureBadgeCatalog());
   return seedPromise;
 }

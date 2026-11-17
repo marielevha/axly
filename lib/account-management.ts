@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { getDatabasePool } from '@/lib/db';
+import { getIdentityPool as getDatabasePool } from '@/lib/db';
 import { databaseProvider } from '@/lib/database-config';
 import { SqlitePool } from '@/lib/sqlite-pool';
 import { ensureInternalAuth } from '@/lib/auth/internal';

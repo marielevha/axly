@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { activeWorkspace } from '@/lib/workspace-context';
 import { sql } from "drizzle-orm";
 import type { Prompt, PromptStatus, VariableType } from "@/lib/types";
 
@@ -9,9 +10,11 @@ import type { Prompt, PromptStatus, VariableType } from "@/lib/types";
 // not moderated and with at least 3 distinct reviews.
 export const MIN_REVIEWS = 3;
 export const PRIOR_WEIGHT = 5;
+const rankingScope = () => !activeWorkspace() ? sql`` : activeWorkspace()!.rankingTeamId ? sql` AND eligible.access_team_id=${activeWorkspace()!.rankingTeamId}` : sql` AND eligible.access_team_id IS NULL`;
 
 const promptSelect = (viewerEmail: string | null) => sql`
   p.id, p.title, p.description, p.body,
+  ${activeWorkspace() ? sql`p.access_team_id` : sql`NULL`} AS access_team_id,
   CASE WHEN (c.status = 'approved' OR (c.proposed_by_email IS NOT NULL AND c.proposed_by_email = ${viewerEmail ?? ""})) THEN p.category_id END AS category_id,
   CASE WHEN (c.status = 'approved' OR (c.proposed_by_email IS NOT NULL AND c.proposed_by_email = ${viewerEmail ?? ""})) THEN c.name END AS category_name,
   CASE WHEN (c.status = 'approved' OR (c.proposed_by_email IS NOT NULL AND c.proposed_by_email = ${viewerEmail ?? ""})) THEN c.slug END AS category_slug,
@@ -38,7 +41,7 @@ const promptSelect = (viewerEmail: string | null) => sql`
   LEFT JOIN ai_models am ON am.name = p.ai_model
   LEFT JOIN (SELECT prompt_id, count(*) AS n, avg(rating) AS avg FROM reviews GROUP BY prompt_id) r ON r.prompt_id = p.id
   LEFT JOIN (SELECT prompt_id, count(*) AS n FROM prompt_copies GROUP BY prompt_id) cp ON cp.prompt_id = p.id
-  CROSS JOIN (SELECT COALESCE(avg(rating), 0)::float AS c FROM reviews) g
+  CROSS JOIN (SELECT COALESCE(avg(rr.rating), 0)::float AS c FROM reviews rr JOIN prompts eligible ON eligible.id=rr.prompt_id WHERE eligible.status='published' AND eligible.visibility='team'${rankingScope()}) g
 `;
 
 interface PromptRow {
@@ -89,6 +92,9 @@ export function toIso(v: unknown): string {
 
 function toPrompt(r: PromptRow): Prompt {
   return {
+    organizationId: activeWorkspace()?.id ?? null,
+    contentScope: activeWorkspace() ? 'organization' : r.visibility === 'private' ? 'personal_private' : 'community',
+    accessTeamId: typeof r.access_team_id === 'string' ? r.access_team_id : null,
     id: r.id,
     title: r.title,
     description: r.description,
@@ -122,7 +128,7 @@ function toPrompt(r: PromptRow): Prompt {
 
 export async function getGlobalAvgRating(): Promise<number> {
   const res = await db.execute<{ c: number }>(
-    sql`SELECT COALESCE(avg(rating), 0)::float AS c FROM reviews`,
+    sql`SELECT COALESCE(avg(rr.rating), 0)::float AS c FROM reviews rr JOIN prompts eligible ON eligible.id=rr.prompt_id WHERE eligible.status='published' AND eligible.visibility='team'${rankingScope()}`,
   );
   return res.rows[0]?.c ?? 0;
 }
@@ -146,6 +152,7 @@ export async function listPrompts(opts: ListOptions): Promise<Prompt[]> {
   if (opts.mine || opts.authorEmail) {
     // authored list: allow drafts
     conditions.push(sql`p.author_email = ${opts.authorEmail ?? opts.viewerEmail}`);
+    if (opts.authorEmail !== opts.viewerEmail) conditions.push(sql`p.status='published' AND p.visibility='team'`);
     if (opts.status) conditions.push(sql`p.status = ${opts.status}`);
   } else {
     conditions.push(sql`p.status = 'published'`);
@@ -213,6 +220,7 @@ export async function getPromptById(id: string, viewerEmail: string | null): Pro
     WHERE p.id = ${id}
       AND (p.status <> 'draft' OR p.author_email = ${viewerEmail ?? ""})
       AND (p.status <> 'archived' OR p.author_email = ${viewerEmail ?? ""})
+      AND (p.visibility='team' OR p.author_email=${viewerEmail ?? ""})
   `);
   const row = res.rows[0];
   return row ? toPrompt(row) : null;
@@ -228,12 +236,13 @@ export async function getTopPrompts(
 ): Promise<Prompt[]> {
   const conditions = [
     sql`p.status = 'published'`,
-    sql`(p.visibility = 'team' OR p.author_email = ${viewerEmail ?? ""})`,
+    sql`p.visibility = 'team'`,
     sql`COALESCE(r.n, 0) >= ${MIN_REVIEWS}`,
   ];
   if (scope === "month") {
     conditions.push(sql`p.published_at > now() - interval '30 days'`);
   }
+  if (activeWorkspace()) conditions.push(activeWorkspace()!.rankingTeamId ? sql`p.access_team_id=${activeWorkspace()!.rankingTeamId}` : sql`p.access_team_id IS NULL`);
   if (categorySlug) conditions.push(sql`c.slug = ${categorySlug} AND (c.status = 'approved' OR c.proposed_by_email = ${viewerEmail ?? ""})`);
 
   // The copies scope ranks by copy count instead of the bayesian score.
@@ -272,11 +281,11 @@ export async function getKpis(): Promise<{
   }>(sql`
     SELECT
       (SELECT count(*) FROM prompts WHERE status = 'published' AND visibility = 'team')::int AS total_prompts,
-      (SELECT count(DISTINCT author_email) FROM prompts WHERE status = 'published')::int AS contributors,
-      (SELECT count(*) FROM prompt_copies)::int AS copies,
-      (SELECT COALESCE(avg(rating), 0) FROM reviews)::float AS avg_rating,
-      (SELECT count(*) FROM reviews)::int AS reviews,
-      (SELECT count(*) FROM prompts WHERE status = 'published' AND created_at > now() - interval '30 days')::int AS new_month
+      (SELECT count(DISTINCT author_email) FROM prompts WHERE status = 'published' AND visibility='team')::int AS contributors,
+      (SELECT count(*) FROM prompt_copies pc JOIN prompts eligible ON eligible.id=pc.prompt_id WHERE eligible.status='published' AND eligible.visibility='team')::int AS copies,
+      (SELECT COALESCE(avg(rr.rating), 0) FROM reviews rr JOIN prompts eligible ON eligible.id=rr.prompt_id WHERE eligible.status='published' AND eligible.visibility='team')::float AS avg_rating,
+      (SELECT count(*) FROM reviews rr JOIN prompts eligible ON eligible.id=rr.prompt_id WHERE eligible.status='published' AND eligible.visibility='team')::int AS reviews,
+      (SELECT count(*) FROM prompts WHERE status = 'published' AND visibility='team' AND created_at > now() - interval '30 days')::int AS new_month
   `);
   const r = res.rows[0];
   return {

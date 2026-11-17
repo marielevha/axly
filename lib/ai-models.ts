@@ -1,3 +1,4 @@
+import { scopeKey } from '@/lib/workspace-context';
 import { db } from "@/lib/db";
 import { aiModels } from "@/db/schema";
 import { sql } from "drizzle-orm";
@@ -24,11 +25,14 @@ export function isReservedModel(name: string): boolean {
   return s === "any-model" || s === "tous-modeles" || s === "tous-les-modeles";
 }
 
-let seeding: Promise<void> | null = null;
+const seeds = new Map<string, Promise<void>>();
 
 /** Seeds the historical list as validated models (once per process, idempotent). */
 export function ensureAiModels(): Promise<void> {
-  seeding ??= (async () => {
+  const key = scopeKey();
+  const existing = seeds.get(key);
+  if (existing) return existing;
+  const seeding = (async () => {
     try {
       await db
         .insert(aiModels)
@@ -44,10 +48,11 @@ export function ensureAiModels(): Promise<void> {
         ON CONFLICT DO NOTHING
       `);
     } catch (e) {
-      seeding = null;
+      seeds.delete(key);
       throw e;
     }
   })();
+  seeds.set(key, seeding);
   return seeding;
 }
 
