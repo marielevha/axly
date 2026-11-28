@@ -11,6 +11,8 @@ Le premier compte inscrit devient administrateur ; les suivants sont contributeu
 
 Les mots de passe utilisent scrypt avec un sel aléatoire. Les sessions ont une durée de sept jours, leur jeton est conservé haché en base et la déconnexion le révoque. Les cookies sont HttpOnly/SameSite=Lax et Secure sous HTTPS. Les écritures exigent une origine identique à celle de l'application. La connexion autorise dix tentatives par adresse e-mail et par fenêtre de quinze minutes. Les inscriptions sont ouvertes : créer le premier administrateur avant de partager le serveur.
 
+En développement uniquement, le formulaire de connexion propose `admin@axly.local` et mémorise les identifiants après une première connexion réussie dans le stockage local du navigateur. Les ouvertures suivantes sont préremplies ; « Effacer les identifiants mémorisés » retire cette mémorisation. Le formulaire d’inscription et la version de production ne mémorisent pas les identifiants de cette manière.
+
 Le pilote utilise le module SQLite intégré de Node.js, expérimental dans Node 22 : [documentation Node.js](https://nodejs.org/download/release/latest-v22.x/docs/api/sqlite.html). Les mots de passe s'appuient sur [node:crypto](https://nodejs.org/api/crypto.html).
 
 ## Sauvegarde et schéma
@@ -49,3 +51,8 @@ Pour préparer Stripe, configurer côté serveur `STRIPE_SECRET_KEY`, `STRIPE_WE
 Après `check-local.cjs` sur un serveur de test fraîchement démarré, exécuter `node scripts/check-teams.cjs`, puis `node scripts/check-teams-sharing.cjs` et `node scripts/check-teams-metrics.cjs` avec `SQLITE_PATH=.tools/integration.sqlite`. Ces deux derniers utilisent les comptes temporaires du premier. Les métriques vérifient le minimum de trois avis, la pondération, les podiums distincts et l’attribution privée des badges. `node scripts/check-billing.cjs` vérifie les signatures et transitions avec un prestataire simulé, sans réseau ni paiement. Les tests Teams ne doivent jamais cibler la base normale.
 
 Les limites et les vérifications nécessaires avant un déploiement PostgreSQL/Stripe sont détaillées dans `TEAMS_ARCHITECTURE.md`. SQLite n’offre pas de Row Level Security native.
+## Soutenir Axly
+
+Le coin café est disponible à `/support`, avec les liens dans le menu du profil et le footer. La page de remerciement est `/support/thanks`. Les administrateurs globaux disposent de `/contributions` et d’un onglet Contributions dans `/accounts`.
+
+Le paiement est désactivé par défaut : aucun compte prestataire n’a été fourni ni validé. Les cartes de montants et les messages restent consultables sans paiement. La configuration des adaptateurs PayPal/Stripe, les conditions pour un particulier au Maroc, la migration et les tests sont décrits dans [SUPPORT.md](SUPPORT.md). Les abonnements Teams sont indépendants de ce module.

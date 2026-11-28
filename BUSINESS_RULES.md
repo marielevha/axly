@@ -117,3 +117,6 @@ Même fonctionnement que les catégories, pour la liste « Modèle recommandé �
 ## Axly Teams — commercial configuration
 
 Starter costs $4.99, Team $9.99, Business $14.99 per month per workspace, never per member. Currency is configurable (USD is the initial configuration, pending confirmation). Annual prices, seat quotas and trial durations remain unset until configured. Community remains free. A pending commercial configuration permits local development, but does not grant a paid entitlement in production.
+## Soutien volontaire à Axly
+
+Les cafés sont des contributions ponctuelles facultatives. Ils n’accordent ni abonnement, ni contenu réservé, ni priorité, ni points, ni avantage dans le podium, les recommandations ou les badges. Community reste gratuit et les rôles Teams restent indépendants. Seul un webhook vérifié et rapproché avec le prestataire peut confirmer une recette. Les devises ne sont pas additionnées entre elles. Un message n’est jamais public sans consentement et modération ; l’anonymat ne doit pas être levé lors de la publication.

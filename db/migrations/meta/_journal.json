@@ -43,6 +43,13 @@
       "when": 1794845697456,
       "tag": "0005_axly_teams",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794934688799,
+      "tag": "0006_support_contributions",
+      "breakpoints": true
     }
   ]
 }

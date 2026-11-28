@@ -514,10 +514,10 @@ function HomeInner() {
             {/* settings / account */}
             {signedIn ? (
               <>
-              <button
-                onClick={() => navigate("settings")}
-                className="relative cursor-pointer"
-                aria-label={t("Paramètres du compte", "Account settings")}
+              <details className="group relative">
+              <summary
+                className="relative cursor-pointer list-none"
+                aria-label={t("Menu du compte", "Account menu")}
                 title={
                   canModerate && pendingTotal > 0
                     ? t(`${pendingTotal} proposition(s) à valider (catégories, modèles)`, `${pendingTotal} suggestion(s) to review (categories, models)`)
@@ -530,7 +530,13 @@ function HomeInner() {
                     {pendingTotal}
                   </span>
                 )}
-              </button>
+              </summary>
+              <div className="absolute right-0 top-11 z-50 hidden w-60 rounded-2xl border border-line bg-panel p-2 shadow-xl group-open:block">
+                <button onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); navigate('settings'); }} className="block w-full rounded-xl p-3 text-left text-xs font-semibold hover:bg-raised">{t('Paramètres du compte', 'Account settings')}</button>
+                <a href="/support" className="block rounded-xl p-3 text-xs font-semibold text-brand hover:bg-raised">☕ {t('Offrir un café à Axly', 'Buy Axly a coffee')}</a>
+                {isAdmin && !isWorkspace && <a href="/contributions" className="block rounded-xl p-3 text-xs font-semibold hover:bg-raised">{t('Administration des contributions', 'Contribution administration')}</a>}
+              </div>
+              </details>
               <button
                 onClick={signOut}
                 className="rounded-full p-2 text-subtle hover:bg-[var(--axly-elevated)] hover:text-ink cursor-pointer"
@@ -660,6 +666,7 @@ function HomeInner() {
         ) : (
           <SettingsView me={me} theme={theme} onToggleTheme={toggleTheme} onReloadMe={meApi.reload} onOpenBadges={() => navigate("badges")} />
         )}
+        <footer className="mt-10 border-t border-line pt-5 text-center text-xs text-subtle"><a href="/support" className="font-semibold text-brand hover:underline">☕ {t('Offrir un café à Axly', 'Buy Axly a coffee')}</a><p className="mt-2">{t('Facultatif, ponctuel. Community reste gratuit et équitable.', 'Optional, one-time support. Community stays free and fair.')}</p></footer>
       </main>
 
       {/* ---------------- MOBILE DOCK ---------------- */}

@@ -12,6 +12,8 @@ const stories = [
   { title: 'Un prompt peut tout changer.', text: 'Partagez votre savoir-faire, échangez avec votre équipe et transformez une bonne idée en ressource collective.' },
 ];
 
+const DEV_LOGIN_STORAGE_KEY = 'axly:dev-login';
+
 function Showcase({ slide, onSlide }: { slide: number; onSlide: (index: number) => void }) {
   return <aside className={styles.showcase} aria-label="Découvrez Axly">
     <div className={styles.art} aria-hidden="true">
@@ -62,12 +64,31 @@ function Showcase({ slide, onSlide }: { slide: number; onSlide: (index: number) 
 
 export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const register = mode === 'register';
+  const devLogin = process.env.NODE_ENV === 'development' && !register;
+  const [email, setEmail] = useState(devLogin ? 'admin@axly.local' : '');
+  const [password, setPassword] = useState('');
+  const [savedDevLogin, setSavedDevLogin] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [setup, setSetup] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [accountCreated, setAccountCreated] = useState(false);
   const [slide, setSlide] = useState(0);
+
+  useEffect(() => {
+    if (!devLogin) { setEmail(''); setPassword(''); setSavedDevLogin(false); return; }
+    try {
+      const saved = JSON.parse(localStorage.getItem(DEV_LOGIN_STORAGE_KEY) ?? 'null');
+      if (typeof saved?.email === 'string' && typeof saved?.password === 'string' && saved.email.length <= 254 && saved.password.length <= 128) {
+        setEmail(saved.email); setPassword(saved.password); setSavedDevLogin(true);
+      }
+    } catch { /* Browser storage is optional. */ }
+  }, [devLogin]);
+
+  function clearDevLogin() {
+    try { localStorage.removeItem(DEV_LOGIN_STORAGE_KEY); } catch { /* Storage can be unavailable. */ }
+    setEmail(''); setPassword(''); setSavedDevLogin(false);
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -94,6 +115,9 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
       }
       const response = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (!response.ok) throw new Error((await response.json()).error ?? 'Connexion impossible.');
+      if (devLogin) {
+        try { localStorage.setItem(DEV_LOGIN_STORAGE_KEY, JSON.stringify({ email: body.email, password: body.password })); } catch { /* Login still succeeds without storage. */ }
+      }
       const next = new URLSearchParams(window.location.search).get('next') ?? '/';
       window.location.assign(next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') ? next : '/');
     } catch (e) { setError(e instanceof Error ? e.message : 'Connexion impossible. Réessayez.'); }
@@ -112,13 +136,14 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           <form onSubmit={submit} className={styles.form}>
             <fieldset disabled={busy}>
               {register && <div className={styles.field}><label htmlFor="auth-name">Nom complet</label><input id="auth-name" name="name" placeholder="Votre prénom et votre nom" required minLength={2} maxLength={80} autoComplete="name" /></div>}
-              <div className={styles.field}><label htmlFor="auth-email">Adresse e-mail</label><input id="auth-email" name="email" type="email" placeholder="vous@entreprise.com" required maxLength={254} autoComplete="username" autoCapitalize="none" spellCheck={false} /></div>
+              <div className={styles.field}><label htmlFor="auth-email">Adresse e-mail</label><input id="auth-email" name="email" type="email" placeholder="vous@entreprise.com" required maxLength={254} autoComplete="username" autoCapitalize="none" spellCheck={false} value={email} onChange={event => setEmail(event.target.value)} /></div>
               <div className={styles.field}>
                 <label htmlFor="auth-password">Mot de passe</label>
-                <div className={styles.passwordField}><input id="auth-password" name="password" type={showPassword ? 'text' : 'password'} placeholder={register ? 'Choisissez un mot de passe' : 'Votre mot de passe'} required minLength={register && !accountCreated ? 12 : 1} maxLength={128} autoComplete={register ? 'new-password' : 'current-password'} aria-describedby={register ? 'password-help' : undefined} /><button type="button" aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></div>
+                <div className={styles.passwordField}><input id="auth-password" name="password" type={showPassword ? 'text' : 'password'} placeholder={register ? 'Choisissez un mot de passe' : 'Votre mot de passe'} required minLength={register && !accountCreated ? 12 : 1} maxLength={128} autoComplete={register ? 'new-password' : 'current-password'} aria-describedby={register ? 'password-help' : undefined} value={password} onChange={event => setPassword(event.target.value)} /><button type="button" aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></div>
                 {register && <p id="password-help" className={styles.help}>Au moins 12 caractères pour protéger vos idées.</p>}
               </div>
               {!register && <label className={styles.remember}><input type="checkbox" name="remember" defaultChecked /><span>Rester connecté pendant 7 jours</span></label>}
+              {devLogin && <p className={styles.help}>Mode dev : identifiants mémorisés dans ce navigateur après connexion. {savedDevLogin && <button type="button" onClick={clearDevLogin}>Effacer les identifiants mémorisés</button>}</p>}
               {error && <p role="alert" className={styles.error}>{accountCreated ? 'Votre compte est créé. ' : ''}{error}</p>}
               <button type="submit" className={styles.submit}>{busy ? <><Loader2 size={18} className={styles.spinner} /> Un instant…</> : <>{register && !accountCreated ? 'Créer mon compte' : 'Se connecter'}<ArrowRight size={18} /></>}</button>
             </fieldset>
