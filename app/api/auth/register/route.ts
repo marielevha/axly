@@ -1,11 +1,16 @@
 ﻿import { NextResponse } from 'next/server';
 import { createUser, ensureInternalAuth } from '@/lib/auth/internal';
 import { getIdentityPool as getDatabasePool } from '@/lib/db';
+import { requestAccountLink } from '@/lib/auth/security';
 export async function GET() {
   await ensureInternalAuth();
   const result = await getDatabasePool().query('SELECT count(*) AS n FROM internal_users');
   const headers: Record<string, string> = { 'cache-control': 'no-store' };
   if (process.env.NODE_ENV === 'development' && process.env.SQLITE_PATH === '.tools/integration.sqlite') headers['x-axly-integration'] = '1';
+  if (process.env.NODE_ENV === 'development' && process.env.AXLY_TEST_RUN === '1' && process.env.DB_PROVIDER === 'postgres' && /^axly_test_[a-f0-9]{24}$/.test(process.env.AXLY_TEST_DATABASE ?? '')) {
+    const actual = await getDatabasePool().query('SELECT current_database() AS name');
+    if (actual.rows[0].name === process.env.AXLY_TEST_DATABASE) headers['x-axly-postgres-test'] = actual.rows[0].name;
+  }
   return NextResponse.json({ setupRequired: Number(result.rows[0].n) === 0 }, { headers });
 }
 export async function POST(req: Request) {
@@ -26,6 +31,8 @@ export async function POST(req: Request) {
     if (code === '23505' || sqliteCode === 2067 || sqliteCode === 1555) return NextResponse.json({ error: 'Ce compte ne peut pas être créé.' }, { status: 409 });
     throw error;
   }
-  return NextResponse.json({ created: true }, { status: 201 });
+  let emailVerificationSent = false;
+  try { emailVerificationSent = await requestAccountLink('verify',email); } catch { /* Registration remains usable when delivery is unavailable. */ }
+  return NextResponse.json({ created: true, emailVerificationSent }, { status: 201 });
 }
 

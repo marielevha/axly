@@ -14,6 +14,10 @@ export function ensureInternalAuth(): Promise<void> {
     CREATE TABLE IF NOT EXISTS internal_login_attempts (email text PRIMARY KEY, attempts integer NOT NULL, reset_at text NOT NULL);
     CREATE TABLE IF NOT EXISTS internal_user_state (user_id text PRIMARY KEY REFERENCES internal_users(id) ON DELETE CASCADE, status text NOT NULL DEFAULT 'active', last_login_at text);
     CREATE TABLE IF NOT EXISTS internal_account_events (id text PRIMARY KEY, actor_email text NOT NULL, target_email text NOT NULL, action text NOT NULL, detail text NOT NULL, created_at text NOT NULL);
+    CREATE TABLE IF NOT EXISTS internal_user_security (user_id text PRIMARY KEY REFERENCES internal_users(id) ON DELETE CASCADE,email_verified_at text);
+    CREATE TABLE IF NOT EXISTS internal_auth_tokens (token_hash text PRIMARY KEY,user_id text NOT NULL REFERENCES internal_users(id) ON DELETE CASCADE,purpose text NOT NULL CHECK(purpose IN ('reset','verify')),email text NOT NULL,credential_hash text NOT NULL,expires_at text NOT NULL,created_at text NOT NULL,used_at text);
+    CREATE INDEX IF NOT EXISTS internal_auth_tokens_user_idx ON internal_auth_tokens(user_id,purpose);
+    CREATE TABLE IF NOT EXISTS internal_auth_limits (key_hash text PRIMARY KEY,attempts integer NOT NULL,window_end text NOT NULL);
   `).then(() => undefined).catch(e => { ready = undefined; throw e; });
   return ready;
 }
@@ -22,7 +26,7 @@ export async function passwordHash(password: string): Promise<string> {
   const key = await derive(password, salt);
   return 'scrypt:' + salt + ':' + key.toString('hex');
 }
-async function matches(password: string, hash: string): Promise<boolean> {
+export async function verifyPassword(password: string, hash: string): Promise<boolean> {
   const [, salt, hex] = hash.split(':');
   const key = await derive(password, salt);
   const expected = Buffer.from(hex, 'hex');
@@ -62,7 +66,7 @@ export async function authenticate(email: string, password: string) {
   const result = await pool.query("SELECT u.id,u.email,u.name,u.password_hash,COALESCE(s.status,'active') AS status FROM internal_users u LEFT JOIN internal_user_state s ON s.user_id=u.id WHERE u.email=$1", [email]);
   const user = result.rows[0];
   const dummy = 'scrypt:00000000000000000000000000000000:' + '00'.repeat(64);
-  if (!(await matches(password, user?.password_hash ?? dummy)) || !user || user.status !== 'active') return null;
+  if (!(await verifyPassword(password, user?.password_hash ?? dummy)) || !user || user.status !== 'active') return null;
   await pool.query('DELETE FROM internal_login_attempts WHERE email=$1', [email]);
   await pool.query("INSERT INTO internal_user_state (user_id,status,last_login_at) VALUES ($1,'active',$2) ON CONFLICT(user_id) DO UPDATE SET last_login_at=excluded.last_login_at", [user.id, new Date().toISOString()]);
   return { sub: user.id as string, email: user.email as string, name: user.name as string };

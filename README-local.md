@@ -21,11 +21,25 @@ Pour créer directement un administrateur sans inscription, lancer `npm run admi
 
 Les mots de passe utilisent scrypt avec un sel aléatoire. Les sessions ont une durée de sept jours, leur jeton est conservé haché en base et la déconnexion le révoque. Les cookies sont HttpOnly/SameSite=Lax et Secure sous HTTPS. Les écritures exigent une origine identique à celle de l'application. La connexion autorise dix tentatives par adresse e-mail et par fenêtre de quinze minutes. Les inscriptions sont ouvertes : créer le premier administrateur avant de partager le serveur.
 
+### Récupération de compte et sécurité
+
+Le lien « Mot de passe oublié ? » ouvre `/forgot-password`. Un e-mail contient un lien à usage unique valable **30 minutes**, qui permet de définir un nouveau mot de passe sur `/reset-password`. La réponse ne révèle pas si l'adresse appartient à un compte. Les liens de vérification envoyés à l'inscription ou depuis **Paramètres → Sécurité du compte** expirent après **24 heures** ; `/verify-email` exige une confirmation explicite, sans connexion automatique. La vérification est non bloquante : les comptes existants conservent leur accès à Community.
+
+Les paramètres permettent également de changer le mot de passe en fournissant le mot de passe actuel et une confirmation du nouveau (12 à 128 caractères). Une récupération ou un changement déconnecte toutes les sessions du compte. Les anciens liens sont invalidés, y compris après une réinitialisation par un administrateur. Les tentatives et renvois sont limités en base. Les jetons sont aléatoires, conservés hachés et consommés dans une transaction ; ils sont placés dans le fragment du lien pour éviter leur présence dans les journaux HTTP et les en-têtes Referer. Ouvrir un e-mail ou sa page ne consomme pas le lien.
+
+Configurer **`AXLY_MAIL_URL`**, **`AXLY_MAIL_TOKEN`** et **`NEXT_PUBLIC_APP_URL`** dans `.env` pour l'envoi réel. L'adresse publique doit être HTTPS en production. Le service mail HTTP existant reçoit `to`, `subject`, `html`, `text` et une authentification `Authorization: Bearer …`. Sans service configuré, l'inscription et le changement de mot de passe restent disponibles, mais la récupération et le renvoi d'e-mail signalent leur indisponibilité. Aucun lien secret n'est affiché dans les réponses API ni les journaux. La migration additive `0008_account_security.sql` ajoute les tables de vérification, de jetons et de limites sans modifier les mots de passe existants.
+
 En développement uniquement, le formulaire de connexion propose `admin@axly.local` et mémorise les identifiants après une première connexion réussie dans le stockage local du navigateur. Les ouvertures suivantes sont préremplies ; « Effacer les identifiants mémorisés » retire cette mémorisation. Le formulaire d’inscription et la version de production ne mémorisent pas les identifiants de cette manière.
 
 Le pilote utilise le module SQLite intégré de Node.js, expérimental dans Node 22 : [documentation Node.js](https://nodejs.org/download/release/latest-v22.x/docs/api/sqlite.html). Les mots de passe s'appuient sur [node:crypto](https://nodejs.org/api/crypto.html).
 
 ## Sauvegarde et schéma
+
+### Retours visuels des actions
+
+Les actions explicites affichent une notification discrète après confirmation du serveur : publication/brouillon, modification ou nouvelle version, avis, commentaires/réponses, favoris, collections et gestion des comptes. La copie confirme la réussite du presse-papiers, indépendamment de son compteur statistique. Les erreurs ne produisent pas de message de succès.
+
+Les notifications disparaissent après 4,5 secondes (8 secondes pour une erreur), restent visibles au survol ou au focus clavier et peuvent être fermées. Trois sont affichées au maximum et les répétitions rapprochées sont regroupées. Elles sont annoncées aux lecteurs d'écran sans déplacer le focus. Les sauvegardes automatiques de l'éditeur restent silencieuses ; les modales de première publication, badges et Top 3 sont conservées. `node scripts/check-action-feedback.cjs` vérifie la cohérence des messages avec les résultats serveur, notamment les versions et les paiements.
 
 La gestion des utilisateurs et rôles est disponible dans le menu administrateur, à `/accounts`. Les tables `internal_user_state` (statut et dernière connexion) et `internal_account_events` (journal d'administration) sont créées automatiquement, y compris sur une installation existante ; les comptes et contributions sont conservés.
 
@@ -44,6 +58,24 @@ Pour le développement local avec un tunnel SSH, placer ces variables dans `.env
 L'authentification reste interne, indépendamment du moteur de base. Le changement de configuration ne transfère pas les données : exporter/importer explicitement les données métier et comptes avant de basculer, en préservant les identifiants et les hachages. Révoquer les sessions lors de cette migration. Ne pas utiliser `db:push` ou `db:migrate` pour SQLite.
 
 ## Vérifications
+
+### Indisponibilité et reprise
+
+Les requêtes de l'interface ont un délai maximal de 20 secondes, y compris la lecture de la réponse. Les écrans Community distinguent une panne d'un résultat vide et proposent « Réessayer ». Un échec de vérification de session ne redirige pas automatiquement vers la connexion. Les erreurs de rendu disposent aussi d'un écran de secours. Les détails techniques des erreurs serveur ne sont pas affichés à l'utilisateur.
+
+PostgreSQL utilise des délais bornés : connexion 5 secondes, requête SQL 10 secondes et attente côté pilote 12 secondes. Les connexions inactives interrompues sont retirées du pool sans arrêter l'application. Redémarrer le serveur après une mise à jour pour appliquer ces paramètres au pool existant.
+
+`npm run test:api-errors` teste les erreurs réseau/HTTP, les réponses invalides, l'annulation et les délais. `npm run test:db-recovery` vérifie une coupure puis une reconnexion avec un proxy TCP privé devant la connexion PostgreSQL de `.env` : le tunnel réel n'est pas arrêté et seules des lectures `SELECT 1` sont effectuées. En cas de dépassement du délai d'une écriture, vérifier si l'action a été enregistrée avant de la relancer ; les écritures ne sont pas répétées automatiquement.
+
+### Parcours Community sur PostgreSQL
+
+`npm run test:postgres` (ou `& .\.tools\node-v22.23.5-win-x64\node.exe scripts/check-postgres.cjs` dans PowerShell) lance les tests HTTP sur une **nouvelle base temporaire** `axly_test_<identifiant aléatoire>`. La connexion est lue dans `.env` ; le tunnel doit être ouvert et le compte PostgreSQL doit pouvoir créer des bases.
+
+La commande applique toutes les migrations, démarre sa propre instance Next.js sur le port **3102** et vérifie son identité PostgreSQL avant toute écriture de test. `--port 3103` permet de choisir un autre port libre. Le port habituel 3100 est refusé. Les comptes, mots de passe et contenus de test sont générés uniquement dans la base temporaire ; celle-ci est supprimée à la fin, y compris après un échec. Les journaux sont dans `.tools/postgres-tests/`, exclus de Git. La configuration de `.env` et les données de l'application normale ne sont pas modifiées.
+
+La suite couvre inscription, connexion, rôles, contrôle d'origine, publication et versions, contenu privé/brouillon et accès directs aux sous-ressources, avis, commentaires/réponses/réactions, favoris, copies, collections privées, profils, administration des comptes, hachage des mots de passe et des sessions. Elle redémarre réellement le serveur de test pour contrôler la persistance puis teste l'expiration et la déconnexion. Elle vérifie aussi la récupération, la vérification d'adresse, le changement de mot de passe, les liens expirés/réutilisés/concurrents, les limites, les pannes de livraison et la révocation des sessions. Les e-mails sont capturés par un faux service HTTP local, sans envoi externe. Le mode Community reste activé. Le cache Next.js de test est séparé de celui du serveur habituel.
+
+`npm run test:security` (ou `node scripts/check-postgres.cjs --security-only`) lance uniquement les parcours de sécurité du compte, avec la même isolation PostgreSQL.
 
 `npx tsc --noEmit` vérifie les types. `npm run build` valide la compilation de production.
 

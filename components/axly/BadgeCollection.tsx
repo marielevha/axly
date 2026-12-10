@@ -1,4 +1,5 @@
 "use client";
+import { ApiErrorNotice } from '@/components/axly/ApiErrorNotice';
 
 import { useMemo, useState } from "react";
 import { Search, Sparkles, CalendarClock, Repeat, Users, Lock, CheckCircle2, Hourglass } from "lucide-react";
@@ -189,7 +190,7 @@ type Filter = "all" | "earned" | "available" | "locked";
 
 export function BadgeCollectionView({ signedIn, onSignIn }: { signedIn: boolean; onSignIn: () => void }) {
   const { t, lang } = useI18n();
-  const { badges, loading } = useBadgeCatalog();
+  const { badges, loading, error, retry } = useBadgeCatalog();
   const [filter, setFilter] = useState<Filter>("all");
   const [rarity, setRarity] = useState<Rarity | "all">("all");
   const [category, setCategory] = useState<string>("all");
@@ -231,6 +232,7 @@ export function BadgeCollectionView({ signedIn, onSignIn }: { signedIn: boolean;
   }
 
   const pct = list.length ? Math.round((earned.length / list.length) * 100) : 0;
+  if(error)return <ApiErrorNotice message={error} onRetry={retry}/>;
 
   return (
     <div className="space-y-6">

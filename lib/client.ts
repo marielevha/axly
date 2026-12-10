@@ -1,56 +1,32 @@
-"use client";
+﻿"use client";
 import { scopedFetch } from '@/lib/workspace-client';
-
-
-import { useCallback, useEffect, useRef, useState } from "react";
-
-/** Small fetch-with-refresh hook for API data. */
-export function useApi<T>(url: string | null, deps: unknown[] = []) {
-  const [data, setData] = useState<T | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const urlRef = useRef(url);
-  urlRef.current = url;
-
-  const load = useCallback(async (silent?: unknown) => {
-    if (!urlRef.current) return;
-    // silent refresh (live updates): keep showing the current data, no spinner
-    if (silent !== true) setLoading(true);
-    try {
-      const res = await scopedFetch(urlRef.current, { cache: "no-store" });
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      setData((await res.json()) as T);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
-    } finally {
-      setLoading(false);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url]);
-
-  useEffect(() => {
-    load();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url, ...deps]);
-
-  const refresh = useCallback(() => load(true), [load]);
-
-  return { data, loading, error, reload: load, refresh, setData };
+import { useCallback,useEffect,useRef,useState } from 'react';
+import { readApi,ApiError } from '@/lib/api-request';
+import { notifyToast } from '@/lib/toasts';
+import { actionFeedback } from '@/lib/action-feedback';
+export function useApi<T>(url:string|null,deps:unknown[]=[]){
+ const [data,setData]=useState<T|null>(null),[loading,setLoading]=useState(Boolean(url)),[error,setError]=useState<string|null>(null),[errorStatus,setErrorStatus]=useState<number|null>(null);
+ const urlRef=useRef(url),sequence=useRef(0),controller=useRef<AbortController|null>(null);urlRef.current=url;
+ const load=useCallback(async(silent?:unknown)=>{
+   const id=++sequence.current;controller.current?.abort();controller.current=new AbortController();
+   if(!urlRef.current){setData(null);setLoading(false);setError(null);setErrorStatus(null);return;}
+   if(silent!==true)setLoading(true);
+   try{const result=await readApi<T>(scopedFetch,urlRef.current,{cache:'no-store',signal:controller.current.signal});if(id!==sequence.current)return;setData(result);setError(null);setErrorStatus(null);}
+   catch(e){if(id!==sequence.current)return;setError(e instanceof Error?e.message:'Service indisponible.');setErrorStatus(e instanceof ApiError?e.status:0);}
+   finally{if(id===sequence.current)setLoading(false);}
+ },[url]);
+ useEffect(()=>{setData(null);setError(null);setErrorStatus(null);void load();return()=>{sequence.current++;controller.current?.abort();};},[url,...deps]);
+ const refresh=useCallback(()=>load(true),[load]);
+ return{data,loading,error,errorStatus,reload:load,refresh,setData};
 }
-
-/** POST/PATCH helper returning parsed JSON; throws with server error message. */
-export async function apiSend<T = unknown>(
-  url: string,
-  method: "POST" | "PATCH" | "DELETE",
-  body?: unknown,
-): Promise<T> {
-  const res = await scopedFetch(url, {
-    method,
-    headers: body ? { "content-type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new Error(data?.error || "Something went wrong");
-  return data;
+export async function apiSend<T=unknown>(url:string,method:'POST'|'PATCH'|'DELETE',body?:unknown,options:{feedback?:boolean}={}):Promise<T>{
+ try {
+   const result=await readApi<T>(scopedFetch,url,{method,headers:body?{'content-type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined});
+   const message=actionFeedback(url,method,body,result);
+   if(options.feedback!==false&&message)notifyToast('success',message);
+   return result;
+ }catch(error){
+   if(options.feedback!==false)notifyToast('error',error instanceof Error?error.message:'Action impossible. Réessayez.');
+   throw error;
+ }
 }

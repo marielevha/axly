@@ -10,7 +10,9 @@ export function scopedApiPath(path: string): string {
   return `/api/w/${slug}/${path.slice(5)}`;
 }
 export function scopedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  return fetch(typeof input === 'string' ? scopedApiPath(input) : input, init);
+  const original = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+  const deadline = AbortSignal.timeout(20000);
+  return fetch(typeof input === 'string' ? scopedApiPath(input) : input, {...init, signal: original ? AbortSignal.any([original,deadline]) : deadline});
 }
 export function workspacePagePath(path: string): string {
   const slug = currentWorkspaceSlug();

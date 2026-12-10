@@ -1,4 +1,5 @@
 "use client";
+import { ApiErrorNotice } from "@/components/axly/ApiErrorNotice";
 
 import { useMemo, useState } from "react";
 import { Rocket, FileEdit, Archive, Trash2, Copy as CopyIcon, Edit3, Loader2 } from "lucide-react";
@@ -23,7 +24,7 @@ export function MyPromptsView({
 }) {
   const [tab, setTab] = useState<Tab>("published");
   const { t } = useI18n();
-  const { data, loading, reload } = useApi<{ prompts: Prompt[] }>(`/api/prompts?scope=mine`);
+  const { data, loading, reload, error: loadError } = useApi<{ prompts: Prompt[] }>(`/api/prompts?scope=mine`);
   const [confirmDelete, setConfirmDelete] = useState<Prompt | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -41,6 +42,8 @@ export function MyPromptsView({
       await apiSend(`/api/prompts/${p.id}`, "PATCH", { status });
       await reload();
       onChanged();
+    } catch {
+      // The shared action notification explains the failure; keep the current form/state.
     } finally {
       setBusyId(null);
     }
@@ -62,6 +65,8 @@ export function MyPromptsView({
       });
       await reload();
       onChanged();
+    } catch {
+      // The shared action notification explains the failure; keep the current form/state.
     } finally {
       setBusyId(null);
     }
@@ -75,6 +80,8 @@ export function MyPromptsView({
       setConfirmDelete(null);
       await reload();
       onChanged();
+    } catch {
+      // The shared action notification explains the failure; keep the current form/state.
     } finally {
       setBusyId(null);
     }
@@ -95,6 +102,8 @@ export function MyPromptsView({
     { key: "draft", label: t("Brouillons", "Drafts"), icon: FileEdit },
     { key: "archived", label: t("Archivés", "Archived"), icon: Archive },
   ];
+
+  if (loadError) return <ApiErrorNotice message={loadError} onRetry={reload} />;
 
   return (
     <div className="space-y-4">

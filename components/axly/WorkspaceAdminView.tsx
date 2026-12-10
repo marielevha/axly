@@ -8,6 +8,7 @@ import { WORKSPACE_ROLES } from '@/lib/workspace-types';
 import { Button, Card } from '@/components/axly/ui';
 import { cn } from '@/lib/utils';
 import { WorkspaceBillingPanel } from '@/components/axly/WorkspaceBillingPanel';
+import { ApiErrorNotice } from '@/components/axly/ApiErrorNotice';
 import { CommunityImportPanel } from '@/components/axly/CommunityImportPanel';
 type Tab = 'members' | 'teams' | 'settings' | 'billing' | 'audit' | 'community';
 const roleLabel: Record<string, string> = { owner: 'Organization Owner', admin: 'Organization Admin', manager: 'Team Manager', contributor: 'Contributor', viewer: 'Viewer' };
@@ -25,6 +26,7 @@ export function WorkspaceAdminView({ initialTab = 'members' }: { initialTab?: Ta
   }
   async function invite(event: FormEvent<HTMLFormElement>) { event.preventDefault(); const element = event.currentTarget, form = new FormData(element); if (await action({ action: 'invite', email: form.get('email'), role: form.get('role') })) element.reset(); }
   if (api.loading) return <div className="flex justify-center p-12"><Loader2 size={22} className="animate-spin text-brand" /></div>;
+  if (api.error) return <ApiErrorNotice message={api.error} onRetry={api.reload}/>;
   if (api.error || !data) return <Card className="space-y-3 p-8"><h1 className="font-display text-xl font-bold">Workspace inaccessible</h1><p className="text-sm text-subtle">Votre accès a pu être retiré. Votre compte personnel reste disponible.</p><a href="/" className="text-sm font-semibold text-brand">Revenir à Community</a></Card>;
   const tabs = [{ key: 'community' as const, label: 'Inspirations', icon: Building2 }, { key: 'members' as const, label: 'Membres', icon: Users }, { key: 'teams' as const, label: 'Équipes', icon: Building2 }, ...(data.isAdmin ? [{ key: 'settings' as const, label: 'Paramètres', icon: Settings }, { key: 'billing' as const, label: 'Abonnement', icon: CreditCard }, { key: 'audit' as const, label: 'Journal', icon: History }] : [])];
   const activeMembers = data.members.filter(member => member.status === 'active');

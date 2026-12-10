@@ -1,5 +1,7 @@
 "use client";
 import { scopedFetch } from '@/lib/workspace-client';
+import { apiSend } from '@/lib/client';
+import { notifyToast } from '@/lib/toasts';
 
 
 import { ReactNode, useEffect, useRef, useState } from "react";
@@ -152,10 +154,12 @@ export function CopyButton({
           ta.value = text;
           document.body.appendChild(ta);
           ta.select();
-          document.execCommand("copy");
-          document.body.removeChild(ta);
+          let success=false;
+          try { success=document.execCommand('copy'); } catch { /* Browser denied both clipboard methods. */ } finally { document.body.removeChild(ta); }
+          if(!success){notifyToast('error',t('Impossible de copier le texte. Sélectionnez-le et copiez-le manuellement.','Unable to copy. Select the text and copy it manually.'));return;}
         }
         setCopied(true);
+        notifyToast('success',t('Prompt copié','Prompt copied'));
         if (timer.current) clearTimeout(timer.current);
         timer.current = setTimeout(() => setCopied(false), 1600);
         if (promptId) {
@@ -203,6 +207,7 @@ export function FavoriteButton({
   return (
     <button
       type="button"
+      disabled={busy}
       aria-label={active ? t("Retirer des favoris", "Remove from favorites") : t("Ajouter aux favoris", "Add to favorites")}
       title={active ? t("Retirer des favoris", "Remove from favorites") : t("Ajouter aux favoris", "Add to favorites")}
       onClick={async (e) => {
@@ -213,11 +218,10 @@ export function FavoriteButton({
         }
         setBusy(true);
         try {
-          const res = await scopedFetch(`/api/prompts/${promptId}/favorite`, { method: "POST" });
-          if (res.ok) {
-            const data = (await res.json()) as { isFavorite: boolean };
-            onChange?.(data.isFavorite);
-          }
+          const data = await apiSend<{isFavorite:boolean}>(`/api/prompts/${promptId}/favorite`, 'POST');
+          onChange?.(data.isFavorite);
+        } catch {
+          // apiSend displays the error; the favorite state stays unchanged.
         } finally {
           setBusy(false);
         }

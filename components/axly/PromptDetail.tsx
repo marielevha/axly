@@ -1,6 +1,7 @@
 "use client";
 import { scopedFetch, scopedApiPath } from '@/lib/workspace-client';
 import { useDismissiblePopover } from '@/lib/use-dismissible-popover';
+import { ApiErrorNotice } from '@/components/axly/ApiErrorNotice';
 
 
 import { useEffect, useRef, useState } from "react";
@@ -132,6 +133,8 @@ export function PromptDetailView({
   const prompt = detail.data?.prompt;
   const { t, lang } = useI18n();
   const { communityOnly } = useAppFeatures();
+  if (detail.error && detail.errorStatus !== 404) return <ApiErrorNotice message={detail.error} onRetry={() => Promise.all([detail.reload(),reviewsApi.reload(),commentsApi.reload()])} />;
+  if (prompt && (reviewsApi.error || commentsApi.error)) return <ApiErrorNotice message={reviewsApi.error || commentsApi.error} onRetry={() => Promise.all([detail.reload(),reviewsApi.reload(),commentsApi.reload()])} />;
   if (detail.loading) {
     return (
       <div className="flex items-center justify-center py-24 text-subtle">
@@ -198,6 +201,7 @@ export function PromptDetailView({
     try {
       await apiSend(`/api/prompts/${prompt!.id}`, "DELETE");
       onBack();
+    } catch { /* apiSend displays the failure; keep the prompt on screen. */
     } finally {
       setDeleting(false);
       setConfirmDeletePrompt(false);
@@ -806,6 +810,7 @@ function CommentNode({
 
   async function saveEdit() {
     if (!editBody.trim()) return;
+    try {
     await apiSend(`/api/comments/${comment.id}`, "PATCH", { body: editBody });
     setEditing(false);
     const res = await scopedFetch(`/api/prompts/${promptId}/comments`, { cache: "no-store" });
@@ -813,11 +818,14 @@ function CommentNode({
       const data = (await res.json()) as { comments: PromptComment[] };
       onSet(data.comments);
     }
+    } catch { /* Failed writes are announced by apiSend. */ }
   }
 
   async function remove() {
+    try {
     await apiSend(`/api/comments/${comment.id}`, "DELETE");
     onRemoved();
+    } catch { /* Keep the comment visible on failure. */ }
   }
 
   return (

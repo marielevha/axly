@@ -1,4 +1,5 @@
 "use client";
+import { ApiErrorNotice } from "@/components/axly/ApiErrorNotice";
 
 import { useState } from "react";
 import {
@@ -40,7 +41,7 @@ const tooltipStyle = {
 export function AnalyticsView() {
   const [days, setDays] = useState(30);
   const { t } = useI18n();
-  const { data, loading } = useApi<AnalyticsPayload>(`/api/analytics?days=${days}`);
+  const { data, loading, error: loadError, reload: retryLoad } = useApi<AnalyticsPayload>(`/api/analytics?days=${days}`);
 
   const merged = (data?.promptSeries ?? []).map((r, i) => ({
     day: fmtDay(r.day),
@@ -49,6 +50,8 @@ export function AnalyticsView() {
     reviews: data?.ratingSeries[i]?.n ?? 0,
     comments: data?.commentSeries[i]?.n ?? 0,
   }));
+
+  if (loadError) return <ApiErrorNotice message={loadError} onRetry={retryLoad} />;
 
   return (
     <div className="space-y-5">

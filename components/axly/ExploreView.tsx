@@ -1,4 +1,5 @@
 "use client";
+import { ApiErrorNotice } from "@/components/axly/ApiErrorNotice";
 import { scopedFetch } from '@/lib/workspace-client';
 
 
@@ -47,8 +48,6 @@ export function ExploreView({
   const [view, setView] = useState<"grid" | "list">("grid");
   const [showFilters, setShowFilters] = useState(false);
 
-  const [results, setResults] = useState<Prompt[]>([]);
-  const [loading, setLoading] = useState(true);
   const [searchDebounce, setSearchDebounce] = useState("");
 
   // debounce search
@@ -57,30 +56,17 @@ export function ExploreView({
     return () => clearTimeout(t);
   }, [search]);
 
-  // fetch on filter change
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    const params = new URLSearchParams();
-    if (searchDebounce) params.set("search", searchDebounce);
-    if (category) params.set("category", category);
-    if (model) params.set("model", model);
-    params.set("sort", sort);
-    scopedFetch(`/api/prompts?${params}`, { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d: { prompts: Prompt[] }) => {
-        if (!cancelled) {
-          setResults(d.prompts ?? []);
-          setLoading(false);
-        }
-      })
-      .catch(() => !cancelled && setLoading(false));
-    return () => {
-      cancelled = true;
-    };
-  }, [searchDebounce, category, model, sort]);
+  const params = new URLSearchParams({ sort });
+  if (searchDebounce) params.set('search',searchDebounce);
+  if (category) params.set('category',category);
+  if (model) params.set('model',model);
+  const promptsApi = useApi<{ prompts: Prompt[] }>(`/api/prompts?${params}`);
+  const results = promptsApi.data?.prompts ?? [];
+  const loading = promptsApi.loading;
 
   const hasFilters = Boolean(search || category || model);
+
+  if (promptsApi.error) return <ApiErrorNotice message={promptsApi.error} onRetry={promptsApi.reload} />;
 
   return (
     <div className="space-y-4">

@@ -1,5 +1,6 @@
 ﻿/** @type {import('next').NextConfig} */
 const nextConfig = {
+  distDir: process.env.AXLY_TEST_RUN === '1' ? '.tools/next-postgres-test' : '.next',
   turbopack: { root: __dirname },
   allowedDevOrigins: (() => {
     const origins = ['localhost', '127.0.0.1'];

@@ -11,6 +11,7 @@ import { CategoryManager } from "@/components/axly/CategoryManager";
 import { ModelManager } from "@/components/axly/ModelManager";
 import { AxlyMascot } from "@/components/axly/AxlyMascot";
 import { cn } from "@/lib/utils";
+import { AccountSecurityPanel } from '@/components/axly/AccountSecurityPanel';
 
 export function SettingsView({
   me,
@@ -39,6 +40,8 @@ export function SettingsView({
       setSaved(true);
       onReloadMe();
       setTimeout(() => setSaved(false), 2000);
+    } catch {
+      // The shared action notification explains the failure; keep the current form/state.
     } finally {
       setSaving(false);
     }
@@ -52,6 +55,7 @@ export function SettingsView({
       </div>
 
       {/* Profile */}
+      {me?.authenticated && <AccountSecurityPanel />}
       {me?.role === 'Administrateur' && <Card className="p-5">
         <a href="/accounts" className="font-semibold text-brand underline focus-visible:outline">{t('Gérer les comptes et les rôles', 'Manage accounts and roles')}</a>
       </Card>}

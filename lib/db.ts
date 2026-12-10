@@ -16,7 +16,11 @@ export function getIdentityPool(): Pool {
     global.__sqlitePool ??= new SqlitePool();
     return global.__sqlitePool as unknown as Pool;
   }
-  global.__pgPool ??= new Pool({ connectionString: resolveProjectConnectionString(process.env.DATABASE_URL) });
+  if (!global.__pgPool) {
+    global.__pgPool = new Pool({ connectionString: resolveProjectConnectionString(process.env.DATABASE_URL), connectionTimeoutMillis:5000, statement_timeout:10000, query_timeout:12000, idle_in_transaction_session_timeout:15000 });
+    // pg removes broken idle clients; handling this event prevents a lost tunnel from crashing the process.
+    global.__pgPool.on('error', () => {});
+  }
   return global.__pgPool;
 }
 

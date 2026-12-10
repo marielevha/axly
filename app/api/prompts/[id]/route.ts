@@ -162,7 +162,7 @@ export async function PATCH(req: Request, { params }: Params) {
     await refreshBadges(existing.authorEmail, { lang: getRequestLang(req), promptId: id });
   }
 
-  return NextResponse.json({ ok: true, justPublished });
+  return NextResponse.json({ ok: true, justPublished, versionCreated:bodyChanged });
 }
 
 export async function DELETE(req: Request, { params }: Params) {

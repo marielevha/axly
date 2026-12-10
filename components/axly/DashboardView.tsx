@@ -1,4 +1,5 @@
 "use client";
+import { ApiErrorNotice } from "@/components/axly/ApiErrorNotice";
 
 import {
   Rocket, Sparkles, Star, Users, Copy, MessageSquare, TrendingUp, ChevronRight,
@@ -61,11 +62,13 @@ export function DashboardView({
   signedIn: boolean;
   onSignIn: () => void;
 }) {
-  const { data, loading } = useApi<StatsPayload>("/api/stats");
+  const { data, loading, error: loadError, reload: retryLoad } = useApi<StatsPayload>("/api/stats");
   const { t } = useI18n();
 
   const published = me?.stats?.published ?? 0;
   const badges = me?.badges ?? [];
+
+  if (loadError) return <ApiErrorNotice message={loadError} onRetry={retryLoad} />;
 
   return (
     <div className="space-y-10">

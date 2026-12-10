@@ -1,4 +1,5 @@
 "use client";
+import { ApiErrorNotice } from "@/components/axly/ApiErrorNotice";
 
 import { useApi } from "@/lib/client";
 import { useI18n } from "@/lib/i18n";
@@ -20,7 +21,9 @@ export function FavoritesView({
   embedded?: boolean;
 }) {
   const { t } = useI18n();
-  const { data, loading } = useApi<{ prompts: Prompt[] }>("/api/prompts?scope=favorites");
+  const { data, loading, error: loadError, reload: retryLoad } = useApi<{ prompts: Prompt[] }>("/api/prompts?scope=favorites");
+
+  if (loadError) return <ApiErrorNotice message={loadError} onRetry={retryLoad} />;
 
   return (
     <div className="space-y-4">

@@ -1,0 +1,16 @@
+﻿const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
+let lang='fr';const mod={exports:{}};
+new Function('require','module','exports',ts.transpileModule(fs.readFileSync('lib/action-feedback.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(name=>name==='@/lib/i18n'?{t:(fr,en)=>lang==='fr'?fr:en}:require(name),mod,mod.exports);
+const {actionFeedback:message}=mod.exports;
+assert.equal(message('/api/prompts/id','PATCH',{title:'Updated'},{versionCreated:false}),'Prompt modifi\u00e9');
+assert.equal(message('/api/prompts/id','PATCH',{body:'Changed'},{versionCreated:true}),'Nouvelle version enregistr\u00e9e');
+assert.equal(message('/api/prompts','POST',{status:'draft'},{}),'Brouillon enregistr\u00e9');
+assert.equal(message('/api/prompts','POST',{status:'published'},{firstPrompt:true}),null);
+assert.equal(message('/api/prompts/id/favorite','POST',{}, {isFavorite:false}),'Retir\u00e9 des favoris');
+assert.equal(message('/api/collections/id','POST',{action:'remove'},{inCollection:true}),'Prompt ajout\u00e9 \u00e0 la collection');
+assert.equal(message('/api/workspaces/a/billing','POST',{},{}),null);
+assert.equal(message('/api/support/checkout','POST',{},{}),null);
+assert.equal(message('/api/auth/change-password','POST',{},{}),null);
+lang='en';assert.equal(message('/api/w/workspace/prompts/id/comments','POST',{parentId:'comment'},{}),'Reply added');
+assert.equal(message('/api/prompts/id/reviews','POST',{},{}),'Review saved');
+console.log('PASS action feedback: confirmed versions, metadata edits, drafts, celebration suppression, server favorite/collection truth, no premature payment confirmation, scoped routes and English.');

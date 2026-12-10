@@ -11,7 +11,11 @@
     "db:push": "drizzle-kit push",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "admin:create": "node scripts/create-admin.cjs"
+    "admin:create": "node scripts/create-admin.cjs",
+    "test:postgres": "node scripts/check-postgres.cjs",
+    "test:security": "node scripts/check-postgres.cjs --security-only",
+    "test:api-errors": "node scripts/check-api-errors.cjs",
+    "test:db-recovery": "node scripts/check-db-recovery.cjs"
   },
   "dependencies": {
     "autoprefixer": "^10.4.20",

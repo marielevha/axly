@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, LockKeyhole, Sparkles } from 'lucide-react';
 import { AxlyLogo } from '@/components/axly/AxlyMascot';
 import styles from './auth.module.css';
+import { readApi } from '@/lib/api-request';
 
 const stories = [
   { title: 'Les bonnes idées se partagent.', text: 'Retrouvez les meilleurs prompts de votre équipe. Inspirez-vous, créez et faites grandir vos idées ensemble.' },
@@ -73,6 +74,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const [setup, setSetup] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [accountCreated, setAccountCreated] = useState(false);
+  const [notice, setNotice] = useState('');
   const [slide, setSlide] = useState(0);
 
   useEffect(() => {
@@ -91,11 +93,15 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   }
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('password') === 'changed') {
+      clearDevLogin();
+      setNotice('Votre mot de passe a été changé. Reconnectez-vous avec votre nouveau mot de passe.');
+    }
+  }, []);
+
+  useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/auth/register', { signal: controller.signal }).then(response => {
-      if (!response.ok) throw new Error('Serveur indisponible');
-      return response.json();
-    }).then(data => setSetup(data.setupRequired === true)).catch(error => {
+    readApi<{setupRequired:boolean}>(fetch,'/api/auth/register', { signal: controller.signal }).then(data => setSetup(data.setupRequired === true)).catch(error => {
       if (error.name !== 'AbortError') setError('Le serveur est indisponible. Réessayez dans quelques instants.');
     });
     return () => controller.abort();
@@ -109,12 +115,10 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     const body = { email: form.get('email'), password: form.get('password'), name: form.get('name'), remember: register || form.get('remember') === 'on' };
     try {
       if (register && !accountCreated) {
-        const created = await fetch('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-        if (!created.ok) throw new Error((await created.json()).error ?? 'Création du compte impossible.');
+        await readApi(fetch,'/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         setAccountCreated(true);
       }
-      const response = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      if (!response.ok) throw new Error((await response.json()).error ?? 'Connexion impossible.');
+      await readApi(fetch,'/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (devLogin) {
         try { localStorage.setItem(DEV_LOGIN_STORAGE_KEY, JSON.stringify({ email: body.email, password: body.password })); } catch { /* Login still succeeds without storage. */ }
       }
@@ -133,7 +137,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           <h1 id="auth-title">{register ? 'Faisons connaissance.' : 'Heureux de vous revoir.'}</h1>
           <p className={styles.intro}>{register ? 'Déjà dans l’équipe ? ' : 'Pas encore de compte ? '}<Link href={register ? '/login' : '/register'}>{register ? 'Se connecter' : 'Créer un compte'}</Link></p>
           {setup && <p className={styles.setupNote}>{register ? 'Bienvenue ! Ce premier compte sera administrateur.' : <>Votre espace est prêt. <Link href="/register">Créez le premier compte administrateur.</Link></>}</p>}
-          <form onSubmit={submit} className={styles.form}>
+          <form method="post" onSubmit={submit} className={styles.form}>
             <fieldset disabled={busy}>
               {register && <div className={styles.field}><label htmlFor="auth-name">Nom complet</label><input id="auth-name" name="name" placeholder="Votre prénom et votre nom" required minLength={2} maxLength={80} autoComplete="name" /></div>}
               <div className={styles.field}><label htmlFor="auth-email">Adresse e-mail</label><input id="auth-email" name="email" type="email" placeholder="vous@entreprise.com" required maxLength={254} autoComplete="username" autoCapitalize="none" spellCheck={false} value={email} onChange={event => setEmail(event.target.value)} /></div>
@@ -143,6 +147,8 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
                 {register && <p id="password-help" className={styles.help}>Au moins 12 caractères pour protéger vos idées.</p>}
               </div>
               {!register && <label className={styles.remember}><input type="checkbox" name="remember" defaultChecked /><span>Rester connecté pendant 7 jours</span></label>}
+              {!register && <Link href="/forgot-password" className={styles.backLink}>Mot de passe oublié ?</Link>}
+              {notice && <p role="status" className={styles.help}>{notice}</p>}
               {devLogin && <p className={styles.help}>Mode dev : identifiants mémorisés dans ce navigateur après connexion. {savedDevLogin && <button type="button" onClick={clearDevLogin}>Effacer les identifiants mémorisés</button>}</p>}
               {error && <p role="alert" className={styles.error}>{accountCreated ? 'Votre compte est créé. ' : ''}{error}</p>}
               <button type="submit" className={styles.submit}>{busy ? <><Loader2 size={18} className={styles.spinner} /> Un instant…</> : <>{register && !accountCreated ? 'Créer mon compte' : 'Se connecter'}<ArrowRight size={18} /></>}</button>

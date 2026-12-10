@@ -3,6 +3,7 @@ import { AdaptiveNavigation } from "@/components/axly/AdaptiveNavigation";
 import { DismissibleDetails } from '@/components/axly/DismissibleDetails';
 import { useDismissiblePopover } from '@/lib/use-dismissible-popover';
 import { useAppFeatures } from '@/components/axly/AppFeatures';
+import { ApiErrorNotice } from '@/components/axly/ApiErrorNotice';
 import { scopedFetch, currentWorkspaceSlug, workspacePagePath } from '@/lib/workspace-client';
 
 
@@ -225,11 +226,11 @@ function HomeInner() {
   const me = meApi.data;
   const signedIn = Boolean(me?.authenticated);
   useEffect(() => {
-    if (routed && !meApi.loading && !signedIn && !openPromptId && isPersonalView(view)) {
+    if (routed && !meApi.loading && !meApi.error && !signedIn && !openPromptId && isPersonalView(view)) {
       const next = workspacePagePath(VIEW_PATHS[view]);
       window.location.replace(`/login?next=${encodeURIComponent(next)}`);
     }
-  }, [routed, meApi.loading, signedIn, openPromptId, view]);
+  }, [routed, meApi.loading, meApi.error, signedIn, openPromptId, view]);
   const membershipsApi = useApi<{ workspaces: WorkspaceSummary[] }>(signedIn && !communityOnly ? '/api/workspaces' : null);
   const workspace = membershipsApi.data?.workspaces.find(w => w.slug === workspaceSlug);
   const isWorkspace = Boolean(workspaceSlug);
@@ -441,7 +442,7 @@ function HomeInner() {
                     )}
                   </div>
                   <div className="max-h-80 overflow-y-auto">
-                    {!signedIn ? (
+                    {signedIn && notifApi.error ? <ApiErrorNotice message={notifApi.error} onRetry={notifApi.reload}/> : !signedIn ? (
                       <p className="px-4 py-6 text-center text-[13px] text-subtle">
                         {t("Connectez-vous pour recevoir des notifications.", "Sign in to receive notifications.")}
                       </p>
@@ -551,6 +552,7 @@ function HomeInner() {
 
       {/* ---------------- MAIN ---------------- */}
       <main className="mx-auto max-w-[1280px] p-4 pb-28 md:p-6 lg:pb-8 lg:p-7">
+        {meApi.error ? <ApiErrorNotice message={meApi.error} onRetry={() => Promise.all([meApi.reload(),categoriesApi.reload()])} /> : <>
         {isWorkspace && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line border-l-4 bg-panel px-4 py-3" style={{ borderLeftColor: workspace?.accent ?? '#EB6739' }}><div><p className="text-xs font-bold text-ink">Axly Teams · {workspace?.name ?? workspaceSlug}</p><p className="mt-1 text-[11px] text-subtle">Espace professionnel privé · aucune publication automatique dans Community</p></div><a href={`/w/${workspaceSlug}/members`} className="text-xs font-semibold text-brand">Membres et paramètres</a></div>}
         {!routed || (!signedIn && !openPromptId && PERSONAL_VIEWS.has(view)) ? (
           <div className="flex justify-center py-24 text-subtle">
@@ -661,6 +663,7 @@ function HomeInner() {
           <SettingsView me={me} theme={theme} onToggleTheme={toggleTheme} onReloadMe={meApi.reload} onOpenBadges={() => navigate("badges")} />
         )}
         {!communityOnly && <footer className="mt-10 border-t border-line pt-5 text-center text-xs text-subtle"><a href="/support" className="font-semibold text-brand hover:underline">☕ {t('Offrir un café à Axly', 'Buy Axly a coffee')}</a><p className="mt-2">{t('Facultatif, ponctuel. Community reste gratuit et équitable.', 'Optional, one-time support. Community stays free and fair.')}</p></footer>}
+        </>}
       </main>
 
       {/* ---------------- MOBILE DOCK ---------------- */}
@@ -775,8 +778,10 @@ function CommandPalette({
   signedIn: boolean;
 }) {
   const [q, setQ] = useState("");
-  const [results, setResults] = useState<Prompt[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [query,setQuery] = useState('');
+  const searchApi=useApi<{prompts:Prompt[]}>(open&&query ? `/api/prompts?search=${encodeURIComponent(query)}` : null);
+  const results=(searchApi.data?.prompts??[]).slice(0,6);
+  const loading=searchApi.loading;
   const inputRef = useRef<HTMLInputElement>(null);
   const { t } = useI18n();
   const paletteNav = [
@@ -792,30 +797,12 @@ function CommandPalette({
   useEffect(() => {
     if (open) {
       setQ("");
-      setResults([]);
+
       setTimeout(() => inputRef.current?.focus(), 30);
     }
   }, [open]);
 
-  useEffect(() => {
-    if (!q.trim()) {
-      setResults([]);
-      return;
-    }
-    setLoading(true);
-    const t = setTimeout(async () => {
-      try {
-        const res = await scopedFetch(`/api/prompts?search=${encodeURIComponent(q)}`, { cache: "no-store" });
-        if (res.ok) {
-          const d = (await res.json()) as { prompts: Prompt[] };
-          setResults(d.prompts.slice(0, 6));
-        }
-      } finally {
-        setLoading(false);
-      }
-    }, 180);
-    return () => clearTimeout(t);
-  }, [q]);
+  useEffect(()=>{if(!open||!q.trim()){setQuery('');return;}const timer=setTimeout(()=>setQuery(q.trim()),180);return()=>clearTimeout(timer);},[q,open]);
 
   if (!open) return null;
 
@@ -863,7 +850,8 @@ function CommandPalette({
                   <Loader2 size={14} className="animate-spin" /> {t("Axly fouille…", "Axly is digging…")}
                 </p>
               )}
-              {!loading && results.length === 0 && (
+              {searchApi.error && <ApiErrorNotice message={searchApi.error} onRetry={searchApi.reload}/>}
+              {!loading && !searchApi.error && results.length === 0 && (
                 <p className="px-3 py-4 text-[13px] text-subtle">{t(`Oups, aucune pépite pour « ${q} »… pour l'instant !`, `Oops, no gems for “${q}”… yet!`)}</p>
               )}
               {results.map((p) => (

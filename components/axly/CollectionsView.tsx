@@ -1,4 +1,5 @@
 "use client";
+import { ApiErrorNotice } from "@/components/axly/ApiErrorNotice";
 import { scopedFetch } from '@/lib/workspace-client';
 
 
@@ -23,7 +24,7 @@ export function CollectionsView({
   onChanged: () => void;
   embedded?: boolean;
 }) {
-  const { data, loading, reload } = useApi<{ collections: Collection[] }>("/api/collections");
+  const { data, loading, reload, error: loadError } = useApi<{ collections: Collection[] }>("/api/collections");
   const { t } = useI18n();
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState("");
@@ -78,22 +79,28 @@ export function CollectionsView({
   }
 
   async function togglePrompt(col: Collection, promptId: string, inCollection: boolean) {
+    try {
     await apiSend(`/api/collections/${col.id}`, "POST", {
       promptId,
       action: inCollection ? "remove" : "add",
     });
     await reload();
+    } catch { /* Action feedback is displayed by apiSend. */ }
   }
 
   async function removeCollection(col: Collection) {
+    try {
     await apiSend(`/api/collections/${col.id}`, "DELETE");
     await reload();
     onChanged();
+    } catch { /* Keep the collection visible when deletion fails. */ }
   }
 
   const collections = data?.collections ?? [];
   const mine = collections;
   const sharedByOthers = collections.filter((c) => c.isShared && c.ownerEmail !== "me");
+
+  if (loadError) return <ApiErrorNotice message={loadError} onRetry={reload} />;
 
   return (
     <div className="space-y-4">

@@ -1,4 +1,5 @@
 "use client";
+import { ApiErrorNotice } from "@/components/axly/ApiErrorNotice";
 
 import { useEffect, useState } from "react";
 import { currentWorkspaceSlug } from '@/lib/workspace-client';
@@ -24,7 +25,7 @@ export function LeaderboardView({ onOpenPrompt }: { onOpenPrompt: (id: string) =
   const memberId = workspaceApi.data?.members.find(member => member.email === me.data?.email)?.user_id;
   const teams = workspaceApi.data?.teams.filter(team => memberId && team.member_ids.includes(memberId)) ?? [];
   const { t } = useI18n();
-  const { data, loading } = useApi<{ top: { rank: number; prompt: Prompt }[]; categories: Category[] }>(
+  const { data, loading, error: loadError, reload: retryLoad } = useApi<{ top: { rank: number; prompt: Prompt }[]; categories: Category[] }>(
     `/api/top?scope=${scope}&category=${category}&limit=10${teamId ? `&teamId=${encodeURIComponent(teamId)}` : ''}`,
   );
 
@@ -33,6 +34,8 @@ export function LeaderboardView({ onOpenPrompt }: { onOpenPrompt: (id: string) =
     { key: "month", label: t("Ce mois-ci", "This month"), icon: Calendar },
     { key: "copies", label: t("Les plus copiés", "Most copied"), icon: Copy },
   ];
+
+  if (loadError) return <ApiErrorNotice message={loadError} onRetry={retryLoad} />;
 
   return (
     <div className="space-y-5">

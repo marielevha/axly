@@ -1,4 +1,5 @@
 "use client";
+import { ApiErrorNotice } from "@/components/axly/ApiErrorNotice";
 
 import { Crown, Rocket, Star, MessageSquare, Copy, Sparkles, TrendingUp, Flame } from "lucide-react";
 import { useApi } from "@/lib/client";
@@ -22,8 +23,10 @@ const ACTIVITY_ICON: Record<string, { icon: React.ElementType; color: string }> 
 };
 
 export function CommunityView({ onOpenPrompt, meEmail }: { onOpenPrompt: (id: string) => void; meEmail: string | null }) {
-  const { data, loading } = useApi<{ members: ContributorProfile[]; activity: ActivityItem[] }>("/api/community");
+  const { data, loading, error: loadError, reload: retryLoad } = useApi<{ members: ContributorProfile[]; activity: ActivityItem[] }>("/api/community");
   const { t } = useI18n();
+
+  if (loadError) return <ApiErrorNotice message={loadError} onRetry={retryLoad} />;
 
   return (
     <div className="space-y-5">

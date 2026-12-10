@@ -26,6 +26,8 @@ export async function sendMail({ to, subject, html, text, replyTo }: SendMailOpt
   if (!url || !token || !to) return false;
   try {
     const res = await fetch(url, {
+      signal: AbortSignal.timeout(10000),
+      redirect: 'error',
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,

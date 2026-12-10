@@ -1,5 +1,6 @@
 "use client";
 import { scopedFetch } from '@/lib/workspace-client';
+import { readApi } from '@/lib/api-request';
 
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -13,13 +14,11 @@ let inflight: Promise<PublicBadge[]> | null = null;
 async function fetchCatalog(force = false): Promise<PublicBadge[]> {
   if (!force && cache) return cache;
   if (!force && inflight) return inflight;
-  inflight = scopedFetch("/api/badges", { cache: "no-store" })
-    .then((r) => (r.ok ? r.json() : { badges: [] }))
+  inflight = readApi<{badges?:PublicBadge[]}>(scopedFetch,"/api/badges", { cache: "no-store" })
     .then((d: { badges?: PublicBadge[] }) => {
       cache = d.badges ?? [];
       return cache;
     })
-    .catch(() => cache ?? [])
     .finally(() => {
       inflight = null;
     });
@@ -37,12 +36,13 @@ export function invalidateBadges() {
 export function useBadgeCatalog() {
   const [badges, setBadges] = useState<PublicBadge[] | null>(cache);
   const [loading, setLoading] = useState(!cache);
+  const [error,setError] = useState<string|null>(null);
 
   const load = useCallback(async (force = false) => {
     setLoading(true);
-    const list = await fetchCatalog(force);
-    setBadges(list);
-    setLoading(false);
+    try { const list = await fetchCatalog(force); setBadges(list);setError(null); }
+    catch(e){setError(e instanceof Error?e.message:'Service indisponible.');}
+    finally{setLoading(false);}
   }, []);
 
   useEffect(() => {
@@ -63,5 +63,5 @@ export function useBadgeCatalog() {
 
   const byKey = useMemo(() => new Map((badges ?? []).map((b) => [b.key, b])), [badges]);
   const byId = useMemo(() => new Map((badges ?? []).map((b) => [b.id, b])), [badges]);
-  return { badges, byKey, byId, loading, reload: invalidateBadges };
+  return { badges, byKey, byId, loading, error, retry:()=>load(true), reload: invalidateBadges };
 }

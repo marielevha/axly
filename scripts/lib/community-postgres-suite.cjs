@@ -1,0 +1,132 @@
+﻿const assert = require('node:assert/strict');
+const { randomBytes, createHash } = require('node:crypto');
+module.exports = async function communitySuite({ base, database, pool, restart }) {
+  let checks = 0;
+  async function request(path, { cookie, body, method = body ? 'POST' : 'GET', origin = base } = {}) {
+    const response = await fetch(base + path, { method, redirect:'manual', signal:AbortSignal.timeout(60000), headers:{ Origin:origin, ...(cookie?{Cookie:cookie}:{}), ...(body?{'Content-Type':'application/json'}:{}) }, body:body?JSON.stringify(body):undefined });
+    const text = await response.text(); let data; try { data=JSON.parse(text); } catch { data={error:'Non-JSON response'}; }
+    return { status:response.status,data,cookie:response.headers.get('set-cookie')?.split(';')[0],marker:response.headers.get('x-axly-postgres-test'),description:method+' '+path };
+  }
+  function expect(result,status,label=result.description) { checks++; assert.equal(result.status,status,`${label}: ${JSON.stringify(result.data).slice(0,300)}`);return result.data; }
+  function pass(name) { console.log('PASS '+name); }
+  assert.equal((await request('/api/auth/register')).marker,database,'Refusing to write without a matching PostgreSQL test-server marker');
+  const password=randomBytes(24).toString('hex');
+  async function account(label) {
+    const email=label+'-'+randomBytes(6).toString('hex')+'@test.invalid';
+    expect(await request('/api/auth/register',{body:{email,name:'Test '+label,password}}),201,'Registration');
+    const login=await request('/api/auth/login',{body:{email,password}});expect(login,200,'Login');assert.ok(login.cookie);return{email,cookie:login.cookie};
+  }
+  expect(await request('/api/auth/register',{body:{email:'bad',name:'A',password:'short'}}),400);
+  expect(await request('/api/auth/register',{body:{email:'cross@test.invalid',name:'Cross',password},origin:'https://other.invalid'}),403);
+  const admin=await account('admin'),author=await account('author'),member=await account('member');
+  expect(await request('/api/auth/register',{body:{email:author.email,name:'Duplicate',password}}),409);
+  expect(await request('/api/auth/login',{body:{email:author.email,password:'incorrect-password'}}),401);
+  assert.equal(expect(await request('/api/me',{cookie:admin.cookie}),200).role,'Administrateur');
+  assert.equal(expect(await request('/api/me',{cookie:author.cookie}),200).role,'Contributeur');
+  assert.equal(expect(await request('/api/auth/session',{cookie:author.cookie}),200).authenticated,true);
+  assert.equal(Number((await pool.query('SELECT count(*) FROM internal_users')).rows[0].count),3);
+  pass('registration, duplicate/invalid input, passwords, sessions, first-admin/subsequent-contributor roles and CSRF');
+  const seeded=expect(await request('/api/prompts'),200).prompts;assert.equal(seeded.length,18);
+  for(const path of ['/api/categories','/api/ai-models','/api/stats','/api/community','/api/top'])expect(await request(path),200,path);
+  for(const path of ['/api/collections','/api/badges','/api/challenges','/api/analytics','/api/accounts'])expect(await request(path,{cookie:admin.cookie}),200,path);
+  expect(await request('/api/analytics',{cookie:member.cookie}),403);
+  expect(await request('/api/accounts',{cookie:member.cookie}),403);
+  for(const path of ['/api/workspaces','/api/support','/api/studio/dashboard','/api/billing/webhook'])expect(await request(path,{cookie:admin.cookie}),404,path);
+  pass('real PostgreSQL demo queries, badges, rankings, analytics, admin authorization and Community-only boundaries');
+  const fields={title:'PostgreSQL public prompt',body:'Bonjour {nom}',description:'Integration coverage',status:'published',visibility:'team',tags:['integration'],aiModel:'Any model',difficulty:'Beginner',variableTypes:{nom:'text'}};
+  expect(await request('/api/prompts',{body:fields}),401);
+  expect(await request('/api/prompts',{cookie:author.cookie,body:fields,origin:'https://other.invalid'}),403);
+  expect(await request('/api/prompts',{cookie:author.cookie,body:{title:'Missing body'}}),400);
+  const publicId=expect(await request('/api/prompts',{cookie:author.cookie,body:fields}),201).id;
+  const privateId=expect(await request('/api/prompts',{cookie:author.cookie,body:{...fields,title:'SECRET_PRIVATE_POSTGRES',visibility:'private'}}),201).id;
+  const draftId=expect(await request('/api/prompts',{cookie:author.cookie,body:{...fields,title:'SECRET_DRAFT_POSTGRES',status:'draft'}}),201).id;
+  assert.equal(expect(await request('/api/prompts/'+publicId),200).prompt.body,fields.body);
+  const list=expect(await request('/api/prompts'),200).prompts;assert.ok(list.some(p=>p.id===publicId));assert.ok(!list.some(p=>[privateId,draftId].includes(p.id)));
+  assert.equal(expect(await request('/api/prompts?search=SECRET_PRIVATE_POSTGRES'),200).prompts.length,0);
+  for(const id of [privateId,draftId]) {
+    expect(await request('/api/prompts/'+id,{cookie:author.cookie}),200);
+    for(const cookie of [undefined,member.cookie,admin.cookie]) {
+      expect(await request('/api/prompts/'+id,{cookie}),404);
+      expect(await request('/api/prompts/'+id+'/comments',{cookie}),404);
+      if(cookie) for(const action of ['copy','favorite','reviews','comments'])expect(await request('/api/prompts/'+id+'/'+action,{cookie,body:{rating:4,body:'Forbidden'}}),404);
+    }
+  }
+  expect(await request('/api/prompts/'+publicId,{cookie:member.cookie,method:'PATCH',body:{body:'Forbidden overwrite'}}),403);
+  expect(await request('/api/prompts/'+publicId,{cookie:member.cookie,method:'DELETE'}),403);
+  expect(await request('/api/prompts/'+publicId,{cookie:author.cookie,method:'PATCH',body:{body:'Bonjour {nom}, version 2',versionNote:'Postgres revision'}}),200);
+  const updated=expect(await request('/api/prompts/'+publicId,{cookie:author.cookie}),200);assert.equal(updated.prompt.body,'Bonjour {nom}, version 2');assert.ok(updated.versions.length>=2);
+  const stored=(await pool.query('SELECT tags,variables,variable_types FROM prompts WHERE id=$1',[publicId])).rows[0];assert.deepEqual(stored.tags,['integration']);assert.deepEqual(stored.variables,['nom']);assert.equal(stored.variable_types.nom,'text');
+  pass('publication, editing/version history, PostgreSQL JSON fields, private/draft isolation including child APIs and forbidden edits');
+  expect(await request('/api/prompts/'+draftId,{cookie:author.cookie,method:'DELETE'}),200);
+  expect(await request('/api/prompts/'+draftId,{cookie:author.cookie}),404);
+  expect(await request('/api/prompts/'+publicId+'/reviews',{cookie:member.cookie,body:{rating:4,comment:'Useful'}}),200);
+  expect(await request('/api/prompts/'+publicId+'/reviews',{cookie:author.cookie,body:{rating:5}}),403);
+  expect(await request('/api/prompts/'+publicId+'/reviews',{cookie:member.cookie,body:{rating:6}}),400);
+  expect(await request('/api/prompts/'+publicId+'/reviews',{cookie:member.cookie,body:{rating:5,comment:'Updated review'}}),200);
+  assert.equal(Number((await pool.query('SELECT count(*) FROM reviews WHERE prompt_id=$1 AND user_email=$2',[publicId,member.email])).rows[0].count),1);
+  const commentResponse=await request('/api/prompts/'+publicId+'/comments',{cookie:member.cookie,body:{body:'A PostgreSQL comment'}});assert.ok([200,201].includes(commentResponse.status),JSON.stringify(commentResponse.data));checks++;
+  let comments=expect(await request('/api/prompts/'+publicId+'/comments',{cookie:member.cookie}),200).comments;
+  const commentId=comments.find(c=>c.body==='A PostgreSQL comment').id;
+  const reply=await request('/api/prompts/'+publicId+'/comments',{cookie:author.cookie,body:{body:'A threaded reply',parentId:commentId}});assert.ok([200,201].includes(reply.status),JSON.stringify(reply.data));checks++;
+  expect(await request('/api/comments/'+commentId,{cookie:author.cookie,method:'PATCH',body:{body:'Forbidden edit'}}),403);
+  expect(await request('/api/comments/'+commentId,{cookie:member.cookie,method:'PATCH',body:{body:'Edited comment'}}),200);
+  expect(await request('/api/comments/'+commentId+'/react',{cookie:author.cookie,body:{emoji:'\u{1f525}'}}),200);
+  comments=expect(await request('/api/prompts/'+publicId+'/comments',{cookie:author.cookie}),200).comments;
+  const comment=comments.find(c=>c.id===commentId);assert.equal(comment.replies.length,1);assert.equal(comment.reactions[0].count,1);assert.equal(comment.reactions[0].mine,true);
+  expect(await request('/api/comments/'+commentId+'/react',{cookie:author.cookie,body:{emoji:'\u{1f525}'}}),200);
+  comments=expect(await request('/api/prompts/'+publicId+'/comments',{cookie:author.cookie}),200).comments;assert.equal(comments.find(c=>c.id===commentId).reactions.length,0);
+  pass('reviews upsert, threaded comments, comment ownership and PostgreSQL reaction aggregation/toggle');
+  expect(await request('/api/prompts/'+publicId+'/favorite',{cookie:member.cookie,body:{}}),200);
+  assert.ok(expect(await request('/api/prompts?scope=favorites',{cookie:member.cookie}),200).prompts.some(p=>p.id===publicId));
+  expect(await request('/api/prompts/'+publicId+'/copy',{cookie:member.cookie,body:{}}),200);
+  assert.equal(Number((await pool.query('SELECT count(*) FROM prompt_copies WHERE prompt_id=$1 AND user_email=$2',[publicId,member.email])).rows[0].count),1);
+  const collectionId=expect(await request('/api/collections',{cookie:member.cookie,body:{name:'Private collection',isShared:false,promptIds:[publicId]}}),201).id;
+  const mine=expect(await request('/api/collections',{cookie:member.cookie}),200).collections;assert.ok(mine.find(c=>c.id===collectionId).prompts.some(p=>p.id===publicId));
+  assert.ok(!expect(await request('/api/collections',{cookie:author.cookie}),200).collections.some(c=>c.id===collectionId));
+  expect(await request('/api/collections/'+collectionId,{cookie:author.cookie,method:'PATCH',body:{name:'Forbidden'}}),403);
+  expect(await request('/api/collections/'+collectionId,{cookie:author.cookie,body:{promptId:publicId}}),403);
+  expect(await request('/api/collections',{cookie:member.cookie,body:{name:'Leak attempt',promptIds:[privateId]}}),404);
+  expect(await request('/api/profile',{cookie:member.cookie,method:'PATCH',body:{team:'PostgreSQL Integration',title:'Tester'}}),200);
+  pass('favorites, measurable copies, collection aggregation/privacy and profile updates');
+  const accounts=expect(await request('/api/accounts',{cookie:admin.cookie}),200);const memberId=accounts.users.find(u=>u.email===member.email).id;
+  expect(await request('/api/accounts',{cookie:admin.cookie,method:'PATCH',body:{id:accounts.currentUserId,action:'suspend'}}),400);
+  expect(await request('/api/accounts',{cookie:admin.cookie,method:'PATCH',body:{id:memberId,action:'suspend'}}),200);
+  assert.equal(expect(await request('/api/auth/session',{cookie:member.cookie}),200).authenticated,false);
+  expect(await request('/api/auth/login',{body:{email:member.email,password}}),401);
+  expect(await request('/api/accounts',{cookie:admin.cookie,method:'PATCH',body:{id:memberId,action:'activate'}}),200);
+  member.cookie=(await request('/api/auth/login',{body:{email:member.email,password}})).cookie;assert.ok(member.cookie);
+  expect(await request('/api/accounts',{cookie:admin.cookie,method:'PATCH',body:{id:memberId,action:'update',role:'Mod\u00e9rateur'}}),200);
+  assert.equal(expect(await request('/api/auth/session',{cookie:member.cookie}),200).authenticated,false);
+  const moderatorLogin=await request('/api/auth/login',{body:{email:member.email,password}});expect(moderatorLogin,200);member.cookie=moderatorLogin.cookie;
+  assert.equal(expect(await request('/api/me',{cookie:member.cookie}),200).role,'Mod\u00e9rateur');
+  expect(await request('/api/analytics',{cookie:member.cookie}),403);
+  const nextPassword=randomBytes(24).toString('hex');
+  expect(await request('/api/accounts',{cookie:admin.cookie,method:'PATCH',body:{id:memberId,action:'reset-password',password:nextPassword}}),200);
+  assert.equal(expect(await request('/api/auth/session',{cookie:member.cookie}),200).authenticated,false);
+  expect(await request('/api/auth/login',{body:{email:member.email,password}}),401);
+  const relogin=await request('/api/auth/login',{body:{email:member.email,password:nextPassword}});expect(relogin,200);member.cookie=relogin.cookie;
+  const audit=expect(await request('/api/accounts',{cookie:admin.cookie}),200);assert.ok(!JSON.stringify(audit).includes('scrypt:'));assert.ok(!JSON.stringify(audit).includes(nextPassword));
+  for(const row of (await pool.query('SELECT password_hash FROM internal_users')).rows)assert.match(row.password_hash,/^scrypt:[a-f0-9]{32}:[a-f0-9]{128}$/);
+  pass('account suspension/reactivation, password reset, revoked sessions, administrator protection and private audit data');
+  await restart();
+  assert.equal((await request('/api/auth/register')).marker,database);
+  assert.equal(expect(await request('/api/auth/session',{cookie:member.cookie}),200).authenticated,true);
+  assert.equal(expect(await request('/api/prompts/'+publicId),200).prompt.body,'Bonjour {nom}, version 2');
+  assert.equal(expect(await request('/api/me',{cookie:member.cookie}),200).profile.team,'PostgreSQL Integration');
+  assert.ok(expect(await request('/api/prompts?scope=favorites',{cookie:member.cookie}),200).prompts.some(p=>p.id===publicId));
+  assert.ok(expect(await request('/api/collections',{cookie:member.cookie}),200).collections.some(c=>c.id===collectionId));
+  const savedComments=expect(await request('/api/prompts/'+publicId+'/comments',{cookie:member.cookie}),200).comments;
+  assert.equal(savedComments.find(c=>c.id===commentId).body,'Edited comment');
+  assert.equal(savedComments.find(c=>c.id===commentId).replies.length,1);
+  const savedReviews=expect(await request('/api/prompts/'+publicId+'/reviews',{cookie:member.cookie}),200).reviews;
+  assert.equal(savedReviews.find(r=>r.userEmail===member.email).rating,5);
+  expect(await request('/api/prompts/'+privateId,{cookie:member.cookie}),404);
+  const token=member.cookie.split('=')[1],hash=createHash('sha256').update(token).digest('hex');
+  assert.equal(Number((await pool.query('SELECT count(*) FROM internal_sessions WHERE token_hash=$1',[token])).rows[0].count),0);
+  await pool.query('UPDATE internal_sessions SET expires_at=$1 WHERE token_hash=$2',['2000-01-01T00:00:00.000Z',hash]);
+  assert.equal(expect(await request('/api/auth/session',{cookie:member.cookie}),200).authenticated,false);
+  expect(await request('/api/auth/logout',{cookie:author.cookie}),303);
+  assert.equal(expect(await request('/api/auth/session',{cookie:author.cookie}),200).authenticated,false);
+  pass('real server restart: persisted sessions/data/profile/favorites/collections, hashed session tokens, expiration and logout');
+  return { checks, adminCookie:admin.cookie };
+};

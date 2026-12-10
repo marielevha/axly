@@ -165,7 +165,7 @@ export function PromptEditor({
           ...(workspaceSlug ? { accessTeamId: accessTeamId || null } : {}),
           variableTypes,
           variableOptions,
-        });
+        }, { feedback:false });
         setLastSaved(snapshot);
         setSavedAt(new Date());
       } catch {
