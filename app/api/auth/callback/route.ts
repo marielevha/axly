@@ -1,3 +1,4 @@
 import { NextResponse } from 'next/server';
-export async function GET(req: Request) { return NextResponse.redirect(new URL('/login', req.url)); }
+import { publicUrl } from '@/lib/request-origin';
+export async function GET(req: Request) { return NextResponse.redirect(publicUrl('/login', req)); }
 

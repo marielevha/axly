@@ -1,4 +1,5 @@
 ﻿import { NextResponse } from 'next/server';
+import { isSameOrigin } from '@/lib/request-origin';
 import { randomUUID } from 'node:crypto';
 import { getAccess } from '@/lib/authz';
 import { getIdentityPool as getDatabasePool } from '@/lib/db';
@@ -21,7 +22,7 @@ function failure(error: unknown) {
   return response({ error: 'La modification a échoué. Réessayez.' }, 500);
 }
 async function input(req: Request): Promise<Record<string, unknown>> {
-  if (req.headers.get('origin') !== new URL(req.url).origin) throw new AccountError('Origine refusée.', 403);
+  if (!isSameOrigin(req)) throw new AccountError('Origine refusée.', 403);
   if (Number(req.headers.get('content-length') ?? 0) > 8192) throw new AccountError('Requête trop volumineuse.', 413);
   try {
     const body: unknown = await req.json();

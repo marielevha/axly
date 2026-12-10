@@ -1,4 +1,5 @@
 ﻿import { NextResponse } from 'next/server';
+import { isSameOrigin } from '@/lib/request-origin';
 import { createUser, ensureInternalAuth } from '@/lib/auth/internal';
 import { getIdentityPool as getDatabasePool } from '@/lib/db';
 import { requestAccountLink } from '@/lib/auth/security';
@@ -14,7 +15,7 @@ export async function GET() {
   return NextResponse.json({ setupRequired: Number(result.rows[0].n) === 0 }, { headers });
 }
 export async function POST(req: Request) {
-  if (req.headers.get('origin') !== new URL(req.url).origin) return NextResponse.json({ error: 'Origine refusée.' }, { status: 403 });
+  if (!isSameOrigin(req)) return NextResponse.json({ error: 'Origine refusée.' }, { status: 403 });
   if (Number(req.headers.get('content-length') ?? 0) > 8192) return NextResponse.json({ error: 'Requête trop volumineuse.' }, { status: 413 });
   let body;
   try { body = await req.json(); } catch { return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 }); }

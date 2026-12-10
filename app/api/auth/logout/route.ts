@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isSameOrigin, publicUrl } from '@/lib/request-origin';
 import { getIdentityPool as getDatabasePool } from '@/lib/db';
 import { ensureInternalAuth, tokenHash } from '@/lib/auth/internal';
 import { SESSION_COOKIE } from '@/lib/auth/session';
@@ -6,7 +7,7 @@ async function logout(req: Request) {
   await ensureInternalAuth();
   const token = (req.headers.get('cookie') ?? '').match(/(?:^|;\s*)app_session=([^;]+)/)?.[1];
   if (token) await getDatabasePool().query('DELETE FROM internal_sessions WHERE token_hash=$1', [tokenHash(token)]);
-  const response = NextResponse.redirect(new URL('/login', req.url), 303);
+  const response = NextResponse.redirect(publicUrl('/login', req), 303);
   response.cookies.delete(SESSION_COOKIE);
   return response;
 }
@@ -15,7 +16,7 @@ export async function GET(req: Request) {
   return logout(req);
 }
 export async function POST(req: Request) {
-  if (req.headers.get('origin') !== new URL(req.url).origin) return NextResponse.json({ error: 'Origine refusée.' }, { status: 403 });
+  if (!isSameOrigin(req)) return NextResponse.json({ error: 'Origine refusée.' }, { status: 403 });
   return logout(req);
 }
 

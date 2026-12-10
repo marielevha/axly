@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { isSameOrigin } from '@/lib/request-origin';
 import { getIdentityPool } from '@/lib/db';
 import { getSessionFromRequest } from '@/lib/auth/session';
 import { identityTransaction, type IdentityQuery, type IdentityResult } from '@/lib/identity-transaction';
@@ -33,7 +34,7 @@ export async function readSupportBody(req: Request, maximum: number): Promise<Bu
   } finally { reader.releaseLock(); }
 }
 export async function supportInput(req: Request): Promise<Record<string, unknown>> {
-  if (req.headers.get('origin') !== new URL(req.url).origin) throw new SupportError('Origine refusée.', 403);
+  if (!isSameOrigin(req)) throw new SupportError('Origine refusée.', 403);
   const text = (await readSupportBody(req, 16000)).toString('utf8');
   try { const body = JSON.parse(text); if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error(); return body; }
   catch { throw new SupportError('Requête invalide.'); }

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isSameOrigin } from '@/lib/request-origin';
 import { getIdentityPool } from '@/lib/db';
 import { ensureInternalAuth } from '@/lib/auth/internal';
 import { getSessionFromRequest } from '@/lib/auth/session';
@@ -81,7 +82,7 @@ export function auditQuery(organizationId: string, actor: string, action: string
   return { sql: 'INSERT INTO workspace_audit_logs (id,organization_id,actor_email,action,detail,created_at) VALUES ($1,$2,$3,$4,$5,$6)', params: [randomUUID(), organizationId, actor, action, detail, new Date().toISOString()] };
 }
 export async function readWorkspaceInput(req: Request): Promise<Record<string, unknown>> {
-  if (req.headers.get('origin') !== new URL(req.url).origin) throw new WorkspaceError('Origine refusée.', 403);
+  if (!isSameOrigin(req)) throw new WorkspaceError('Origine refusée.', 403);
   if (Number(req.headers.get('content-length') ?? 0) > 300000) throw new WorkspaceError('Requête trop volumineuse.', 413);
   try { const body: unknown = await req.json(); if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error(); return body as Record<string, unknown>; }
   catch { throw new WorkspaceError('Requête invalide.'); }

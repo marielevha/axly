@@ -1,3 +1,4 @@
+import { requestOrigin } from '@/lib/request-origin';
 const SCOPE = "openid profile email";
 
 function issuer(): string {
@@ -20,7 +21,7 @@ export function originFromRequest(req: Request): string {
   const proto = req.headers.get("x-forwarded-proto");
   const host = req.headers.get("x-forwarded-host");
   if (proto && host) return `${proto}://${host}`;
-  return new URL(req.url).origin;
+  return requestOrigin(req);
 }
 
 /**

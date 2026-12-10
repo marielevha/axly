@@ -1,4 +1,5 @@
 ﻿import { NextResponse } from 'next/server';
+import { isSameOrigin } from '@/lib/request-origin';
 import { getSessionFromRequest, SESSION_COOKIE } from '@/lib/auth/session';
 import { after } from 'next/server';
 import { accountSecurity, securityMailReady, requestAccountLink, limitAccountLinkRequests, consumeAccountLink, changeAccountPassword, SecurityError } from '@/lib/auth/security';
@@ -9,7 +10,7 @@ export async function securityRoute(req: Request,action: Action): Promise<Respon
   try {
     let body: Record<string,unknown>={};
     if(req.method==='POST'){
-      if(req.headers.get('origin')!==new URL(req.url).origin)throw new SecurityError('Origine refusée.',403);
+      if(!isSameOrigin(req))throw new SecurityError('Origine refusée.',403);
       if(Number(req.headers.get('content-length')??0)>8192)throw new SecurityError('Requête trop volumineuse.',413);
       const reader=req.body?.getReader();if(!reader)throw new SecurityError('Requête invalide.');
       const chunks:Uint8Array[]=[];let size=0;

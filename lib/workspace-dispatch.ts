@@ -1,4 +1,5 @@
 import { identity, requireAvailableSeats, workspaceFor, WorkspaceError, workspaceFailure } from '@/lib/workspaces';
+import { isSameOrigin } from '@/lib/request-origin';
 import { getIdentityPool, getDatabasePool } from '@/lib/db';
 import { workspacePool } from '@/lib/workspace-pools';
 import { inWorkspace } from '@/lib/workspace-context';
@@ -7,7 +8,7 @@ import { scopedRoutes } from '@/lib/workspace-route-map';
 export async function dispatchWorkspace(req: Request, slug: string, path: string[]): Promise<Response> {
   try {
     const user = await identity(req), workspace = await workspaceFor(slug, user.id);
-    if (!['GET','HEAD'].includes(req.method) && req.headers.get('origin') !== new URL(req.url).origin) throw new WorkspaceError('Origine refusée.', 403);
+    if (!['GET','HEAD'].includes(req.method) && !isSameOrigin(req)) throw new WorkspaceError('Origine refusée.', 403);
     if (workspace.role === 'viewer' && !['GET','HEAD'].includes(req.method)) throw new WorkspaceError('Le rôle Viewer est limité à la consultation.', 403);
     if (!['GET','HEAD'].includes(req.method)) await requireAvailableSeats(workspace.id);
     const commercialAccess = ['active','trialing'].includes(workspace.subscription_status) || (workspace.subscription_status === 'configuration_pending' && process.env.NODE_ENV !== 'production');
