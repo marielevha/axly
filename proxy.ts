@@ -1,8 +1,14 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getSessionFromRequest } from '@/lib/auth/session';
 import { englishPagePath } from '@/lib/route-aliases';
+import { communityOnlyEnabled, isExtendedFeaturePath } from '@/lib/app-features';
 export async function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
+  if (communityOnlyEnabled() && isExtendedFeaturePath(englishPagePath(path) ?? path)) {
+    return path.startsWith('/api/')
+      ? NextResponse.json({ error: 'Fonctionnalité indisponible en mode Community.' }, { status: 404 })
+      : NextResponse.redirect(new URL('/', req.url));
+  }
   if (path === '/api/billing/webhook' && req.method === 'POST') return NextResponse.next();
   if (/^\/api\/support\/webhooks\/[a-z]+$/.test(path) && req.method === 'POST') return NextResponse.next();
   const canonical = englishPagePath(path);

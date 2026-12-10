@@ -9,5 +9,6 @@ export interface WorkspaceOverview {
   invitations: { id: string; email: string; role: WorkspaceRole; expires_at: string }[];
   events: { id: string; action: string; actor_email: string; detail: string; created_at: string }[];
   allow_public_sharing: boolean; billingReady: boolean; isAdmin: boolean;
+  billing: { mode: 'test' | 'live'; hasCustomer: boolean; hasSubscription: boolean; checkoutPending: boolean; cancelAtPeriodEnd: boolean; currentPeriodEnd: string | null; trialEnd: string | null };
 }
 export const WORKSPACE_ROLES: WorkspaceRole[] = ['owner', 'admin', 'manager', 'contributor', 'viewer'];

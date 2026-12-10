@@ -20,6 +20,12 @@ export async function ensureWorkspaces(): Promise<void> {
     CREATE TABLE IF NOT EXISTS workspace_audit_logs (id text PRIMARY KEY,organization_id text NOT NULL REFERENCES organizations(id),actor_email text NOT NULL,action text NOT NULL,detail text NOT NULL DEFAULT '',created_at text NOT NULL);
     CREATE TABLE IF NOT EXISTS billing_checkout_intents (organization_id text PRIMARY KEY REFERENCES organizations(id),idempotency_key text NOT NULL,plan_key text NOT NULL,billing_interval text NOT NULL,session_id text,url text,created_at text NOT NULL);
     CREATE TABLE IF NOT EXISTS billing_events (id text PRIMARY KEY,received_at text NOT NULL);
+    ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS provider_mode text;
+    ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS cancel_at_period_end integer NOT NULL DEFAULT 0;
+    ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS provider_event_created bigint NOT NULL DEFAULT 0;
+    ALTER TABLE billing_checkout_intents ADD COLUMN IF NOT EXISTS provider_mode text;
+    ALTER TABLE billing_checkout_intents ADD COLUMN IF NOT EXISTS request_body text;
+    CREATE TABLE IF NOT EXISTS billing_retired_subscriptions (provider_mode text NOT NULL,subscription_id text NOT NULL,organization_id text NOT NULL REFERENCES organizations(id),retired_at text NOT NULL,PRIMARY KEY(provider_mode,subscription_id));
     CREATE TABLE IF NOT EXISTS prompt_reuse_permissions (prompt_id text PRIMARY KEY,reuse_allowed integer NOT NULL DEFAULT 0,updated_at text NOT NULL);
     CREATE TABLE IF NOT EXISTS workspace_publications (id text PRIMARY KEY,organization_id text NOT NULL REFERENCES organizations(id),source_prompt_id text NOT NULL,public_prompt_id text NOT NULL,actor_id text NOT NULL,review_note text NOT NULL,created_at text NOT NULL);
     CREATE INDEX IF NOT EXISTS organization_memberships_user_idx ON organization_memberships(user_id,status);

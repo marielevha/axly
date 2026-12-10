@@ -10,7 +10,8 @@
     "postinstall": "npm audit --audit-level=high 2>/dev/null || true",
     "db:push": "drizzle-kit push",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "admin:create": "node scripts/create-admin.cjs"
   },
   "dependencies": {
     "autoprefixer": "^10.4.20",

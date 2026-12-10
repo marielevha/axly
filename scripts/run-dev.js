@@ -83,6 +83,7 @@ function resolvePort(preferredPort) {
 }
 
 (async () => {
+  require('@next/env').loadEnvConfig(projectRoot, true);
   const argv = process.argv.slice(2);
   const { preferredPort, passthrough } = parseCliArgs(argv);
   const port = resolvePort(preferredPort);

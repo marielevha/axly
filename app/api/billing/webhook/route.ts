@@ -1,11 +1,19 @@
 import { verifyStripeSignature, consumeStripeEvent } from '@/lib/workspace-billing';
-import { ensureWorkspaces, workspaceFailure } from '@/lib/workspaces';
+import { ensureWorkspaces, workspaceFailure, WorkspaceError } from '@/lib/workspaces';
 export async function POST(req: Request) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   if (!secret) return Response.json({ error: 'Facturation non configurée.' }, { status: 503 });
   if (Number(req.headers.get('content-length') ?? 0) > 1000000) return new Response(null, { status: 413 });
-  const raw = Buffer.from(await req.arrayBuffer());
-  if (!verifyStripeSignature(raw, req.headers.get('stripe-signature'), secret)) return Response.json({ error: 'Signature invalide.' }, { status: 400 });
-  try { await ensureWorkspaces(); await consumeStripeEvent(JSON.parse(raw.toString('utf8'))); return Response.json({ received: true }); }
+  try {
+    const reader = req.body?.getReader();
+    const chunks: Uint8Array[] = []; let size = 0;
+    if (!reader) throw new WorkspaceError('Événement vide.');
+    while (true) { const part = await reader.read(); if (part.done) break; size += part.value.byteLength; if (size > 1000000) { await reader.cancel(); throw new WorkspaceError('Événement trop volumineux.', 413); } chunks.push(part.value); }
+    const raw = Buffer.concat(chunks);
+    if (!verifyStripeSignature(raw, req.headers.get('stripe-signature'), secret)) return Response.json({ error: 'Signature invalide.' }, { status: 400 });
+    let event; try { event = JSON.parse(raw.toString('utf8')); } catch { throw new WorkspaceError('JSON invalide.'); }
+    if (!event || typeof event !== 'object' || Array.isArray(event)) throw new WorkspaceError('Événement invalide.');
+    await ensureWorkspaces(); await consumeStripeEvent(event); return Response.json({ received: true });
+  }
   catch (error) { return workspaceFailure(error); }
 }

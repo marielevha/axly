@@ -5,6 +5,7 @@ import { auditQuery, workspaceFor, requireWorkspaceAdmin, plans, WorkspaceError 
 import { WORKSPACE_ROLES, type WorkspaceOverview, type WorkspaceSummary } from '@/lib/workspace-types';
 import type { WorkspaceRole } from '@/lib/workspace-context';
 import { sendMail } from '@/lib/mail';
+import { stripeBillingConfiguration } from '@/lib/stripe-billing';
 const hash = (value: string): string => createHash('sha256').update(value).digest('hex');
 export async function workspaceOverview(workspace: WorkspaceSummary): Promise<WorkspaceOverview> {
   const pool = getIdentityPool();
@@ -17,7 +18,11 @@ export async function workspaceOverview(workspace: WorkspaceSummary): Promise<Wo
     admin ? pool.query('SELECT id,action,actor_email,detail,created_at FROM workspace_audit_logs WHERE organization_id=$1 ORDER BY created_at DESC LIMIT 100', [workspace.id]) : Promise.resolve({ rows: [] }),
     pool.query('SELECT allow_public_sharing FROM organizations WHERE id=$1', [workspace.id]), plans(),
   ]);
-  return { workspace, members: members.rows, teams: teams.rows.map(team => ({ ...team, member_ids: teamMembers.rows.filter(m => m.team_id === team.id).map(m => m.user_id) })), invitations: invitations.rows, events: events.rows, plans: offers, allow_public_sharing: Boolean(settings.rows[0]?.allow_public_sharing), billingReady: Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET), isAdmin: admin };
+  const subscription = (await pool.query('SELECT * FROM subscriptions WHERE organization_id=$1', [workspace.id])).rows[0];
+  const pending = (await pool.query('SELECT organization_id FROM billing_checkout_intents WHERE organization_id=$1', [workspace.id])).rows.length > 0;
+  const configuration = stripeBillingConfiguration();
+  return { workspace, members: members.rows, teams: teams.rows.map(team => ({ ...team, member_ids: teamMembers.rows.filter(m => m.team_id === team.id).map(m => m.user_id) })), invitations: invitations.rows, events: events.rows, plans: offers, allow_public_sharing: Boolean(settings.rows[0]?.allow_public_sharing), billingReady: configuration.ready && (!subscription.provider_mode || subscription.provider_mode === configuration.mode), isAdmin: admin,
+    billing: { mode: configuration.mode, hasCustomer: Boolean(subscription.provider_customer_id), hasSubscription: Boolean(subscription.provider_subscription_id), checkoutPending: pending, cancelAtPeriodEnd: Boolean(subscription.cancel_at_period_end), currentPeriodEnd: subscription.current_period_end ?? null, trialEnd: subscription.trial_end ?? null } };
 }
 
 export async function mutateWorkspace(req: Request, user: { id: string; email: string }, workspace: WorkspaceSummary, body: Record<string, unknown>) {

@@ -1,5 +1,9 @@
 import type { ReactNode } from 'react';
 import './globals.css';
+import { AppFeatures } from '@/components/axly/AppFeatures';
+import { communityOnlyEnabled } from '@/lib/app-features';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata = {
   title: 'Axly — Where Prompts Connect',
@@ -20,7 +24,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         />
       </head>
       <body suppressHydrationWarning>
-        {children}
+        <AppFeatures communityOnly={communityOnlyEnabled()}>{children}</AppFeatures>
       </body>
     </html>
   );

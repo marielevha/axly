@@ -1,4 +1,8 @@
 "use client";
+import { AdaptiveNavigation } from "@/components/axly/AdaptiveNavigation";
+import { DismissibleDetails } from '@/components/axly/DismissibleDetails';
+import { useDismissiblePopover } from '@/lib/use-dismissible-popover';
+import { useAppFeatures } from '@/components/axly/AppFeatures';
 import { scopedFetch, currentWorkspaceSlug, workspacePagePath } from '@/lib/workspace-client';
 
 
@@ -147,6 +151,7 @@ export function AxlyApp() {
 }
 
 function HomeInner() {
+  const { communityOnly } = useAppFeatures();
   const { t } = useI18n();
   const [view, setView] = useState<ViewKey>("dashboard");
   const [exploreCategory, setExploreCategory] = useState<string | null>(null);
@@ -159,6 +164,7 @@ function HomeInner() {
   const [firstPublish, setFirstPublish] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const notificationsRef = useDismissiblePopover<HTMLDivElement>(notifOpen, () => setNotifOpen(false));
   const [top3Celebration, setTop3Celebration] = useState(false);
   // true once the address bar has been read, so a refresh keeps the current page
   const [routed, setRouted] = useState(false);
@@ -168,6 +174,7 @@ function HomeInner() {
 
   const applyUrl = useCallback(async () => {
     const u = readUrl();
+    if (communityOnly && u.view && ['studio', 'members', 'teams', 'billing'].includes(u.view)) u.view = 'dashboard';
     let editing: Prompt | null = null;
     if (u.view === "editor" && u.edit) {
       try {
@@ -185,7 +192,7 @@ function HomeInner() {
     setOpenPromptId(u.prompt);
     setEditingPrompt(editing);
     setRouted(true);
-  }, []);
+  }, [communityOnly]);
 
   // refresh and browser back/forward: restore the page from the address bar
   useEffect(() => {
@@ -201,10 +208,13 @@ function HomeInner() {
   // keep the address bar in sync with the current page
   useEffect(() => {
     if (!routed) return;
-    const url = buildPath(view, exploreCategory, openPromptId, editingPrompt);
+    let url = buildPath(view, exploreCategory, openPromptId, editingPrompt);
     const current = window.location.pathname + window.location.search;
     const first = firstSync.current;
     firstSync.current = false;
+    // Keep Stripe's return hint until the billing panel can display server confirmation.
+    const checkout = new URLSearchParams(window.location.search).get('checkout');
+    if (first && view === 'billing' && ['complete', 'canceled'].includes(checkout ?? '')) url += `?checkout=${checkout}`;
     if (url === current) return;
     if (first) window.history.replaceState(window.history.state, "", url);
     else window.history.pushState(null, "", url);
@@ -220,14 +230,14 @@ function HomeInner() {
       window.location.replace(`/login?next=${encodeURIComponent(next)}`);
     }
   }, [routed, meApi.loading, signedIn, openPromptId, view]);
-  const membershipsApi = useApi<{ workspaces: WorkspaceSummary[] }>(signedIn ? '/api/workspaces' : null);
+  const membershipsApi = useApi<{ workspaces: WorkspaceSummary[] }>(signedIn && !communityOnly ? '/api/workspaces' : null);
   const workspace = membershipsApi.data?.workspaces.find(w => w.slug === workspaceSlug);
   const isWorkspace = Boolean(workspaceSlug);
   const meEmail = me?.email ?? null;
   const role = me?.role ?? null;
   const isAdmin = role === "Administrateur";
   const canModerate = role === "Modérateur" || isAdmin;
-  const canStudio = canModerate && (!isWorkspace || (isAdmin && workspace?.plan_key !== 'starter'));
+  const canStudio = !communityOnly && canModerate && (!isWorkspace || (isAdmin && workspace?.plan_key !== 'starter'));
   const pendingTotal = (me?.pendingCategories ?? 0) + (me?.pendingModels ?? 0);
 
   // theme bootstrap — warm light playground by default, night dive optional
@@ -260,6 +270,7 @@ function HomeInner() {
   }, []);
 
   const navigate = useCallback((v: string, categorySlug?: string) => {
+    if (communityOnly && ['studio', 'members', 'teams', 'billing'].includes(v)) v = 'dashboard';
     if (!signedIn && isPersonalView(v)) {
       window.location.assign(`/login?next=${encodeURIComponent(workspacePagePath(VIEW_PATHS[v]))}`);
       return;
@@ -268,7 +279,7 @@ function HomeInner() {
     setView(v as ViewKey);
     setOpenPromptId(null);
     setPaletteOpen(false);
-  }, [signedIn]);
+  }, [signedIn, communityOnly]);
 
   const openPrompt = useCallback((id: string, target?: "reviews" | "comments") => {
     setOpenPromptId(id);
@@ -370,31 +381,13 @@ function HomeInner() {
     <div className="min-h-screen bg-page font-body text-ink">
       {/* ---------------- FLOATING HEADER ---------------- */}
       <header className="sticky top-0 z-30 border-b border-line bg-panel/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-14 max-w-[1280px] 2xl:max-w-[1600px] items-center gap-2 px-3 md:px-6">
+        <div className="mx-auto flex h-14 max-w-[1280px] 2xl:max-w-[1600px] items-center gap-2 px-3 md:px-6 [&>*:not(.flex-1)]:shrink-0">
           <button className="cursor-pointer" onClick={() => navigate("dashboard")} aria-label={t("Accueil Axly", "Axly home")}>
             <AxlyLogo />
           </button>
-          <WorkspaceSwitcher />
+          {!communityOnly && <WorkspaceSwitcher />}
 
-          {/* desktop: floating horizontal nav pill */}
-          <nav className="mx-auto hidden min-w-0 shrink items-center gap-0.5 rounded-full border border-line bg-page p-1 lg:flex">
-            {navList.map((n) => (
-              <button
-                key={n.key}
-                onClick={() => navigate(n.key)}
-                title={t(n.fr, n.en)}
-                className={cn(
-                  "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-semibold transition-all duration-150 cursor-pointer",
-                  view === n.key && !openPromptId
-                    ? "bg-brand text-white shadow-chunky-sm"
-                    : "text-subtle hover:bg-[var(--axly-elevated)] hover:text-ink",
-                )}
-              >
-                <n.icon size={14} className="shrink-0" />
-                <span className={cn("whitespace-nowrap", view === n.key && !openPromptId ? "inline" : "hidden 2xl:inline")}>{t(n.fr, n.en)}</span>
-              </button>
-            ))}
-          </nav>
+          <AdaptiveNavigation items={navList.map(item => ({ key: item.key, label: t(item.fr, item.en), icon: item.icon }))} activeKey={openPromptId ? null : view} onNavigate={navigate} />
 
           {/* global search -> opens palette */}
           <button
@@ -413,11 +406,12 @@ function HomeInner() {
             <span className="hidden sm:inline-flex"><LangToggle /></span>
 
             {/* notifications */}
-            <div className="relative">
+            <div ref={notificationsRef} className="relative">
               <button
                 onClick={() => setNotifOpen((o) => !o)}
                 className="relative rounded-full p-2 text-subtle hover:bg-[var(--axly-elevated)] hover:text-ink cursor-pointer"
                 aria-label={t("Notifications", "Notifications")}
+                aria-expanded={notifOpen}
               >
                 <Bell size={17} />
                 {unread > 0 && (
@@ -514,7 +508,7 @@ function HomeInner() {
             {/* settings / account */}
             {signedIn ? (
               <>
-              <details className="group relative">
+              <DismissibleDetails className="group relative">
               <summary
                 className="relative cursor-pointer list-none"
                 aria-label={t("Menu du compte", "Account menu")}
@@ -533,10 +527,10 @@ function HomeInner() {
               </summary>
               <div className="absolute right-0 top-11 z-50 hidden w-60 rounded-2xl border border-line bg-panel p-2 shadow-xl group-open:block">
                 <button onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); navigate('settings'); }} className="block w-full rounded-xl p-3 text-left text-xs font-semibold hover:bg-raised">{t('Paramètres du compte', 'Account settings')}</button>
-                <a href="/support" className="block rounded-xl p-3 text-xs font-semibold text-brand hover:bg-raised">☕ {t('Offrir un café à Axly', 'Buy Axly a coffee')}</a>
-                {isAdmin && !isWorkspace && <a href="/contributions" className="block rounded-xl p-3 text-xs font-semibold hover:bg-raised">{t('Administration des contributions', 'Contribution administration')}</a>}
+                {!communityOnly && <a href="/support" className="block rounded-xl p-3 text-xs font-semibold text-brand hover:bg-raised">☕ {t('Offrir un café à Axly', 'Buy Axly a coffee')}</a>}
+                {!communityOnly && isAdmin && !isWorkspace && <a href="/contributions" className="block rounded-xl p-3 text-xs font-semibold hover:bg-raised">{t('Administration des contributions', 'Contribution administration')}</a>}
               </div>
-              </details>
+              </DismissibleDetails>
               <button
                 onClick={signOut}
                 className="rounded-full p-2 text-subtle hover:bg-[var(--axly-elevated)] hover:text-ink cursor-pointer"
@@ -666,7 +660,7 @@ function HomeInner() {
         ) : (
           <SettingsView me={me} theme={theme} onToggleTheme={toggleTheme} onReloadMe={meApi.reload} onOpenBadges={() => navigate("badges")} />
         )}
-        <footer className="mt-10 border-t border-line pt-5 text-center text-xs text-subtle"><a href="/support" className="font-semibold text-brand hover:underline">☕ {t('Offrir un café à Axly', 'Buy Axly a coffee')}</a><p className="mt-2">{t('Facultatif, ponctuel. Community reste gratuit et équitable.', 'Optional, one-time support. Community stays free and fair.')}</p></footer>
+        {!communityOnly && <footer className="mt-10 border-t border-line pt-5 text-center text-xs text-subtle"><a href="/support" className="font-semibold text-brand hover:underline">☕ {t('Offrir un café à Axly', 'Buy Axly a coffee')}</a><p className="mt-2">{t('Facultatif, ponctuel. Community reste gratuit et équitable.', 'Optional, one-time support. Community stays free and fair.')}</p></footer>}
       </main>
 
       {/* ---------------- MOBILE DOCK ---------------- */}

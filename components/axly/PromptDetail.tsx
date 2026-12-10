@@ -1,5 +1,6 @@
 "use client";
 import { scopedFetch, scopedApiPath } from '@/lib/workspace-client';
+import { useDismissiblePopover } from '@/lib/use-dismissible-popover';
 
 
 import { useEffect, useRef, useState } from "react";
@@ -14,6 +15,7 @@ import {
 import { apiSend, useApi } from "@/lib/client";
 import { cn } from "@/lib/utils";
 import { PromptSharingTools } from '@/components/axly/PromptSharingTools';
+import { useAppFeatures } from '@/components/axly/AppFeatures';
 
 interface ReviewsPayload {
   reviews: Review[];
@@ -129,6 +131,7 @@ export function PromptDetailView({
 
   const prompt = detail.data?.prompt;
   const { t, lang } = useI18n();
+  const { communityOnly } = useAppFeatures();
   if (detail.loading) {
     return (
       <div className="flex items-center justify-center py-24 text-subtle">
@@ -203,7 +206,7 @@ export function PromptDetailView({
 
   return (
     <div className="space-y-5 anim-fade-up">
-      <PromptSharingTools key={prompt.id} prompt={prompt} isOwn={isOwn} />
+      {!communityOnly && <PromptSharingTools key={prompt.id} prompt={prompt} isOwn={isOwn} />}
       <button
         onClick={onBack}
         className="inline-flex items-center gap-1.5 text-sm text-subtle hover:text-brand cursor-pointer transition-colors"
@@ -995,12 +998,14 @@ function ReplyForm({
 
 function ReactionPicker({ onPick, disabled }: { onPick: (emoji: string) => void; disabled?: boolean }) {
   const [open, setOpen] = useState(false);
+  const ref = useDismissiblePopover<HTMLSpanElement>(open, () => setOpen(false));
   const { t } = useI18n();
   const EMOJIS = ["👏", "🔥", "💡", "❤️", "😄"];
   return (
-    <span className="relative">
+    <span ref={ref} className="relative">
       <button
         onClick={() => setOpen(!open)}
+        aria-expanded={open}
         disabled={disabled}
         className="rounded-full border border-dashed border-line px-2 py-0.5 text-[11px] text-subtle hover:border-brand/40 hover:text-brand cursor-pointer disabled:opacity-50"
       >

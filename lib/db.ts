@@ -26,16 +26,13 @@ function resolveProjectConnectionString(url: string | undefined): string {
   if (!url) {
     throw new Error("DATABASE_URL is not set. This app's Axly-managed database is not configured.");
   }
-  let dbName: string;
   try {
-    dbName = new URL(url).pathname.replace(/^\//, "").split("?")[0];
+    const connection = new URL(url);
+    if (!['postgres:', 'postgresql:'].includes(connection.protocol) || !connection.hostname || !connection.pathname.slice(1)) {
+      throw new Error();
+    }
   } catch {
-    throw new Error("DATABASE_URL is malformed.");
-  }
-  if (!dbName.startsWith("proj_")) {
-    throw new Error(
-      "Refusing to connect: DATABASE_URL points at \"" + dbName + "\", not this project's database (a proj_* database is expected). This usually means an inherited or misconfigured DATABASE_URL."
-    );
+    throw new Error("DATABASE_URL must be a PostgreSQL URL with a host and database name.");
   }
   return url;
 }

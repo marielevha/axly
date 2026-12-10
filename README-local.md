@@ -2,12 +2,22 @@
 
 ## Démarrage
 
+### Déployer Community uniquement
+
+Ajouter `AXLY_COMMUNITY_ONLY=true` dans `.env` ou dans les variables du serveur d'hébergement. Ce mode masque Teams, le sélecteur d'espace, Badge Studio, les contributions et les liens « Offrir un café ». Les pages correspondantes redirigent vers l'accueil et leurs API (y compris les webhooks de paiement) sont désactivées. Les fonctions Community, les badges communautaires et l'administration des utilisateurs restent disponibles. Aucune donnée n'est supprimée.
+
+Pour réactiver les extensions, passer la même variable à `false`, puis redémarrer le serveur (ou redéployer sur l'hébergeur). Il s'agit d'une variable serveur lue à l'exécution ; aucune variable `NEXT_PUBLIC_` supplémentaire n'est nécessaire.
+
+La configuration locale est centralisée dans **`.env`** : base de données, mode Community, Stripe, soutien et e-mails. `.env.example` est uniquement un modèle sans identifiants réels, à copier pour une nouvelle installation. L'application, le serveur de développement, les migrations, le script administrateur et le chargement des données de démonstration lisent cette même configuration. Ne pas recréer `.env.local` ni `.env.postgres` : un fichier local prioritaire pourrait masquer les réglages de `.env`. Les variables définies par l'hébergeur ou le processus restent prioritaires. `.env` est exclu de Git.
+
 Dans PowerShell : `./start-local.ps1`, puis ouvrir http://localhost:3100/login.
 Node.js 22.23.5 portable est disponible dans `.tools/`. Avec une installation Node récente, `npm run dev -- --port 3100` fonctionne aussi.
 
 SQLite est utilisé par défaut, sans installation de PostgreSQL et sans secret de session à définir. La base persistante est `.data/axly.sqlite` ; elle est créée automatiquement. Son schéma provient de `db/schema.ts`. Les données de démonstration historiques sont chargées à la première utilisation des API de l'application.
 
 Le premier compte inscrit devient administrateur ; les suivants sont contributeurs. Aucun compte ni mot de passe prédéfini n'est fourni. Les administrateurs gèrent les rôles dans Paramètres → Comptes et rôles (`/accounts`). Les anciens cookies Keycloak ne fonctionnent plus.
+
+Pour créer directement un administrateur sans inscription, lancer `npm run admin:create -- --email admin@axly.local --name "Admin Axly" --password 'VotreMotDePasse'`. Le script charge la configuration locale de Next.js. Sans `--password`, il utilise `AXLY_ADMIN_PASSWORD` ou demande le mot de passe deux fois, sans l'afficher. Il exige 12 à 128 caractères, réutilise le hachage scrypt de l'application et fonctionne avec PostgreSQL ou SQLite. Relancer la commande ne modifie pas le mot de passe d'un administrateur existant et ne transforme pas un autre compte en administrateur. Pour une exécution automatisée, les variables `AXLY_ADMIN_EMAIL`, `AXLY_ADMIN_NAME` et `AXLY_ADMIN_PASSWORD` remplacent les saisies ; les arguments ont priorité. Ne pas enregistrer le mot de passe dans le dépôt.
 
 Les mots de passe utilisent scrypt avec un sel aléatoire. Les sessions ont une durée de sept jours, leur jeton est conservé haché en base et la déconnexion le révoque. Les cookies sont HttpOnly/SameSite=Lax et Secure sous HTTPS. Les écritures exigent une origine identique à celle de l'application. La connexion autorise dix tentatives par adresse e-mail et par fenêtre de quinze minutes. Les inscriptions sont ouvertes : créer le premier administrateur avant de partager le serveur.
 
@@ -27,7 +37,9 @@ Les tables et index sont créés automatiquement sur une base vide. Une modifica
 
 ## Retour à PostgreSQL
 
-Configurer le processus avec `DB_PROVIDER=postgres` et une connexion `DATABASE_URL` vers une base du projet dont le nom commence par `proj_`. Appliquer les migrations PostgreSQL conservées dans `db/migrations` avec `npm run db:migrate`, puis redémarrer le serveur. Les tables `internal_*` d'authentification sont créées automatiquement au premier accès et exclues de `db:push`.
+Configurer le processus avec `DB_PROVIDER=postgres` et une connexion `DATABASE_URL` vers la base PostgreSQL dédiée à Axly (par exemple `axly`). La connexion doit être joignable avant de basculer. Appliquer les migrations PostgreSQL conservées dans `db/migrations` avec `npm run db:migrate`, puis redémarrer le serveur. Les tables `internal_*` d'authentification sont créées automatiquement au premier accès et exclues de `db:push`.
+
+Pour le développement local avec un tunnel SSH, placer ces variables dans `.env`, puis démarrer le tunnel avant l'application. `node scripts/seed-postgres.cjs` charge automatiquement `.env` puis le jeu de démonstration existant dans une transaction ; un jeu déjà présent n'est pas recréé. Les profils de démonstration ne sont pas des comptes de connexion.
 
 L'authentification reste interne, indépendamment du moteur de base. Le changement de configuration ne transfère pas les données : exporter/importer explicitement les données métier et comptes avant de basculer, en préservant les identifiants et les hachages. Révoquer les sessions lors de cette migration. Ne pas utiliser `db:push` ou `db:migrate` pour SQLite.
 
