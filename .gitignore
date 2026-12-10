@@ -50,3 +50,6 @@ pnpm-debug.log*
 *.tsbuildinfo
 code-map.md
 .compaction-pending
+
+# Infos serveur VPS (local uniquement)
+vps-info.txt
