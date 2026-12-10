@@ -1,5 +1,124 @@
 # Axly en local
 
+## Déploiement Docker sur un VPS Linux
+
+`Dockerfile` et `compose.yaml` utilisent Node.js 22, PostgreSQL existant et un unique fichier `.env`, monté en lecture seule. Le fichier de configuration et les données locales sont exclus de l'image. Les dépendances de gestion sont conservées pour exécuter les migrations et créer un administrateur dans le conteneur.
+
+Cette configuration utilise le réseau hôte Linux : `127.0.0.1` désigne le VPS, et non le poste de développement. PostgreSQL est accessible depuis le VPS sur `127.0.0.1:5433`, grâce au mapping Docker `127.0.0.1:5433:5432` du serveur existant. Conserver ce mapping et cette adresse dans `DATABASE_URL` : le nom `postgres:5432` concerne les conteneurs du réseau privé de PostgreSQL, pas le conteneur Axly configuré ici en réseau hôte. Aucun nouveau serveur PostgreSQL n'est créé.
+
+Sur le VPS, depuis le dépôt cloné et avec Docker Compose v2 installé :
+
+```bash
+cp .env.example .env
+nano .env
+```
+
+Renseigner les valeurs réelles dans ce fichier, notamment :
+
+```dotenv
+NEXT_PUBLIC_APP_URL=https://axly.example.com
+AXLY_COMMUNITY_ONLY=true
+DB_PROVIDER=postgres
+DATABASE_URL=postgresql://UTILISATEUR:MOT_DE_PASSE@127.0.0.1:5433/axly
+```
+
+Remplacer le domaine et les identifiants. Encoder les caractères spéciaux du mot de passe dans l'URL PostgreSQL. Configurer aussi `AXLY_MAIL_URL` et `AXLY_MAIL_TOKEN` pour permettre les e-mails de récupération de compte. Ne pas copier une URL de tunnel propre au PC si le port réel de PostgreSQL sur le VPS est différent.
+
+Le processus utilise l'utilisateur `node` (UID 1000). Lui permettre de lire la configuration sans la rendre accessible aux autres utilisateurs :
+
+```bash
+sudo chown 1000:1000 .env
+sudo chmod 600 .env
+docker compose build
+```
+
+Sauvegarder PostgreSQL avec l'outil habituel du VPS avant toute migration, puis :
+
+```bash
+docker compose run --rm --no-deps app npm run db:migrate
+docker compose up -d app
+docker compose ps
+docker compose logs --tail=100 app
+curl -I http://127.0.0.1:3100/login
+```
+
+Ne poursuivre le démarrage que si les migrations réussissent. Les comptes et contenus d'une base existante sont conservés ; aucun jeu de démonstration n'est chargé automatiquement. Pour une nouvelle installation uniquement, créer l'administrateur avant d'ouvrir le site au public :
+
+```bash
+docker compose exec app npm run admin:create -- --email admin@example.com --name "Admin Axly"
+```
+
+Le mot de passe est demandé de manière masquée. L'argument `--password` reste disponible pour l'automatisation.
+
+### Tester avant l'achat du domaine
+
+Pour accéder directement au site via l'IP publique du VPS, sans tunnel, configurer le même fichier `.env` sur le VPS :
+
+```dotenv
+AXLY_BIND_HOST=0.0.0.0
+NEXT_PUBLIC_APP_URL=http://IP_DU_VPS:3100
+```
+
+Remplacer `IP_DU_VPS` par l'IP publique réelle, puis appliquer :
+
+```bash
+docker compose up -d --force-recreate app
+```
+
+Ouvrir ensuite `http://IP_DU_VPS:3100` depuis le PC. Le réseau hôte rend inutile un mapping `ports:` dans Compose. Autoriser TCP 3100 dans le pare-feu du VPS et, si nécessaire, celui de l'hébergeur, de préférence uniquement depuis l'IP publique du PC. Si UFW est déjà utilisé, voici la règle (remplacer `IP_PUBLIQUE_DU_PC`) :
+
+```bash
+sudo ufw allow from IP_PUBLIQUE_DU_PC to any port 3100 proto tcp
+```
+
+Cette option expose le site en HTTP : les identifiants ne sont pas chiffrés sur le réseau. Utiliser des identifiants de test et passer à HTTPS avec Caddy pour l'accès normal. La récupération et la vérification par e-mail restent indisponibles avec une URL HTTP en production. Ne pas ouvrir le port PostgreSQL 5433.
+
+Après activation du domaine et de Caddy sur l'hôte, remettre `AXLY_BIND_HOST=127.0.0.1`, recréer le conteneur et retirer la règle du port 3100 (`sudo ufw delete allow from IP_PUBLIQUE_DU_PC to any port 3100 proto tcp` pour la règle ci-dessus).
+
+Autre possibilité, pour conserver un accès privé sans ouvrir le port :
+
+Laisser Axly lié à la boucle locale. Depuis le PC, ouvrir un tunnel SSH (remplacer l'utilisateur et l'adresse du VPS) :
+
+```bash
+ssh -N -L 3101:127.0.0.1:3100 utilisateur@IP_DU_VPS
+```
+
+Ouvrir `http://localhost:3101` dans le navigateur. Le port 3101 évite de concurrencer le serveur de développement local sur 3100. Ce tunnel est distinct de celui de PostgreSQL et donne un accès privé au site sans ouvrir le port 3100 à Internet. Les e-mails de récupération et de vérification demandent une URL HTTPS en production ; leur validation complète attendra le domaine et la configuration du service mail.
+
+### Activer le domaine avec Caddy
+
+Après l'achat du domaine, faire pointer son enregistrement DNS A vers l'IPv4 du VPS (et AAAA uniquement si IPv6 est configuré). Renseigner `NEXT_PUBLIC_APP_URL=https://votre-domaine` dans `.env`, puis recréer le conteneur Axly.
+
+Configurer le proxy HTTPS déjà présent sur le VPS vers `127.0.0.1:3100`. Ajouter le bloc suivant au Caddyfile existant sans remplacer les autres sites, si Caddy est installé directement sur le VPS :
+
+```caddyfile
+axly.example.com {
+    reverse_proxy 127.0.0.1:3100
+}
+```
+
+Remplacer `axly.example.com` par le domaine réel. Pour une installation Caddy gérée par systemd avec le Caddyfile dans `/etc/caddy/Caddyfile`, valider avant de recharger :
+
+```bash
+sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+sudo systemctl reload caddy
+```
+
+N'exécuter le rechargement que si la validation réussit. Si Caddy fonctionne dans Docker, utiliser sa procédure de rechargement et vérifier son réseau avant d'appliquer cette adresse de destination.
+
+Le domaine doit pointer vers le VPS et les ports 80/443 doivent être accessibles au proxy. Un proxy installé dans un autre conteneur doit avoir un accès approprié au réseau hôte ; son adresse `127.0.0.1` ne désigne pas automatiquement le VPS. Ne pas exposer PostgreSQL à Internet. Avec `AXLY_BIND_HOST=127.0.0.1` (valeur par défaut), le port 3100 est lié uniquement à la boucle locale. Le contrôle de santé vérifie la page de connexion, pas la disponibilité de PostgreSQL.
+
+Pour mettre à jour : récupérer le code souhaité, sauvegarder la base, reconstruire l'image, appliquer les migrations, puis recréer le conteneur. Prévoir une courte interruption lors de sa recréation et vérifier la compatibilité des migrations avant une mise à jour en production.
+
+```bash
+git pull --ff-only
+docker compose build
+docker compose run --rm --no-deps app npm run db:migrate
+docker compose up -d --force-recreate app
+```
+
+Après modification de `.env`, `docker compose up -d --force-recreate app` recharge la configuration. Ne jamais versionner ce fichier. Ne pas utiliser `docker compose down -v` comme procédure de mise à jour d'une base gérée séparément.
+
 ## Démarrage
 
 ### Déployer Community uniquement

@@ -1,0 +1,26 @@
+services:
+  app:
+    image: axly:local
+    build: .
+    command: ["node", "node_modules/next/dist/bin/next", "start", "--hostname", "${AXLY_BIND_HOST:-127.0.0.1}", "--port", "3100"]
+    # Linux VPS: PostgreSQL and the reverse proxy use the host's loopback.
+    network_mode: host
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    volumes:
+      - type: bind
+        source: ./.env
+        target: /app/.env
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3100/login', {signal: AbortSignal.timeout(5000)}).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 8s
+      start_period: 30s
+      retries: 3
