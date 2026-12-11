@@ -18,6 +18,7 @@ build/
 !.env.example
 
 # Misc
+/vps-info.txt
 .DS_Store
 .git-backup-*
 .vercel/
