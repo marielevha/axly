@@ -191,6 +191,23 @@ Les limites d'enregistrement et d'échange sont persistées en base, avec des li
 
 `npm run test:mcp:oauth` vérifie OAuth, les confirmations d'écriture et l'isolation Teams par HTTP dans une **nouvelle base PostgreSQL temporaire**, sur le serveur de test isolé (port 3102), puis supprime cette base. Le compte PostgreSQL doit pouvoir créer des bases et le tunnel doit être ouvert si nécessaire. Si le compte de maintenance a SUPERUSER/BYPASSRLS, le test crée un rôle d'exécution temporaire sans ces privilèges (nécessite CREATEROLE), puis le supprime également. Aucune écriture de test n'est effectuée dans la base normale.
 
+## Déploiement sur le VPS de production (Node.js + systemd + Caddy)
+
+C'est le mode utilisé en production sur `https://axly-prompt.com` :
+
+- code cloné dans `/opt/axly/app`, appartenant à l'utilisateur système `axly` ; `.env` y est en `600` ;
+- service systemd `axly` (`next start` sur `127.0.0.1:3100`), relancé automatiquement ;
+- Caddy (`/etc/caddy/Caddyfile`) assure HTTPS et le proxy vers `127.0.0.1:3100` ;
+- PostgreSQL dans le conteneur `axly-postgres-postgres-1`, sur `127.0.0.1:5433`.
+
+Pour déployer une nouvelle version : pousser `main` sur GitHub depuis le PC, puis sur le VPS :
+
+```bash
+sudo bash /opt/axly/app/scripts/deploy.sh          # --force pour reconstruire sans nouveau commit
+```
+
+Le script verrouille le déploiement, sauvegarde PostgreSQL dans `/var/backups/axly/` (14 dernières conservées), récupère `origin/main`, puis exécute `npm ci`, `mail:setup`, `db:migrate`, `build`, redémarre `axly` (et `axly-mail-worker` s'il est activé) et vérifie `/login`. Si la compilation ou le contrôle de santé échoue, la version précédente est reconstruite et relancée ; les migrations, elles, ne sont pas annulées (restaurer la sauvegarde indiquée si nécessaire, avec `pg_restore`).
+
 ## Déploiement Docker sur un VPS Linux
 
 `Dockerfile` et `compose.yaml` utilisent Node.js 22, PostgreSQL existant et un unique fichier `.env`, monté en lecture seule. Le fichier de configuration et les données locales sont exclus de l'image. Les dépendances de gestion sont conservées pour exécuter les migrations et créer un administrateur dans le conteneur.
