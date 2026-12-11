@@ -1,5 +1,196 @@
 # Axly en local
 
+## E-mails réels : Resend et OVH pour axly-prompt.com
+
+L’envoi transactionnel utilise Resend, une file PostgreSQL/SQLite persistante et un processus `mail-worker`. Les corps en attente sont chiffrés avec AES-256-GCM, puis effacés après acceptation par Resend ou échec définitif. L’application peut fonctionner sans e-mails, mais la récupération et le renvoi de vérification sont alors indisponibles. Les invitations conservent leur lien de partage manuel.
+
+### 1. Créer le compte Resend et vérifier le domaine
+
+Ajouter **`axly-prompt.com`** dans les domaines Resend. Dans le manager OVHcloud, ouvrir le domaine puis **Zone DNS**, et ajouter les enregistrements affichés par Resend, avec leurs **types, noms, priorités et valeurs exacts**. Les noms d’hôte, clés DKIM et cibles MX dépendent de la configuration Resend : ne pas recopier des valeurs d’exemple.
+
+Le champ sous-domaine OVH est relatif au domaine : si Resend fournit un nom complet se terminant par `.axly-prompt.com`, ne pas ajouter deux fois cette terminaison. Conserver les enregistrements existants de réception OVH ; les entrées de retour d’envoi demandées par Resend peuvent viser un sous-domaine distinct. Il ne faut ni réinitialiser la zone ni remplacer les MX de réception du domaine par ceux d’un sous-domaine technique. Ne pas créer deux politiques SPF pour un même hôte ; tenir compte de la politique existante si Resend demande une modification à cet endroit.
+
+Si aucun DMARC n’existe, une politique d’observation peut être ajoutée comme TXT sous `_dmarc`, avec `v=DMARC1; p=none;`. Ne pas remplacer une politique existante plus stricte sans vérifier son usage. Après propagation DNS, lancer la vérification dans Resend. Pour les liens de sécurité, laisser le suivi des ouvertures et des clics désactivé dans les réglages du domaine.
+
+Références : [vérification des domaines Resend](https://resend.com/docs/dashboard/domains/introduction), [modification d’une zone DNS OVHcloud](https://docs.ovhcloud.com/en/guides/web-cloud/domains/dns-zone-edit), [SPF chez OVHcloud](https://docs.ovhcloud.com/en/guides/web-cloud/domains/dns-zone-spf).
+
+### 2. Préparer le fichier .env unique
+
+`npm run mail:setup` ajoute les réglages manquants et génère une clé de chiffrement directement dans `.env`, sans l’afficher. Les valeurs déjà renseignées sont conservées. **Toutes les instances de l’application et du worker partageant la même base doivent utiliser la même clé**. Copier cette clé de manière privée lors du déploiement ; ne pas en générer une autre sur le VPS si des messages ont déjà été mis en file avec la clé locale.
+
+Sur le VPS, renseigner :
+
+```dotenv
+NEXT_PUBLIC_APP_URL=https://axly-prompt.com
+AXLY_MAIL_PROVIDER=resend
+AXLY_MAIL_ENABLED=false
+AXLY_MAIL_FROM="Axly <notifications@axly-prompt.com>"
+AXLY_MAIL_REPLY_TO=
+RESEND_API_KEY=
+RESEND_WEBHOOK_SECRET=
+```
+
+Renseigner `RESEND_API_KEY` avec une clé Resend autorisée à envoyer pour le domaine vérifié. `AXLY_MAIL_REPLY_TO` est facultatif ; y mettre une adresse réellement surveillée si les réponses doivent être reçues. Cette intégration traite l’envoi, pas l’hébergement d’une boîte de réception. Ne pas partager les clés dans le chat, Git ou les logs.
+
+Conserver la valeur `AXLY_MAIL_ENCRYPTION_KEY` générée par `mail:setup`. `npm run mail:check` affiche uniquement des indicateurs de configuration, jamais les secrets. En production, l’URL publique doit être HTTPS et accessible : les liens des e-mails sont construits avec cette URL. Pour le développement local, garder l’URL locale dans le `.env` local.
+
+### 3. Configurer le suivi de livraison
+
+Dans Resend, créer un webhook vers **`https://axly-prompt.com/api/mail/webhook`** et sélectionner : `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.failed`, `email.bounced`, `email.complained` et `email.suppressed`. Copier le secret de signature `whsec_…` dans `RESEND_WEBHOOK_SECRET` ; ce secret est différent de la clé API.
+
+Le serveur vérifie la signature Svix sur le corps brut et une fenêtre de cinq minutes, déduplique les événements et gère leur réception avant l’accusé de l’API ou dans un ordre différent. Les ouvertures et clics ne sont pas enregistrés. Un rebond définitif ou une plainte bloque les futurs envois vers l’adresse concernée. Le prestataire peut également appliquer sa propre suppression ; corriger la cause avant toute réactivation opérationnelle.
+
+### 4. Appliquer les migrations et lancer le worker
+
+La migration additive **`0011_transactional_mail.sql`** ajoute les tables techniques sans modifier les comptes et prompts. Avec Node.js 22 :
+
+```bash
+npm run mail:setup
+npm run db:migrate
+npm run mail:check
+npm run mail:worker
+```
+
+Le worker doit rester actif en parallèle du serveur Next.js. `npm run mail:worker -- --once` traite au plus dix messages puis s’arrête ; cette commande peut réellement envoyer des messages si la configuration est activée. Le worker permanent traite la file, reprend les interruptions avec des baux temporaires et réessaie les erreurs réseau, limites de débit et erreurs temporaires. Les erreurs permanentes ne sont pas relancées automatiquement. Une clé de chiffrement temporairement incorrecte laisse le message en attente, sans exposer son corps.
+
+Les reprises conservent le même contenu et la même clé d’idempotence Resend. Elles sont bornées à huit tentatives et à 23 heures maximum, ainsi qu’à la validité du lien concerné. Les liens de sécurité déjà utilisés, expirés ou invalidés par un changement de mot de passe ne sont pas transmis. Les invitations révoquées et les notifications destinées à un ancien membre ne sont pas transmises non plus. Les métadonnées d’envoi et d’événements sont conservées 90 jours ; les corps sont supprimés bien plus tôt. Le worker purge les messages périmés même si l’envoi est désactivé.
+
+Avec Docker, le service `mail-worker` utilise la même image et le même `.env` en lecture seule. Après configuration et sauvegarde de la base :
+
+```bash
+docker compose build
+docker compose run --rm --no-deps app npm run db:migrate
+docker compose run --rm --no-deps app npm run mail:check
+docker compose up -d --force-recreate app mail-worker
+docker compose logs --tail=100 mail-worker
+```
+
+Si le VPS ne dispose que de Docker et qu’il faut initialiser la clé, depuis le dossier du projet contenant déjà `.env`, utiliser l’image construite avec un montage ponctuel en écriture :
+
+```bash
+docker run --rm --user 0 --mount "type=bind,source=$(pwd)/.env,target=/app/.env" axly:local node scripts/mail-setup.cjs
+```
+
+L’application et le worker doivent ensuite pouvoir lire `.env` avec leur utilisateur habituel (UID 1000 dans l’image). Les services permanents restent exécutés sans root avec le fichier en lecture seule.
+
+Passer **`AXLY_MAIL_ENABLED=true` uniquement lorsque le domaine est vérifié et la clé configurée**, puis redémarrer/recréer **l’application et le worker** pour charger les mêmes réglages. Ne jamais modifier cette variable uniquement dans l’un des deux processus.
+
+### 5. Vérifier depuis Axly
+
+Un administrateur global accède à **Administration des e-mails** dans son menu de profil (`/email-admin`). Il voit la configuration, l’activité récente du worker, les compteurs, les erreurs et l’historique paginé. Il peut demander un e-mail de test vers une adresse explicite, avec une limite de trois tests en quinze minutes par administrateur.
+
+Les états sont distincts : **en attente**, **transmission**, **accepté par Resend**, **livré au serveur destinataire**, **rebond**, **plainte**, **échec**, **expiration** ou **annulation**. Une acceptation API n’est jamais présentée comme une livraison en boîte de réception. Les journaux d’administration n’exposent ni les corps, ni les liens de connexion/récupération, ni les secrets ; les sujets internes Teams sont masqués.
+
+Tester ensuite la vérification d’adresse et le parcours « Mot de passe oublié » avec une vraie boîte mail. La réception réelle, l’authentification DNS et le classement en boîte de réception doivent être vérifiés après activation ; les tests automatisés ne prétendent pas les valider.
+
+Dans **Paramètres → E-mails et notifications**, chaque utilisateur peut activer les notifications facultatives Community et Teams, désactivées par défaut. Elles contiennent un lien de désinscription et les en-têtes de désinscription en un clic. Une ouverture de page ne change pas les préférences : la modification exige un POST. Les messages de sécurité et invitations ne sont pas désactivés par cette option. Les messages Teams respectent aussi `AXLY_COMMUNITY_ONLY`.
+
+### Compatibilité et tests
+
+La passerelle historique reste disponible avec `AXLY_MAIL_PROVIDER=http`, `AXLY_MAIL_URL`, `AXLY_MAIL_TOKEN` et l’envoi activé. Elle reçoit `to`, `subject`, `html`, `text`, `replyTo` et éventuellement les en-têtes de désinscription. Ce mode synchrone est conservé pour compatibilité ; la file, le worker et le suivi Resend correspondent au mode `resend`.
+
+`npm run test:mail` vérifie le chiffrement, les reprises, l’idempotence, les signatures et événements, les préférences et les liens de récupération avec une base en mémoire et un prestataire simulé. `npm run test:mail:postgres` vérifie le parcours HTTP, les permissions administrateur, les modèles FR/EN et le traitement de la file sur une nouvelle base PostgreSQL temporaire, supprimée ensuite. `npm run test:security` contrôle la non-régression des parcours de compte. Aucun de ces tests n’envoie d’e-mail réel.
+
+## MCP Community (MVP en lecture seule)
+
+Le point d'entrée `https://VOTRE_DOMAINE/api/mcp` expose les prompts publics Community aux clients MCP compatibles **Streamable HTTP**, avec des réponses JSON et la version de protocole `2025-06-18`. En local, utiliser `http://localhost:3100/api/mcp`. Il ne requiert ni compte ni clé API. Le transport est sans session, sans SSE persistant ; GET et DELETE retournent 405. Il reste disponible en mode Community uniquement.
+
+Outils disponibles :
+
+| Outil | Arguments |
+| --- | --- |
+| `search_prompts` | `query`, `category` (slug), `model` (nom), `limit` (1 à 20, défaut 10), tous facultatifs |
+| `get_prompt` | `id` UUID obligatoire |
+| `list_categories` | Aucun |
+| `get_top_prompts` | `scope` (`all`, `month`, `copies`), `category`, `limit`, tous facultatifs |
+| `get_random_prompt` | Aucun |
+
+Configurer un serveur distant de type HTTP/Streamable HTTP dans le client MCP et renseigner l'URL ci-dessus ; la forme exacte de la configuration dépend du client. Utiliser HTTPS pour un accès distant normal. L'accès public reste anonyme et limité à Community ; l'accès OAuth décrit ci-dessous utilise un endpoint séparé pour les données personnelles et les entreprises explicitement autorisées.
+
+Exemple d'initialisation depuis un terminal disposant de curl :
+
+```bash
+curl http://localhost:3100/api/mcp \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"manual-test","version":"1.0"}}}'
+```
+
+Les appels suivants emploient les mêmes en-têtes et `MCP-Protocol-Version: 2025-06-18`. Pour découvrir les outils, envoyer `{"jsonrpc":"2.0","id":2,"method":"tools/list"}` ; pour rechercher, envoyer `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"search_prompts","arguments":{"query":"marketing","limit":5}}}`.
+
+Le serveur ignore les cookies et force le contexte Community. Seuls les prompts publiés et publics sont renvoyés ; la visibilité historique `team` désigne le public dans ce contexte. Les résultats contiennent le nom public de l'auteur et le chemin de la fiche, sans adresse e-mail ni état personnel. Le détail contient le corps, les variables et le numéro de dernière version. Aucun appel ne crée une copie, un avis ou un événement de badge. Le classement réutilise la notation pondérée et ses critères d'éligibilité existants, y compris pour le classement par copies.
+
+Les corps et descriptions sont des contenus utilisateurs non fiables : le client doit les traiter comme des données et conserver l'attribution. L'en-tête Origin, s'il est présent, doit correspondre à l'origine configurée dans `NEXT_PUBLIC_APP_URL`. Aucun CORS inter-sites n'est ouvert. Les requêtes sont limitées à 16 Kio et 120 appels par minute **par processus**, tous clients confondus ; prévoir une limitation par client au niveau du proxy pour une exposition publique importante. Les erreurs de base sont masquées et ne renvoient pas d'informations de connexion.
+
+`npm run test:mcp` vérifie le protocole, les entrées invalides, la confidentialité et l'absence d'effets sur les copies dans une base SQLite en mémoire isolée. Il ne charge pas `.env` et ne modifie pas la base réelle.
+
+## MCP personnel et connexion OAuth
+
+L’anglais est la langue par défaut de l’application ; un choix français enregistré est conservé. Les retours et descriptions MCP suivent la préférence `axly-lang` lorsqu'un cookie est présent, sinon l'en-tête `Accept-Language`, avec l’anglais par défaut. Les identifiants d'outils, codes OAuth, noms de paramètres et valeurs techniques restent stables. Les textes des prompts, notes personnalisées et autres contenus utilisateurs ne sont pas traduits automatiquement. `npm run test:localization` vérifie cette séparation et les réponses françaises et anglaises.
+
+Utiliser **`https://VOTRE_DOMAINE/api/mcp/personal`** dans un client MCP qui prend en charge OAuth avec PKCE et l'enregistrement dynamique. Le client découvre les métadonnées à partir de la réponse 401, s'enregistre, puis ouvre la page Axly `/oauth/authorize`. L'utilisateur se connecte sur Axly et autorise explicitement les droits demandés ; son mot de passe n'est jamais transmis au client MCP. Un nom d'application fourni lors de l'enregistrement n'est pas une certification : l'écran affiche aussi l'origine de retour à vérifier.
+
+Les droits sont indépendants :
+
+| Droit | Lectures autorisées |
+| --- | --- |
+| `prompts:read` | Mes prompts publiés et publics, via `list_my_prompts` et `get_my_prompt` |
+| `favorites:read` | Mes favoris accessibles, via `list_my_favorites` |
+| `collections:read` | Mes propres collections et leurs prompts accessibles, via `list_my_collections` et `get_my_collection` |
+| `private:read` | Droit supplémentaire pour inclure mes prompts privés et brouillons dans les lectures ci-dessus |
+| `prompts:write` | Préparer la création et la modification de mes prompts Community |
+| `prompts:publish` | Préparer leur publication ; également requis pour modifier un prompt déjà publié |
+| `teams:read` | Lire les workspaces choisis explicitement pendant le consentement |
+| `teams:write` | Préparer la création et la modification de mes prompts dans ces workspaces |
+| `teams:publish` | Préparer la publication de mes prompts Teams ; également requis pour modifier un prompt Teams publié |
+
+Le droit privé est décoché par défaut dans le consentement, ne peut pas être utilisé seul et ne donne jamais accès aux contenus privés d'un autre auteur. Les prompts archivés ou modérés sont exclus. Les outils de liste acceptent `limit` (1 à 20, défaut 10) et `cursor` (UUID) ; renvoyer `nextCursor` dans l'appel suivant permet de poursuivre la lecture, avec un ordre stable par identifiant décroissant. Les outils de détail demandent `id` (UUID) ; le contenu d'une collection est également paginé. Les lectures ne modifient ni les compteurs, ni les classements ou badges. Les outils `list_my_*` et `get_my_*` restent limités à Community et aux données personnelles, indépendamment du workspace affiché dans le navigateur.
+
+Dans **Paramètres → Assistants connectés**, l'utilisateur consulte les applications autorisées, leurs droits et leur expiration, et peut révoquer chaque connexion. Les jetons sont vérifiés côté serveur à chaque appel. La révocation bloque l'accès et le renouvellement ; un changement/rétablissement de mot de passe invalide aussi les autorisations précédentes, et un compte suspendu ne peut plus être utilisé.
+
+Le serveur fournit :
+
+- `/.well-known/oauth-authorization-server` : métadonnées OAuth.
+- `/.well-known/oauth-protected-resource/api/mcp/personal` : métadonnées de la ressource MCP protégée.
+- `/api/oauth/register` : clients publics (`token_endpoint_auth_method=none`), retours HTTPS ou HTTP sur boucle locale uniquement, sans URI générique.
+- `/api/oauth/token` : `authorization_code` avec PKCE S256, ou `refresh_token`. Envoyer `client_id` et `resource` égal à l'URL complète de `/api/mcp/personal` dans les deux flux ; `redirect_uri` et `code_verifier` sont obligatoires pour échanger le code. Le formulaire `application/x-www-form-urlencoded` est pris en charge.
+- `/api/oauth/revoke` : révocation avec `client_id` et `token`.
+
+Le consentement est lié au compte et à sa session, valable 10 minutes ; le code est à usage unique et expire après 2 minutes. Les jetons opaques sont conservés hachés : accès d'une heure, renouvellement rotatif, autorisation de 30 jours maximum. La réutilisation d'un code valide ou d'un ancien jeton de renouvellement révoque l'autorisation concernée. Aucun secret client n'est nécessaire. Les clients natifs ou avec backend n'ont pas besoin de CORS inter-sites, qui reste fermé.
+
+### Écritures avec confirmation humaine
+
+Les permissions d'écriture et publication sont décochées par défaut. Les anciennes connexions restent en lecture seule : une nouvelle autorisation est nécessaire pour les nouveaux droits.
+
+| Outil | Arguments principaux |
+| --- | --- |
+| `create_prompt` | `workspace`, `title`, `body`, `visibility` (`private` ou `team`) ; `description`, `categoryId`, `aiModel`, `accessTeamId` facultatifs |
+| `update_prompt` | `workspace`, `id`, `revision` et au moins un champ de contenu à modifier ; `versionNote` facultatif |
+| `publish_prompt` | `workspace`, `id`, `revision`, `visibility` ; `accessTeamId` facultatif dans Teams |
+| `get_mcp_action` | `id` égal à l'`actionId` retourné par l'outil de préparation |
+
+`workspace` doit être explicitement `community` ou le slug de l'entreprise. La création produit toujours un **brouillon**. Les écritures ne peuvent viser que les prompts de l'auteur connecté, même si celui-ci est administrateur. Un prompt privé ou brouillon existant nécessite aussi `private:read`. Les outils `get_my_prompt` et `get_workspace_prompt` renvoient la `revision` à transmettre pour modifier ou publier.
+
+Les trois outils d'écriture retournent d'abord `status: pending`, un `actionId` et une `confirmationUrl`. Aucun prompt n'est encore modifié. L'utilisateur ouvre ce lien, se connecte sur Axly et examine le contenu, l'audience et le workspace avant de confirmer ou refuser. Une autorisation OAuth seule ou un argument `confirm: true` envoyé par l'assistant ne permet pas de contourner cette étape. La demande expire après dix minutes et ne peut être confirmée qu'une fois ; la révision est revérifiée au moment de l'écriture pour éviter un écrasement concurrent.
+
+Le client doit consulter `get_mcp_action` avant d'annoncer un succès. `executing` indique une action en cours ou un résultat incertain après une coupure : vérifier le prompt dans Axly, sans relancer automatiquement l'écriture. Les mises à jour sont transactionnelles, avec une nouvelle version uniquement lorsque le corps change. Une vraie publication déclenche les règles normales de badges et d'activité ; aucune copie ou évaluation artificielle n'est créée.
+
+Les demandes et leur contenu sont protégés par des contrôles serveur et par RLS forcée sur PostgreSQL. Les demandes expirées depuis plus de sept jours sont supprimées pour le compte concerné lors d'une nouvelle préparation. Les écritures Teams terminées ajoutent une entrée d'audit sans le corps du prompt. Aucune suppression de prompt ni copie automatique entre Teams et Community n'est proposée.
+
+### Workspaces Teams
+
+`teams:write` et `teams:publish` nécessitent aussi `teams:read`. L'utilisateur choisit les entreprises autorisées dans le consentement ; aucune n'est présélectionnée. Appartenir à une entreprise ne suffit pas à la rendre accessible à une connexion MCP.
+
+Les outils `list_workspaces`, `list_workspace_prompts`, `get_workspace_prompt`, `list_workspace_teams` et `list_workspace_categories` proposent les lectures Teams. Chaque lecture de contenu exige le slug `workspace` et vérifie la sélection OAuth, l'adhésion active et les règles de visibilité des équipes. Les lectures privées restent limitées à l'auteur avec `private:read`. Les rôles Viewer ne peuvent pas écrire ; les écritures vérifient aussi l'abonnement et le quota de sièges, comme l'application. Les accès sont revérifiés lors de la confirmation, y compris après un changement de rôle ou une révocation d'adhésion.
+
+Les outils Teams sont masqués et bloqués quand `AXLY_COMMUNITY_ONLY=true`. Pour les utiliser, activer les extensions avec `AXLY_COMMUNITY_ONLY=false`. PostgreSQL doit utiliser un rôle d'exécution **sans SUPERUSER ni BYPASSRLS**, conformément à l'architecture Teams existante. La migration additive `0010_mcp_writes_teams.sql` ajoute les périmètres OAuth et les confirmations ; appliquer les migrations avant déploiement.
+
+**Production :** configurer `NEXT_PUBLIC_APP_URL` avec l'origine HTTPS exacte, puis appliquer `npm run db:migrate` (ou la commande Docker équivalente). La migration additive `0009_mcp_oauth.sql` conserve les comptes et contenus existants. Les tables techniques sont aussi initialisées de manière additive pour le développement et SQLite. Le mode HTTP avec IP publique du VPS ne permet pas OAuth en production ; HTTPS est obligatoire, sauf boucle locale en développement. Aucun compte fournisseur externe ni secret supplémentaire dans `.env` n'est nécessaire.
+
+Les limites d'enregistrement et d'échange sont persistées en base, avec des limites globales de 30 enregistrements/heure et 600 échanges/minute ; le consentement est limité à 60 demandes/minute par compte. Le MCP reste borné à 120 appels/minute par processus. Pour une exploitation publique à grande échelle, compléter les limites avec le proxy et définir la politique de conservation des anciennes autorisations.
+
+`npm run test:mcp:oauth` vérifie OAuth, les confirmations d'écriture et l'isolation Teams par HTTP dans une **nouvelle base PostgreSQL temporaire**, sur le serveur de test isolé (port 3102), puis supprime cette base. Le compte PostgreSQL doit pouvoir créer des bases et le tunnel doit être ouvert si nécessaire. Si le compte de maintenance a SUPERUSER/BYPASSRLS, le test crée un rôle d'exécution temporaire sans ces privilèges (nécessite CREATEROLE), puis le supprime également. Aucune écriture de test n'est effectuée dans la base normale.
+
 ## Déploiement Docker sur un VPS Linux
 
 `Dockerfile` et `compose.yaml` utilisent Node.js 22, PostgreSQL existant et un unique fichier `.env`, monté en lecture seule. Le fichier de configuration et les données locales sont exclus de l'image. Les dépendances de gestion sont conservées pour exécuter les migrations et créer un administrateur dans le conteneur.
@@ -22,7 +213,7 @@ DB_PROVIDER=postgres
 DATABASE_URL=postgresql://UTILISATEUR:MOT_DE_PASSE@127.0.0.1:5433/axly
 ```
 
-Remplacer le domaine et les identifiants. Encoder les caractères spéciaux du mot de passe dans l'URL PostgreSQL. Configurer aussi `AXLY_MAIL_URL` et `AXLY_MAIL_TOKEN` pour permettre les e-mails de récupération de compte. Ne pas copier une URL de tunnel propre au PC si le port réel de PostgreSQL sur le VPS est différent.
+Remplacer le domaine et les identifiants. Encoder les caractères spéciaux du mot de passe dans l'URL PostgreSQL. Configurer aussi Resend et le worker comme indiqué dans la section e-mails ci-dessus pour permettre la récupération de compte. Ne pas copier une URL de tunnel propre au PC si le port réel de PostgreSQL sur le VPS est différent.
 
 Le processus utilise l'utilisateur `node` (UID 1000). Lui permettre de lire la configuration sans la rendre accessible aux autres utilisateurs :
 
@@ -146,7 +337,7 @@ Le lien « Mot de passe oublié ? » ouvre `/forgot-password`. Un e-mail contien
 
 Les paramètres permettent également de changer le mot de passe en fournissant le mot de passe actuel et une confirmation du nouveau (12 à 128 caractères). Une récupération ou un changement déconnecte toutes les sessions du compte. Les anciens liens sont invalidés, y compris après une réinitialisation par un administrateur. Les tentatives et renvois sont limités en base. Les jetons sont aléatoires, conservés hachés et consommés dans une transaction ; ils sont placés dans le fragment du lien pour éviter leur présence dans les journaux HTTP et les en-têtes Referer. Ouvrir un e-mail ou sa page ne consomme pas le lien.
 
-Configurer **`AXLY_MAIL_URL`**, **`AXLY_MAIL_TOKEN`** et **`NEXT_PUBLIC_APP_URL`** dans `.env` pour l'envoi réel. L'adresse publique doit être HTTPS en production. Le service mail HTTP existant reçoit `to`, `subject`, `html`, `text` et une authentification `Authorization: Bearer …`. Sans service configuré, l'inscription et le changement de mot de passe restent disponibles, mais la récupération et le renvoi d'e-mail signalent leur indisponibilité. Aucun lien secret n'est affiché dans les réponses API ni les journaux. La migration additive `0008_account_security.sql` ajoute les tables de vérification, de jetons et de limites sans modifier les mots de passe existants.
+Configurer Resend, la clé de chiffrement, `NEXT_PUBLIC_APP_URL` et le worker selon la section e-mails. L'adresse publique doit être HTTPS en production. La passerelle HTTP historique reste une option de compatibilité. Sans service configuré, l'inscription et le changement de mot de passe restent disponibles, mais la récupération et le renvoi d'e-mail signalent leur indisponibilité. Les liens de sécurité ne sont pas affichés dans les réponses API ni les journaux ; leur copie en attente d’envoi est chiffrée. La migration additive `0008_account_security.sql` ajoute les tables de vérification, de jetons et de limites sans modifier les mots de passe existants.
 
 En développement uniquement, le formulaire de connexion propose `admin@axly.local` et mémorise les identifiants après une première connexion réussie dans le stockage local du navigateur. Les ouvertures suivantes sont préremplies ; « Effacer les identifiants mémorisés » retire cette mémorisation. Le formulaire d’inscription et la version de production ne mémorisent pas les identifiants de cette manière.
 
@@ -162,7 +353,7 @@ Les notifications disparaissent après 4,5 secondes (8 secondes pour une erreur)
 
 La gestion des utilisateurs et rôles est disponible dans le menu administrateur, à `/accounts`. Les tables `internal_user_state` (statut et dernière connexion) et `internal_account_events` (journal d'administration) sont créées automatiquement, y compris sur une installation existante ; les comptes et contributions sont conservés.
 
-Les e-mails transactionnels utilisent un service HTTP facultatif configuré avec `AXLY_MAIL_URL` et `AXLY_MAIL_TOKEN`. Sans ces paramètres, l'application fonctionne et les e-mails ne sont pas envoyés. Le service reçoit les champs `to`, `subject`, `html`, `text` et éventuellement `replyTo`, avec une authentification Bearer.
+Les e-mails transactionnels utilisent Resend et une file persistante ; une passerelle HTTP reste disponible pour compatibilité. Sans activation du transport, l’application fonctionne et aucun e-mail n’est envoyé. Voir la section e-mails pour les réglages et la configuration OVH.
 
 Arrêter le serveur avant de copier le dossier `.data/`, y compris les éventuels fichiers WAL/SHM. Ce dossier contient les comptes, sessions et données métier : il est exclu de Git. Ne pas le supprimer pour mettre à jour le code.
 

@@ -64,6 +64,27 @@
       "when": 1797000000000,
       "tag": "0008_account_security",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797000000001,
+      "tag": "0009_mcp_oauth",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797000000002,
+      "tag": "0010_mcp_writes_teams",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797000000003,
+      "tag": "0011_transactional_mail",
+      "breakpoints": true
     }
   ]
 }

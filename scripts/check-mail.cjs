@@ -1,0 +1,117 @@
+// No .env, no real provider calls: isolated in-memory database and injected HTTP transport.
+const assert = require('node:assert/strict'), path = require('node:path');
+const crypto = require('node:crypto');
+process.env.DB_PROVIDER = 'sqlite'; process.env.SQLITE_PATH = ':memory:';
+process.env.NODE_ENV = 'test'; process.env.AXLY_COMMUNITY_ONLY = 'false';
+process.env.AXLY_MAIL_PROVIDER = 'resend'; process.env.AXLY_MAIL_ENABLED = 'true';
+process.env.AXLY_MAIL_ENCRYPTION_KEY = crypto.randomBytes(32).toString('base64');
+process.env.RESEND_API_KEY = 're_test_no_live_delivery';
+process.env.RESEND_WEBHOOK_SECRET = 'whsec_' + crypto.randomBytes(32).toString('base64');
+process.env.NEXT_PUBLIC_APP_URL = 'https://axly-prompt.test';
+const { load, root } = require('./lib/load-typescript.cjs');
+const source = name => load(path.join(root, 'lib', name + '.ts'));
+const { getIdentityPool } = source('db');
+const auth = source('auth/internal'), security = source('auth/security');
+const { sendMail } = source('mail'), { ensureMailSchema } = source('mail-schema');
+const { processMailQueue } = source('mail-queue'), { decryptMail } = source('mail-delivery');
+const { mailWebhook, verifyMailWebhook } = source('mail-webhook');
+const preferences = source('mail-preferences');
+const { transactionalTemplate } = source('mail-templates');
+let checks = 0; const check = (value, expected, message) => { assert.deepEqual(value, expected, message); checks++; };
+const recipient = 'mail@test.invalid'; let sent = [], mode = 'ok';
+const time = () => new Date().toISOString();
+const payload = (extra = {}) => ({ to: recipient, subject: 'Test message', html: '<p>private test payload</p>', text: 'private test payload', kind: 'security', ...extra });
+function webhook(providerId, type = 'email.delivered', id = 'msg_' + crypto.randomUUID(), timestamp = Math.floor(Date.now()/1000)) {
+  const raw = JSON.stringify({ type, created_at: time(), data: { email_id: providerId } });
+  const signature = crypto.createHmac('sha256', Buffer.from(process.env.RESEND_WEBHOOK_SECRET.slice(6), 'base64')).update(`${id}.${timestamp}.${raw}`).digest('base64');
+  return new Request('https://axly-prompt.test/api/mail/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'svix-id': id, 'svix-timestamp': String(timestamp), 'svix-signature': 'v1,' + signature }, body: raw });
+}
+const fetcher = async (url, options) => {
+  assert.equal(url, 'https://api.resend.com/emails');
+  sent.push({ key: options.headers['Idempotency-Key'], body: options.body });
+  if (mode === 'transient') return Response.json({ error: 'private provider diagnostic' }, { status: 503 });
+  if (mode === 'permanent') return Response.json({ error: 'private provider diagnostic' }, { status: 401 });
+  if (mode === 'rate') return Response.json({}, { status: 429, headers: { 'retry-after': '120' } });
+  const id = crypto.randomUUID();
+  if (mode === 'early-webhook') check((await mailWebhook(webhook(id))).status, 200, 'accept early webhook');
+  return Response.json({ id });
+};
+const run = () => processMailQueue(10, fetcher);
+(async () => {
+  // Published Svix verification test vector, independent of this test's signing helper.
+  const originalNow = Date.now;
+  try {
+    Date.now = () => 1731705121000;
+    check(verifyMailWebhook('{"event_type":"ping","data":{"success":true}}', new Headers({ 'svix-id':'msg_loFOjxBNrRLzqYUf','svix-timestamp':'1731705121','svix-signature':'v1,rAvfW3dJ/X/qxhsaXPOyyCGmRKsaKWcsNccKXlIktD0=' }), 'whsec_plJ3nmyCDGBKInavdOK15jsl'), true, 'official Svix signature vector');
+  } finally { Date.now = originalNow; }
+  await auth.createUser(recipient, 'Mail tester', 'test-only-long-password');
+  await ensureMailSchema(); const pool = getIdentityPool();
+  const userId = (await pool.query('SELECT id FROM internal_users WHERE email=$1', [recipient])).rows[0].id;
+  const clear = async () => { await pool.query('DELETE FROM internal_mail_outbox'); await pool.query('DELETE FROM internal_mail_events'); await pool.query('DELETE FROM internal_mail_suppressions'); sent = []; mode = 'ok'; };
+  process.env.AXLY_MAIL_ENABLED = 'false'; check(await sendMail(payload()), false, 'disabled provider cannot send'); process.env.AXLY_MAIL_ENABLED = 'true';
+  check(await sendMail(payload({ dedupeKey: 'one-event' })), true, 'queue accepted');
+  check(await sendMail(payload({ dedupeKey: 'one-event' })), true, 'duplicate event acknowledged');
+  let rows = (await pool.query('SELECT * FROM internal_mail_outbox')).rows;
+  check(rows.length, 1, 'one row per logical event');
+  assert(!JSON.stringify(rows).includes('private test payload')); checks++;
+  check(decryptMail(rows[0].id, rows[0].payload).text, 'private test payload', 'encrypted content can be recovered by worker');
+  assert.throws(() => decryptMail(crypto.randomUUID(), rows[0].payload)); checks++;
+  check((await run()).processed, 1, 'worker processes queued email');
+  let job = (await pool.query('SELECT * FROM internal_mail_outbox')).rows[0];
+  check(job.status, 'accepted', 'API acceptance is not delivery'); check(job.payload, null, 'body scrubbed after acceptance');
+  const delivered = webhook(job.provider_id, 'email.delivered', 'msg_duplicate');
+  check((await mailWebhook(delivered)).status, 200, 'signed delivery webhook');
+  check((await mailWebhook(webhook(job.provider_id, 'email.delivered', 'msg_duplicate'))).status, 200, 'duplicate webhook accepted');
+  check(Number((await pool.query('SELECT count(*) AS n FROM internal_mail_events')).rows[0].n), 1, 'duplicate webhook stored once');
+  check((await pool.query('SELECT status FROM internal_mail_outbox')).rows[0].status, 'delivered', 'delivery confirmed only by webhook');
+  await mailWebhook(webhook(job.provider_id, 'email.sent'));
+  check((await pool.query('SELECT status FROM internal_mail_outbox')).rows[0].status, 'delivered', 'late sent event cannot regress delivery');
+  const invalid = webhook(job.provider_id); invalid.headers.set('svix-signature', 'v1,invalid'); check((await mailWebhook(invalid)).status, 400, 'forged webhook rejected');
+  check((await mailWebhook(webhook(job.provider_id, 'email.delivered', 'msg_old', Math.floor(Date.now()/1000)-1000))).status, 400, 'replayed timestamp rejected');
+  await clear(); await sendMail(payload()); mode = 'transient'; await run();
+  job = (await pool.query('SELECT * FROM internal_mail_outbox')).rows[0]; check(job.status, 'queued', 'temporary failure scheduled'); assert(job.payload); checks++;
+  await pool.query('UPDATE internal_mail_outbox SET next_attempt_at=$1', [time()]); mode = 'ok'; await run();
+  check(sent[0].key, sent[1].key, 'same provider idempotency key on retry'); check(sent[0].body, sent[1].body, 'same provider payload on retry');
+  await clear(); await sendMail(payload()); const originalKey = process.env.AXLY_MAIL_ENCRYPTION_KEY;
+  process.env.AXLY_MAIL_ENCRYPTION_KEY = crypto.randomBytes(32).toString('base64'); await run();
+  job = (await pool.query('SELECT * FROM internal_mail_outbox')).rows[0]; check(job.status,'queued','wrong key waits for configuration repair'); assert(job.payload); checks++;
+  check(sent.length,0,'unreadable content never sent'); process.env.AXLY_MAIL_ENCRYPTION_KEY = originalKey;
+  await pool.query('UPDATE internal_mail_outbox SET next_attempt_at=$1',[time()]); await run(); check(sent.length,1,'restoring correct key recovers pending message');
+  await clear(); await sendMail(payload()); mode = 'rate'; await run();
+  job = (await pool.query('SELECT * FROM internal_mail_outbox')).rows[0]; assert(Date.parse(job.next_attempt_at)>Date.now()+110000); checks++;
+  await clear(); await sendMail(payload()); mode = 'permanent'; await run();
+  job = (await pool.query('SELECT * FROM internal_mail_outbox')).rows[0]; check(job.status, 'failed', 'permanent error stops retries'); check(job.payload, null, 'failed body scrubbed'); check(job.last_error, 'provider_http_401', 'safe diagnostic only');
+  await clear(); await sendMail(payload()); mode = 'early-webhook'; await run();
+  check((await pool.query('SELECT status FROM internal_mail_outbox')).rows[0].status, 'delivered', 'webhook before API acknowledgement reconciled');
+  await clear(); await sendMail(payload()); await pool.query('UPDATE internal_mail_outbox SET expires_at=$1', ['2000-01-01T00:00:00.000Z']); process.env.AXLY_MAIL_ENABLED='false'; await run(); process.env.AXLY_MAIL_ENABLED='true';
+  check(sent.length, 0, 'expired links never sent'); check((await pool.query('SELECT status FROM internal_mail_outbox')).rows[0].status, 'expired', 'expiration visible');
+  await clear(); await sendMail(payload()); await pool.query("UPDATE internal_mail_outbox SET status='sending',attempts=8,lease_until=$1", ['2000-01-01T00:00:00.000Z']); await run();
+  check((await pool.query('SELECT status FROM internal_mail_outbox')).rows[0].status, 'failed', 'exhausted abandoned lease becomes terminal');
+  await clear(); check(await sendMail(payload({ kind: 'notification' })), false, 'optional emails disabled by default');
+  await preferences.updateMailPreferences(userId, true, true); check(await sendMail(payload({ kind: 'notification', lang: 'fr' })), true, 'opt-in enables notifications');
+  job = (await pool.query('SELECT * FROM internal_mail_outbox')).rows[0];
+  const content = decryptMail(job.id, job.payload); assert(content.headers['List-Unsubscribe-Post']); checks++;
+  const unsub = new URL(content.headers['List-Unsubscribe'].slice(1,-1)).searchParams.get('token');
+  check(await preferences.unsubscribeMail(unsub), true, 'unsubscribe without session');
+  check(await preferences.mailPreferences(userId), { community: false, teams: true }, 'unsubscribe changes only one channel');
+  await run(); check(sent.length, 0, 'unsubscribe cancels queued optional notifications');
+  await clear(); check(await security.requestAccountLink('reset', recipient), true, 'security bypasses optional preferences');
+  await pool.query('UPDATE internal_auth_tokens SET expires_at=$1', ['2000-01-01T00:00:00.000Z']); await run(); check(sent.length, 0, 'expired security reference canceled');
+  await clear(); await security.requestAccountLink('reset', recipient); await pool.query("UPDATE internal_users SET password_hash='changed' WHERE id=$1", [userId]); await run(); check(sent.length, 0, 'credential change cancels queued reset link');
+  await clear(); await security.requestAccountLink('reset', recipient, false, 'en'); await run();
+  const body = JSON.parse(sent[0].body), token = body.text.match(/#token=([A-Za-z0-9_-]{43})/)[1];
+  assert(body.subject.includes('Reset')); checks++;
+  await security.consumeAccountLink('reset', token, 'updated-test-password-long');
+  check(await auth.verifyPassword('updated-test-password-long', (await pool.query('SELECT password_hash FROM internal_users WHERE id=$1', [userId])).rows[0].password_hash), true, 'queued reset email works end to end');
+  await clear(); await sendMail(payload()); await run(); job = (await pool.query('SELECT * FROM internal_mail_outbox')).rows[0];
+  await mailWebhook(webhook(job.provider_id, 'email.bounced')); await sendMail(payload()); const before = sent.length; await run(); check(sent.length, before, 'hard bounce suppresses future sends');
+  const escaped = transactionalTemplate({ lang:'en',title:'Test',intro:'<script>bad</script>',action:'Open',url:'https://axly-prompt.test',note:'Test' });
+  assert(!escaped.html.includes('<script>bad')); checks++;
+  const adminRoute = load(path.join(root, 'app/api/mail/admin/route.ts'));
+  const session = await auth.issueSession(userId);
+  const testRequests = await Promise.all([1,2,3,4].map(index => adminRoute.POST(new Request('https://axly-prompt.test/api/mail/admin', {
+    method:'POST',headers:{cookie:'app_session='+session,origin:'https://axly-prompt.test','content-type':'application/json'},body:JSON.stringify({action:'test',to:`concurrent-${index}@test.invalid`}),
+  }))));
+  check(testRequests.map(r=>r.status).sort(),[200,200,200,429],'administrator test quota is atomic under concurrent requests');
+  console.log('PASS mail delivery: '+checks+' checks; encryption, idempotency, retries, signed/deduplicated/out-of-order webhooks, opt-in/unsubscribe, suppression and working password-reset links. No real emails sent.');
+})().catch(e => { console.error(e); process.exitCode = 1; });

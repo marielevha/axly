@@ -1,45 +1,12 @@
 /**
  * Transactional email — Axly Mail.
  *
- * Configure AXLY_MAIL_URL and AXLY_MAIL_TOKEN to enable email delivery. sendMail NEVER throws: email is a
- * side-channel, a failure must never break the action that triggered it.
+ * Resend uses a durable encrypted queue and a dedicated worker. The legacy HTTP gateway remains supported.
+ * A true result means submission was accepted, not delivered. Email failures never break the originating action.
  */
 
-interface SendMailOptions {
-  to: string;
-  subject: string;
-  html: string;
-  text: string;
-  replyTo?: string;
-}
-
-export async function sendMail({ to, subject, html, text, replyTo }: SendMailOptions): Promise<boolean> {
-  const { activeWorkspace } = await import('@/lib/workspace-context');
-  const workspace = activeWorkspace();
-  if (workspace) {
-    const { getIdentityPool } = await import('@/lib/db');
-    const recipient = await getIdentityPool().query("SELECT u.id FROM organization_memberships m JOIN internal_users u ON u.id=m.user_id WHERE m.organization_id=$1 AND u.email=$2 AND m.status='active'", [workspace.id, to]);
-    if (!recipient.rows.length) return false;
-  }
-  const url = process.env.AXLY_MAIL_URL;
-  const token = process.env.AXLY_MAIL_TOKEN;
-  if (!url || !token || !to) return false;
-  try {
-    const res = await fetch(url, {
-      signal: AbortSignal.timeout(10000),
-      redirect: 'error',
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ to, subject, html, text, replyTo }),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
-}
+import { submitMail, type SendMailOptions } from '@/lib/mail-transport';
+export async function sendMail(options: SendMailOptions): Promise<boolean> { return submitMail(options); }
 
 // ---------------------------------------------------------------------------
 // Top 3 podium entry — personalized congratulation email with the badge.
@@ -112,7 +79,7 @@ export async function sendTop3Email(params: {
               ${heading}
             </h1>
             <p style="margin:0 0 20px;font:15px/1.6 'DM Sans',Arial,sans-serif;color:#5C7080;">
-              ${intro}
+              ${escapeHtml(intro)}
             </p>
             <!-- prompt card -->
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;">
@@ -167,7 +134,7 @@ export async function sendTop3Email(params: {
       ? `${heading}\n\n${intro}\n\n- ${promptTitle} (${rankLabel})\n\n${badgeTitle} : ${badgeLabel} — ${badgeDesc}\n\n${cta} : ${appUrl}\n\n${footer}`
       : `${heading}\n\n${intro}\n\n- ${promptTitle} (${rankLabel})\n\n${badgeTitle}: ${badgeLabel} — ${badgeDesc}\n\n${cta}: ${appUrl}\n\n${footer}`;
 
-  return sendMail({ to, subject, html, text });
+  return sendMail({ to, subject, html, text, lang });
 }
 
 // ---------------------------------------------------------------------------
@@ -326,7 +293,7 @@ export async function sendBadgeEmail(params: {
                     ${badgeTitle}
                   </p>
                   <p style="margin:0 0 4px;font:bold 18px/1.3 'Space Grotesk','DM Sans',Arial,sans-serif;color:#012D48;">
-                    ${copy.emoji} ${escapeHtml(copy.label)}
+                    ${escapeHtml(copy.emoji)} ${escapeHtml(copy.label)}
                   </p>
                   <p style="margin:0;font:13px/1.5 'DM Sans',Arial,sans-serif;color:#5C7080;">
                     ${escapeHtml(copy.description)}
@@ -358,7 +325,7 @@ export async function sendBadgeEmail(params: {
   const sep = lang === "fr" ? " : " : ": ";
   const text = `${greeting}\n\n${copy.message}\n\n${badgeTitle}${sep}${copy.emoji} ${copy.label} — ${copy.description}\n\n${copy.next}\n\n${copy.cta}${sep}${appUrl}\n\n${footer}`;
 
-  return sendMail({ to, subject, html, text });
+  return sendMail({ to, subject, html, text, lang });
 }
 
 function escapeHtml(s: string): string {

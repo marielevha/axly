@@ -3,6 +3,9 @@ import { getIdentityPool } from '@/lib/db';
 import { ensureInternalAuth, tokenHash, passwordHash, verifyPassword } from '@/lib/auth/internal';
 import { identityTransaction, type IdentityQuery, type IdentityResult } from '@/lib/identity-transaction';
 import { sendMail } from '@/lib/mail';
+import { mailReady } from '@/lib/mail-config';
+import { transactionalTemplate } from '@/lib/mail-templates';
+import { DEFAULT_LANG, type Lang } from '@/lib/language';
 
 export class SecurityError extends Error { constructor(message: string, readonly status = 400) { super(message); } }
 type Operation<T = void> = Generator<IdentityQuery, T, IdentityResult>;
@@ -12,7 +15,7 @@ const activeUserSql = "SELECT u.*,COALESCE(s.status,'active') AS status FROM int
 function appOrigin(): string | null {
   try { const url = new URL(process.env.NEXT_PUBLIC_APP_URL ?? ''); if (url.username || url.password || url.protocol !== 'https:' && !(process.env.NODE_ENV !== 'production' && ['localhost','127.0.0.1','[::1]'].includes(url.hostname) && url.protocol === 'http:')) return null; return url.origin; } catch { return null; }
 }
-export const securityMailReady = () => Boolean(process.env.AXLY_MAIL_URL && process.env.AXLY_MAIL_TOKEN && appOrigin());
+export const securityMailReady = () => Boolean(mailReady() && appOrigin());
 function* limit(key: string, maximum = 5, duration = 15 * 60000): Operation {
   const now = new Date().toISOString(), hash = tokenHash(key);
   yield { sql:'DELETE FROM internal_auth_limits WHERE window_end<$1',params:[now] };
@@ -32,7 +35,7 @@ export async function limitAccountLinkRequests(purpose: Purpose,email:string) {
   function* throttle():Operation { yield* limit('link:'+purpose+':'+email); yield* limit('mail:global',120,60000); }
   await identityTransaction(throttle());
 }
-export async function requestAccountLink(purpose: Purpose, email: string, alreadyLimited = false): Promise<boolean> {
+export async function requestAccountLink(purpose: Purpose, email: string, alreadyLimited = false, lang: Lang = DEFAULT_LANG): Promise<boolean> {
   await ensureInternalAuth();
   if (!securityMailReady()) return false;
   const token = randomBytes(32).toString('base64url'), hash = tokenHash(token), at = new Date().toISOString();
@@ -49,9 +52,10 @@ export async function requestAccountLink(purpose: Purpose, email: string, alread
   await identityTransaction(reserve());
   if (!recipient) return true;
   const link = `${appOrigin()}/${purpose==='reset'?'reset-password':'verify-email'}#token=${token}`;
-  const heading = purpose==='reset'?'Réinitialiser votre mot de passe Axly':'Vérifier votre adresse e-mail Axly';
-  const text = `${heading}\n\n${link}\n\nCe lien est valable ${purpose==='reset'?'30 minutes':'24 heures'} et ne peut être utilisé qu’une fois. Si vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail.`;
-  const sent = await sendMail({to:recipient,subject:heading,text,html:`<h1>${heading}</h1><p><a href="${link.replaceAll('&','&amp;').replaceAll('"','&quot;')}">${heading}</a></p><p>Valable ${purpose==='reset'?'30 minutes':'24 heures'}, une seule utilisation. Ignorez ce message si vous n’avez pas fait cette demande.</p>`});
+  const heading = purpose==='reset' ? (lang==='fr'?'Réinitialiser votre mot de passe Axly':'Reset your Axly password') : (lang==='fr'?'Vérifier votre adresse e-mail Axly':'Verify your Axly email address');
+  const message = transactionalTemplate({ lang, title: heading, intro: lang==='fr'?'Un petit pas pour sécuriser vos idées sur Axly.':'One small step to keep your ideas safe on Axly.', action: heading, url: link,
+    note: lang==='fr'?`Ce lien est à usage unique et valable ${purpose==='reset'?'30 minutes':'24 heures'}.`:`This single-use link is valid for ${purpose==='reset'?'30 minutes':'24 hours'}.` });
+  const sent = await sendMail({to:recipient,...message,kind:'security',lang,reference:{type:'auth',id:hash},expiresAt:new Date(Date.now()+(purpose==='reset'?30*60000:24*3600000)).toISOString()});
   if (!sent) await getIdentityPool().query('DELETE FROM internal_auth_tokens WHERE token_hash=$1',[hash]);
   return sent;
 }

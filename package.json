@@ -12,9 +12,17 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "admin:create": "node scripts/create-admin.cjs",
+    "mail:worker": "node scripts/mail-worker.cjs",
+    "mail:setup": "node scripts/mail-setup.cjs",
+    "mail:check": "node scripts/mail-check.cjs",
+    "test:mail": "node scripts/check-mail.cjs",
+    "test:mail:postgres": "node scripts/check-postgres.cjs --mail-only",
     "test:postgres": "node scripts/check-postgres.cjs",
     "test:security": "node scripts/check-postgres.cjs --security-only",
     "test:api-errors": "node scripts/check-api-errors.cjs",
+    "test:mcp": "node scripts/check-mcp.cjs",
+    "test:localization": "node scripts/check-localization.cjs",
+    "test:mcp:oauth": "node scripts/check-postgres.cjs --mcp-only",
     "test:db-recovery": "node scripts/check-db-recovery.cjs"
   },
   "dependencies": {

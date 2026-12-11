@@ -7,7 +7,7 @@ import { ApiErrorNotice } from '@/components/axly/ApiErrorNotice';
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Copy, Cpu, Signal, MessageCircle, Reply, Edit3, Trash2, Flag, Layers, History, Loader2, RotateCcw, Check } from "lucide-react";
 import type { Prompt, Review, PromptComment, Notification } from "@/lib/types";
-import { useI18n, tDifficulty, tModel } from "@/lib/i18n";
+import { useI18n, tDifficulty, tModel, tVersionNote } from "@/lib/i18n";
 import { formatDateValue, variableTypeMeta } from "@/components/axly/variableTypes";
 import { AxlyMascot } from "@/components/axly/AxlyMascot";
 import {
@@ -441,7 +441,7 @@ export function PromptDetailView({
                           {isLatest ? t("Actuelle", "Current") : active ? t("Utilisée", "In use") : t("Utiliser", "Use")}
                         </span>
                       </span>
-                      <span className="block text-subtle">{v.note} · {timeAgo(v.createdAt)}</span>
+                      <span className="block text-subtle">{tVersionNote(v.note)} · {timeAgo(v.createdAt)}</span>
                     </button>
                   );
                 })}

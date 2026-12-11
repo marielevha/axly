@@ -24,3 +24,22 @@ services:
       timeout: 8s
       start_period: 30s
       retries: 3
+  mail-worker:
+    image: axly:local
+    build: .
+    command: ["node", "scripts/mail-worker.cjs"]
+    network_mode: host
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 60s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    volumes:
+      - type: bind
+        source: ./.env
+        target: /app/.env
+        read_only: true
+        bind:
+          create_host_path: false

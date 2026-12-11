@@ -4,6 +4,7 @@ import { profiles, favorites, notifications } from "@/db/schema";
 import { eq, and, sql } from "drizzle-orm";
 import { getAccess } from "@/lib/authz";
 import { activeWorkspace } from '@/lib/workspace-context';
+import { DEFAULT_LANG } from '@/lib/language';
 import { ensureBadgeCatalog, evaluateUsers } from "@/lib/badge-engine";
 
 export interface CurrentUser {
@@ -35,11 +36,11 @@ export function roleAtLeast(role: AppRole | null, minimum: AppRole): boolean {
   return ROLE_ORDER.indexOf(role) >= ROLE_ORDER.indexOf(minimum);
 }
 
-/** Read the visitor's language from the axly-lang cookie (set by the client i18n provider). Defaults to French. */
+/** Read the saved language preference; default to English. */
 export function getRequestLang(req: Request): "fr" | "en" {
   const cookie = req.headers.get("cookie") ?? "";
   const m = cookie.match(/(?:^|;\s*)axly-lang=(fr|en)(?:;|$)/);
-  return m ? (m[1] as "fr" | "en") : "fr";
+  return m ? (m[1] as "fr" | "en") : DEFAULT_LANG;
 }
 
 /** Bilingual API error message, resolved server-side from the visitor's language cookie. */

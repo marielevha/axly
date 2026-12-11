@@ -263,7 +263,7 @@ export function PromptEditor({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-line bg-panel px-4 py-3 text-xs text-subtle"><strong className="text-ink">{workspaceSlug ? `${workspaceApi.data?.workspace.name ?? 'Workspace professionnel'} · publication privée` : 'Axly Community · compte personnel'}</strong><p className="mt-1">{workspaceSlug ? 'Ce prompt reste dans votre workspace. Il ne sera jamais publié automatiquement dans Community.' : 'Choisissez explicitement une publication publique ou un prompt personnel privé.'}</p></div>
+      <div className="rounded-xl border border-line bg-panel px-4 py-3 text-xs text-subtle"><strong className="text-ink">{workspaceSlug ? `${workspaceApi.data?.workspace.name ?? 'Espace professionnel'} · publication privée` : 'Axly Community · compte personnel'}</strong><p className="mt-1">{workspaceSlug ? 'Ce prompt reste dans votre espace de travail. Il ne sera jamais publié automatiquement dans Community.' : 'Choisissez explicitement une publication publique ou un prompt personnel privé.'}</p></div>
       {/* ---------- page header ---------- */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex items-start gap-3">

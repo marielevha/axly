@@ -5,7 +5,9 @@ import { useApi } from '@/lib/client';
 import { currentWorkspaceSlug } from '@/lib/workspace-client';
 import { DismissibleDetails } from '@/components/axly/DismissibleDetails';
 import type { WorkspaceSummary } from '@/lib/workspace-types';
+import { useI18n } from '@/lib/i18n';
 export function WorkspaceSwitcher() {
+  const { t } = useI18n();
   const [slug, setSlug] = useState<string | null>(null);
   const api = useApi<{ workspaces: WorkspaceSummary[] }>('/api/workspaces');
   useEffect(() => setSlug(currentWorkspaceSlug()), []);
@@ -16,8 +18,8 @@ export function WorkspaceSwitcher() {
     <div className="fixed left-3 top-14 z-50 hidden w-[280px] group-open:block sm:absolute sm:left-0 sm:top-11 max-w-[calc(100vw-32px)] rounded-2xl border border-line bg-panel p-2 shadow-lg">
       <p className="px-3 py-2 text-[10px] font-semibold uppercase tracking-widest text-subtle">Mon espace</p>
       <a href="/" className="flex items-center gap-3 rounded-xl p-3 text-sm text-ink hover:bg-raised"><Globe size={18} className="text-brand" /><span><strong className="block text-xs">Axly Community</strong><span className="text-[11px] text-subtle">Public · gratuit · votre compte personnel</span></span>{!slug && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-brand" />}</a>
-      {api.data?.workspaces.map(workspace => <a href={`/w/${workspace.slug}`} key={workspace.id} className="flex items-center gap-3 rounded-xl p-3 text-sm text-ink hover:bg-raised"><span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg" style={{ backgroundColor: `${workspace.accent}18`, color: workspace.accent }}>{workspace.logo ? <img src={workspace.logo} alt="" className="h-full w-full object-contain" /> : <Building2 size={18} />}</span><span className="min-w-0"><strong className="block truncate text-xs">{workspace.name}</strong><span className="flex items-center gap-1 text-[11px] text-subtle"><LockKeyhole size={10} />Workspace privé</span></span>{workspace.slug === slug && <span className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-brand" />}</a>)}
-      <a href="/teams/create" className="mt-1 flex items-center gap-2 border-t border-line p-3 text-xs font-semibold text-brand"><Plus size={15} />Create your Team</a>
+      {api.data?.workspaces.map(workspace => <a href={`/w/${workspace.slug}`} key={workspace.id} className="flex items-center gap-3 rounded-xl p-3 text-sm text-ink hover:bg-raised"><span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg" style={{ backgroundColor: `${workspace.accent}18`, color: workspace.accent }}>{workspace.logo ? <img src={workspace.logo} alt="" className="h-full w-full object-contain" /> : <Building2 size={18} />}</span><span className="min-w-0"><strong className="block truncate text-xs">{workspace.name}</strong><span className="flex items-center gap-1 text-[11px] text-subtle"><LockKeyhole size={10} />{t('Espace de travail privé', 'Private workspace')}</span></span>{workspace.slug === slug && <span className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-brand" />}</a>)}
+      <a href="/teams/create" className="mt-1 flex items-center gap-2 border-t border-line p-3 text-xs font-semibold text-brand"><Plus size={15} />{t('Créer mon équipe', 'Create your Team')}</a>
     </div>
   </DismissibleDetails>;
 }

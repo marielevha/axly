@@ -6,6 +6,8 @@ const stalled=async(_url,{signal})=>new Promise((_,reject)=>signal.addEventListe
  assert.deepEqual(await readApi(async()=>Response.json({ok:true}),'/test'),{ok:true});
  await assert.rejects(readApi(async()=>new Response('PRIVATE DATABASE ERROR',{status:500}),'/test'),e=>e instanceof ApiError&&e.status===500&&!e.message.includes('PRIVATE'));
  await assert.rejects(readApi(async()=>Response.json({error:'Not allowed'},{status:403}),'/test'),e=>e.status===403);
+ await assert.rejects(readApi(async()=>Response.json({error:'invalid_scope',error_description:'Les droits accordés ne permettent pas cette action.'},{status:403}),'/test'),e=>e.status===403&&e.message.startsWith('Les droits'));
+ await assert.rejects(readApi(async()=>Response.json({error:'temporarily_unavailable',error_description:'PRIVATE SQL ERROR'},{status:503}),'/test'),e=>e.status===503&&!e.message.includes('PRIVATE'));
  await assert.rejects(readApi(async()=>new Response('<html>broken</html>'),'/test'),e=>e.status===502);
  await assert.rejects(readApi(async()=>{throw TypeError('Network');},'/test'),e=>e.status===0);
  const hold=setTimeout(()=>{},1000);

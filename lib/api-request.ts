@@ -6,7 +6,7 @@ export async function readApi<T>(fetcher:typeof fetch,url:RequestInfo|URL,init:R
     const response=await fetcher(url,{...init,signal});
     if(!response.ok){
       let message=response.status===401?'Connectez-vous pour continuer.':response.status===403?'Vous ne disposez pas des droits nécessaires.':response.status===404?'Ce contenu est introuvable ou inaccessible.':response.status===429?'Trop de demandes. Réessayez dans quelques instants.':'Le service est temporairement indisponible. Réessayez dans un instant.';
-      if(response.status>=400&&response.status<500){try{const body=await response.json();if(typeof body.error==='string'&&body.error.length<500&&!body.error.includes('<'))message=body.error;}catch{}}
+      if(response.status>=400&&response.status<500){try{const body=await response.json();const detail=typeof body.error_description==='string'?body.error_description:body.error;if(typeof detail==='string'&&detail.length<500&&!detail.includes('<'))message=detail;}catch{}}
       throw new ApiError(message,response.status);
     }
     try{return await response.json();}catch(error){if(signal.aborted)throw error;throw new ApiError('La réponse du serveur est invalide. Réessayez.',502);}

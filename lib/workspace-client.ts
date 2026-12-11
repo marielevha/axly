@@ -6,7 +6,7 @@ export function currentWorkspaceSlug(): string | null {
 }
 export function scopedApiPath(path: string): string {
   const slug = currentWorkspaceSlug();
-  if (!slug || !path.startsWith('/api/') || /^\/api\/(auth|workspaces|invitations|billing|platform|support|w)(?:\/|\?|$)/.test(path)) return path;
+  if (!slug || !path.startsWith('/api/') || /^\/api\/(auth|mail|oauth|mcp|workspaces|invitations|billing|platform|support|w)(?:\/|\?|$)/.test(path)) return path;
   return `/api/w/${slug}/${path.slice(5)}`;
 }
 export function scopedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {

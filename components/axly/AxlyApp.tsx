@@ -528,6 +528,7 @@ function HomeInner() {
               </summary>
               <div className="absolute right-0 top-11 z-50 hidden w-60 rounded-2xl border border-line bg-panel p-2 shadow-xl group-open:block">
                 <button onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); navigate('settings'); }} className="block w-full rounded-xl p-3 text-left text-xs font-semibold hover:bg-raised">{t('Paramètres du compte', 'Account settings')}</button>
+                {isAdmin && !isWorkspace && <a href="/email-admin" className="block rounded-xl p-3 text-xs font-semibold hover:bg-raised">{t('Administration des e-mails', 'Email administration')}</a>}
                 {!communityOnly && <a href="/support" className="block rounded-xl p-3 text-xs font-semibold text-brand hover:bg-raised">☕ {t('Offrir un café à Axly', 'Buy Axly a coffee')}</a>}
                 {!communityOnly && isAdmin && !isWorkspace && <a href="/contributions" className="block rounded-xl p-3 text-xs font-semibold hover:bg-raised">{t('Administration des contributions', 'Contribution administration')}</a>}
               </div>

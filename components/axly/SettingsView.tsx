@@ -12,6 +12,8 @@ import { ModelManager } from "@/components/axly/ModelManager";
 import { AxlyMascot } from "@/components/axly/AxlyMascot";
 import { cn } from "@/lib/utils";
 import { AccountSecurityPanel } from '@/components/axly/AccountSecurityPanel';
+import { ConnectedAssistants } from '@/components/axly/ConnectedAssistants';
+import { EmailPreferences } from '@/components/axly/EmailPreferences';
 
 export function SettingsView({
   me,
@@ -56,6 +58,8 @@ export function SettingsView({
 
       {/* Profile */}
       {me?.authenticated && <AccountSecurityPanel />}
+      {me?.authenticated && <ConnectedAssistants />}
+      {me?.authenticated && <EmailPreferences />}
       {me?.role === 'Administrateur' && <Card className="p-5">
         <a href="/accounts" className="font-semibold text-brand underline focus-visible:outline">{t('Gérer les comptes et les rôles', 'Manage accounts and roles')}</a>
       </Card>}
@@ -175,7 +179,7 @@ export function SettingsView({
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
           <div>
             <p className="text-[14px] text-ink">{t("Langue", "Language")}</p>
-            <p className="text-xs text-subtle">{t("Le français est la langue par défaut — l'anglais est également disponible.", "French is the default language — English is also available.")}</p>
+            <p className="text-xs text-subtle">{t("L’anglais est la langue par défaut. Le français reste disponible.", "English is the default language. French is also available.")}</p>
           </div>
           <div className="flex overflow-hidden rounded-lg border border-line">
             {(["fr", "en"] as const).map((l) => (

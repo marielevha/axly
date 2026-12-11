@@ -2,6 +2,8 @@ import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { getIdentityPool } from '@/lib/db';
 import { identityTransaction, type IdentityQuery, type IdentityResult } from '@/lib/identity-transaction';
 import { auditQuery, workspaceFor, requireWorkspaceAdmin, plans, WorkspaceError } from '@/lib/workspaces';
+import { transactionalTemplate } from '@/lib/mail-templates';
+import { mcpLanguage as requestLanguage } from '@/lib/mcp-localization';
 import { WORKSPACE_ROLES, type WorkspaceOverview, type WorkspaceSummary } from '@/lib/workspace-types';
 import type { WorkspaceRole } from '@/lib/workspace-context';
 import { sendMail } from '@/lib/mail';
@@ -104,7 +106,9 @@ export async function mutateWorkspace(req: Request, user: { id: string; email: s
   await identityTransaction(operation());
   if (invitationEmail) {
     const link = new URL(`/invite/${token}`, process.env.NEXT_PUBLIC_APP_URL || req.url).toString();
-    const mailed = await sendMail({ to: invitationEmail, subject: 'Invitation à un workspace Axly Teams', text: `Vous êtes invité à rejoindre ${workspace.name}. Accepter : ${link}`, html: `<p>Vous avez reçu une invitation Axly Teams.</p><p><a href="${link}">Accepter l’invitation</a></p>` });
+    const lang = requestLanguage(req);
+    const message = transactionalTemplate({ lang, title: lang==='fr'?'Votre équipe vous attend sur Axly':'Your team is waiting on Axly', intro: lang==='fr'?`Vous êtes invité à rejoindre ${workspace.name}.`:`You have been invited to join ${workspace.name}.`, action: lang==='fr'?'Rejoindre l’équipe':'Join the team', url: link, note: lang==='fr'?'Ce lien est valable 7 jours, pour votre adresse e-mail uniquement. Votre compte Community reste gratuit.':'This link is valid for 7 days and only for your email address. Your Community account stays free.' });
+    const mailed = await sendMail({ to: invitationEmail, ...message, lang, kind:'invitation', organizationId:workspace.id, reference:{type:'invitation',id:hash(token)} });
     return { updated: true, invitationLink: link, mailed };
   }
   return { updated: true };

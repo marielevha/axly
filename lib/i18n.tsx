@@ -1,11 +1,10 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { DEFAULT_LANG, LANG_COOKIE, LANG_STORAGE, resolveLanguage, type Lang } from '@/lib/language';
 
-export type Lang = "fr" | "en";
-export const DEFAULT_LANG: Lang = "fr";
-export const LANG_COOKIE = "axly-lang";
-export const LANG_STORAGE = "axly-lang";
+export { DEFAULT_LANG, LANG_COOKIE, LANG_STORAGE };
+export type { Lang };
 
 // Module-level mirror of the current language so non-hook utilities
 // (timeAgo, activity translation) can read it synchronously.
@@ -16,7 +15,7 @@ export function getLang(): Lang {
 
 /**
  * Inline translation helper: t("français", "english").
- * French is the default and authoritative copy; English is the fallback.
+ * English is the default; an explicit French preference is preserved.
  */
 export function t(fr: string, en: string): string {
   return getLang() === "en" ? en : fr;
@@ -34,15 +33,17 @@ interface I18nCtx {
 const Ctx = createContext<I18nCtx>({
   lang: DEFAULT_LANG,
   setLang: () => undefined,
-  t: (fr) => fr,
+  t: (_fr, en) => en,
 });
 
 export function LangProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(DEFAULT_LANG);
 
   useEffect(() => {
-    const saved = localStorage.getItem(LANG_STORAGE);
-    const next: Lang = saved === "en" ? "en" : "fr";
+    let saved: string | null = null;
+    try { saved = localStorage.getItem(LANG_STORAGE); } catch { /* Cookie preference remains available. */ }
+    const cookie = document.cookie.match(/(?:^|;\s*)axly-lang=(fr|en)(?:;|$)/)?.[1];
+    const next = resolveLanguage(saved === 'fr' || saved === 'en' ? saved : cookie);
     currentLang = next;
     setLangState(next);
     document.documentElement.lang = next === "en" ? "en" : "fr";
@@ -100,6 +101,7 @@ export function timeAgoTranslated(iso: string, lang: Lang = getLang()): string {
 // ---------------------------------------------------------------------------
 const ACTIVITY_MAP: Record<string, { fr: string; en: string }> = {
   "published a new prompt": { fr: "a publié un nouveau prompt", en: "published a new prompt" },
+  "published via MCP after confirmation": { fr: "a publié un prompt via un assistant, après confirmation", en: "published via MCP after confirmation" },
   "copied this prompt": { fr: "a copié ce prompt", en: "copied this prompt" },
   "saved a prompt to favorites": { fr: "a ajouté un prompt à ses favoris", en: "saved a prompt to favorites" },
   "commented on a prompt": { fr: "a commenté un prompt", en: "commented on a prompt" },
@@ -136,6 +138,52 @@ export function tDifficulty(value: string, lang: Lang = getLang()): string {
 export function tModel(value: string, lang: Lang = getLang()): string {
   if (lang === "en") return value;
   return value === "Any model" ? "Tous modèles" : value;
+}
+
+export function tWorkspaceRole(value: string, lang: Lang = getLang()): string {
+  const labels: Record<string, [string, string]> = {
+    owner: ['Propriétaire de l’organisation', 'Organization Owner'],
+    admin: ['Administrateur de l’organisation', 'Organization Admin'],
+    manager: ['Responsable d’équipe', 'Team Manager'],
+    contributor: ['Contributeur', 'Contributor'], viewer: ['Lecteur', 'Viewer'],
+  };
+  return labels[value]?.[lang === 'en' ? 1 : 0] ?? value;
+}
+
+export function tVersionNote(value: string, lang: Lang = getLang()): string {
+  if (lang === 'en') return value;
+  return ({ 'Initial version': 'Version initiale', 'Updated content': 'Contenu modifié',
+    'Initial version via MCP': 'Version initiale créée via un assistant',
+    'Updated via MCP': 'Contenu modifié via un assistant' } as Record<string, string>)[value] ?? value;
+}
+
+export function tWorkspaceAuditAction(value: string, lang: Lang = getLang()): string {
+  const labels: Record<string, [string, string]> = {
+    'workspace.created': ['Espace de travail créé', 'Workspace created'], invite: ['Collaborateur invité', 'Member invited'],
+    'revoke-invitation': ['Invitation révoquée', 'Invitation revoked'], member: ['Accès d’un membre modifié', 'Member access updated'],
+    leave: ['Départ de l’organisation', 'Organization left'], team: ['Équipe créée', 'Team created'],
+    'team-members': ['Membres d’une équipe modifiés', 'Team members updated'], settings: ['Paramètres modifiés', 'Settings updated'],
+    'invitation.accepted': ['Invitation acceptée', 'Invitation accepted'],
+    'billing.checkout_closed': ['Session de paiement fermée', 'Checkout closed'],
+    'billing.checkout_requested': ['Session de paiement demandée', 'Checkout requested'],
+    'subscription.confirmed': ['Abonnement confirmé', 'Subscription confirmed'],
+    'community.prompt_imported': ['Prompt public ajouté à la bibliothèque interne', 'Public prompt imported'],
+    'community.publication_approved': ['Publication vers Community approuvée', 'Community publication approved'],
+    'mcp.create_prompt': ['Brouillon créé via un assistant', 'Draft created through an assistant'],
+    'mcp.update_prompt': ['Prompt modifié via un assistant', 'Prompt updated through an assistant'],
+    'mcp.publish_prompt': ['Prompt publié via un assistant', 'Prompt published through an assistant'],
+  };
+  return labels[value]?.[lang === 'en' ? 1 : 0] ?? value;
+}
+
+export function tSubscriptionStatus(value: string, lang: Lang = getLang()): string {
+  const labels: Record<string, [string, string]> = {
+    configuration_pending: ['Configuration en attente', 'Configuration pending'], active: ['Actif', 'Active'],
+    trialing: ['Essai en cours', 'Trial in progress'], past_due: ['Paiement à régulariser', 'Payment overdue'],
+    canceled: ['Résilié', 'Canceled'], unpaid: ['Non réglé', 'Unpaid'], incomplete: ['Paiement à terminer', 'Incomplete payment'],
+    incomplete_expired: ['Paiement expiré', 'Payment expired'], paused: ['Suspendu', 'Paused'],
+  };
+  return labels[value]?.[lang === 'en' ? 1 : 0] ?? value;
 }
 
 // ---------------------------------------------------------------------------

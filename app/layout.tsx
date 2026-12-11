@@ -3,18 +3,21 @@ import './globals.css';
 import { AppFeatures } from '@/components/axly/AppFeatures';
 import { communityOnlyEnabled } from '@/lib/app-features';
 import { ToastViewport } from '@/components/axly/ToastViewport';
+import { cookies } from 'next/headers';
+import { LANG_COOKIE, resolveLanguage } from '@/lib/language';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata = {
   title: 'Axly — Where Prompts Connect',
   description:
-    "Balancez vos meilleurs prompts IA, dénichez des pépites et grimpez sur le podium — le playground de votre équipe.",
+    "Share your best AI prompts, discover hidden gems and climb the podium — your team's creative playground.",
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const lang = resolveLanguage((await cookies()).get(LANG_COOKIE)?.value);
   return (
-    <html lang="fr">
+    <html lang={lang}>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

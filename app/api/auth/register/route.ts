@@ -3,6 +3,7 @@ import { isSameOrigin } from '@/lib/request-origin';
 import { createUser, ensureInternalAuth } from '@/lib/auth/internal';
 import { getIdentityPool as getDatabasePool } from '@/lib/db';
 import { requestAccountLink } from '@/lib/auth/security';
+import { mcpLanguage as requestLanguage } from '@/lib/mcp-localization';
 export async function GET() {
   await ensureInternalAuth();
   const result = await getDatabasePool().query('SELECT count(*) AS n FROM internal_users');
@@ -33,7 +34,7 @@ export async function POST(req: Request) {
     throw error;
   }
   let emailVerificationSent = false;
-  try { emailVerificationSent = await requestAccountLink('verify',email); } catch { /* Registration remains usable when delivery is unavailable. */ }
+  try { emailVerificationSent = await requestAccountLink('verify',email,false,requestLanguage(req)); } catch { /* Registration remains usable when delivery is unavailable. */ }
   return NextResponse.json({ created: true, emailVerificationSent }, { status: 201 });
 }
 

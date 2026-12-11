@@ -6,7 +6,7 @@ import { Card, Button } from '@/components/axly/ui';
 export function AccountSecurityPanel(){
   const api=useApi<{email:string;emailVerifiedAt:string|null;mailReady:boolean}>('/api/auth/security');
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
-  async function resend(){setBusy(true);setError('');setNotice('');try{await apiSend('/api/auth/verify-email/request','POST',{});setNotice('Un lien de vérification a été envoyé à votre adresse e-mail.');await api.reload();}catch(e){setError(e instanceof Error?e.message:'Envoi impossible.');}finally{setBusy(false);}}
+  async function resend(){setBusy(true);setError('');setNotice('');try{await apiSend('/api/auth/verify-email/request','POST',{});setNotice('L’envoi d’un lien de vérification a été demandé. Consultez votre boîte e-mail.');await api.reload();}catch(e){setError(e instanceof Error?e.message:'Envoi impossible.');}finally{setBusy(false);}}
   async function change(event:FormEvent<HTMLFormElement>){
     event.preventDefault();setError('');setNotice('');const form=new FormData(event.currentTarget);
     if(form.get('password')!==form.get('confirmation')){setError('Les nouveaux mots de passe ne correspondent pas.');return;}

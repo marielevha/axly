@@ -1,0 +1,47 @@
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { load, root } = require('./lib/load-typescript.cjs');
+const { mcpLanguage, mcpText, mcpUiError, oauthDescription, localizeMcpFeedback, toolDescriptionsFr } = load(path.join(root, 'lib/mcp-localization.ts'));
+const { handleMcp } = load(path.join(root, 'lib/mcp-http.ts'));
+const { McpToolError } = load(path.join(root, 'lib/mcp-tool-types.ts'));
+const request = (headers = {}, method = 'tools/list', params = {}) => new Request('http://localhost/api/mcp', { method: 'POST',
+  headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...headers },
+  body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
+(async () => {
+  assert.equal(mcpLanguage(request()), 'en');
+  assert.equal(mcpLanguage(request({ 'accept-language': 'de-DE' })), 'en');
+  const { resolveLanguage, DEFAULT_LANG } = load(path.join(root, 'lib/language.ts'));
+  assert.equal(DEFAULT_LANG, 'en');
+  assert.equal(resolveLanguage(null), 'en');
+  assert.equal(resolveLanguage('invalid'), 'en');
+  assert.equal(resolveLanguage('fr'), 'fr');
+  assert.equal(mcpLanguage(request({ 'accept-language': 'en-US,en;q=0.9,fr;q=0.5' })), 'en');
+  assert.equal(mcpLanguage(request({ 'accept-language': 'en;q=0.2,fr-CA;q=0.9' })), 'fr');
+  assert.equal(mcpLanguage(request({ cookie: 'axly-lang=fr', 'accept-language': 'en' })), 'fr');
+  assert.equal(mcpLanguage(request({ cookie: 'axly-lang=en', 'accept-language': 'fr' })), 'en');
+  assert.equal(mcpText('Connection expired or revoked.', 'fr'), 'La connexion a expiré ou a été révoquée.');
+  assert.equal(mcpText('Connection expired or revoked.', 'en'), 'Connection expired or revoked.');
+  assert.notEqual(oauthDescription('invalid_grant', 'fr'), 'invalid_grant');
+  assert(mcpUiError(new TypeError('Failed to fetch'), 'fr').startsWith('Impossible'));
+  assert(mcpUiError(new TypeError('Failed to fetch'), 'en').startsWith('Unable'));
+  assert(mcpUiError(new Error('invalid_scope'), 'fr').startsWith('Vérifiez'));
+  const userPrompt = { title: 'Connection expired or revoked.', body: 'Do not translate my content.', description: 'Viewer access is read only.' };
+  const result = { prompt: userPrompt, message: 'Action inaccessible.' };
+  const translated = localizeMcpFeedback(result, 'fr');
+  assert.deepEqual(translated.prompt, userPrompt);
+  assert.equal(translated.message, 'Action inaccessible.');
+  assert.deepEqual(result.prompt, userPrompt);
+  const fr = await (await handleMcp(request({ cookie: 'axly-lang=fr' }), async () => ({}))).json();
+  const en = await (await handleMcp(request({ cookie: 'axly-lang=en' }), async () => ({}))).json();
+  assert.deepEqual(fr.result.tools.map(t => t.name), en.result.tools.map(t => t.name));
+  for (const tool of fr.result.tools) assert.equal(tool.description, toolDescriptionsFr[tool.name]);
+  assert(en.result.tools[0].description.startsWith('Search'));
+  const fail = async () => { throw new McpToolError('Connection expired or revoked.'); };
+  const params = { name: 'search_prompts', arguments: {} };
+  const deniedFr = await (await handleMcp(request({ cookie: 'axly-lang=fr' }, 'tools/call', params), fail)).json();
+  const deniedEn = await (await handleMcp(request({ cookie: 'axly-lang=en' }, 'tools/call', params), fail)).json();
+  assert(deniedFr.result.content[0].text.startsWith('La connexion'));
+  assert(deniedEn.result.content[0].text.startsWith('Connection'));
+  assert.equal(deniedFr.result.isError, deniedEn.result.isError);
+  console.log('PASS localization: FR/EN selection, cookie priority, translated MCP feedback and tool descriptions, stable protocol identifiers, unchanged user content.');
+})().catch(e => { console.error(e); process.exitCode = 1; });

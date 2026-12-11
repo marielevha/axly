@@ -4,12 +4,13 @@ const {spawn}=require('node:child_process');const {once}=require('node:events');
 const {Pool}=require('pg');const {drizzle}=require('drizzle-orm/node-postgres');const {migrate}=require('drizzle-orm/node-postgres/migrator');
 const root=path.resolve(__dirname,'..');require('@next/env').loadEnvConfig(root,true,{info(){},error(){}});
 const {parseArgs}=require('node:util');
-const {values}=parseArgs({options:{port:{type:'string',default:'3102'},'security-only':{type:'boolean',default:false}}});
+const {values}=parseArgs({options:{port:{type:'string',default:'3102'},'security-only':{type:'boolean',default:false},'mcp-only':{type:'boolean',default:false},'mail-only':{type:'boolean',default:false}}});
+const mailTestConfig={AXLY_MAIL_PROVIDER:values['mail-only']?'resend':'http',AXLY_MAIL_ENABLED:'true',AXLY_MAIL_ENCRYPTION_KEY:randomBytes(32).toString('base64'),RESEND_API_KEY:'re_test_no_live_delivery',RESEND_WEBHOOK_SECRET:'whsec_'+randomBytes(32).toString('base64')};
 // Next.js canonicalizes loopback URLs to localhost for origin checks.
 const port=Number(values.port),base=`http://localhost:${port}`;
 const name='axly_test_'+randomBytes(12).toString('hex');
 const generatedFiles=['next-env.d.ts','tsconfig.json'].map(file=>({file:path.join(root,file),original:fs.readFileSync(path.join(root,file),'utf8')}));
-let child,admin,pool,created=false,log,stopping=false,serverFailure;
+let child,admin,pool,created=false,log,stopping=false,serverFailure,testRole;
 let mailServer,mailUrl;const mail={messages:[],fail:false};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function stop(){
@@ -23,7 +24,7 @@ async function stop(){
 }
 async function start(connectionString){
  serverFailure=undefined;
- child=spawn(process.execPath,[path.join(root,'node_modules/next/dist/bin/next'),'dev','--hostname','127.0.0.1','--port',String(port)],{cwd:root,windowsHide:true,env:{...process.env,NODE_ENV:'development',DB_PROVIDER:'postgres',DATABASE_URL:connectionString,AXLY_TEST_RUN:'1',AXLY_TEST_DATABASE:name,AXLY_COMMUNITY_ONLY:'true',NEXT_PUBLIC_APP_URL:base,AXLY_MAIL_URL:mailUrl,AXLY_MAIL_TOKEN:'integration-mail-only'},stdio:['ignore','pipe','pipe']});
+ child=spawn(process.execPath,[path.join(root,'node_modules/next/dist/bin/next'),'dev','--hostname','127.0.0.1','--port',String(port)],{cwd:root,windowsHide:true,env:{...process.env,...mailTestConfig,NODE_ENV:'development',DB_PROVIDER:'postgres',DATABASE_URL:connectionString,AXLY_TEST_RUN:'1',AXLY_TEST_DATABASE:name,AXLY_COMMUNITY_ONLY:values['mcp-only']||values['mail-only']?'false':'true',NEXT_PUBLIC_APP_URL:base,AXLY_MAIL_URL:mailUrl,AXLY_MAIL_TOKEN:'integration-mail-only'},stdio:['ignore','pipe','pipe']});
  const launched=child;
  launched.stdout.pipe(log,{end:false});launched.stderr.pipe(log,{end:false});
  launched.on('error',e=>{if(child===launched)serverFailure=e.code??'SERVER_ERROR';});
@@ -42,7 +43,16 @@ async function main(){
  const logDirectory=path.join(root,'.tools','postgres-tests');fs.mkdirSync(logDirectory,{recursive:true});
  const logFile=path.join(logDirectory,name+'.log');log=fs.createWriteStream(logFile,{flags:'wx'});
  admin=new Pool({connectionString:source.toString(),connectionTimeoutMillis:5000});
+ if(values['mcp-only']) {
+   const role=(await admin.query('SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user')).rows[0];
+   if(role.rolsuper||role.rolbypassrls) {
+     const proposed='axly_mcp_test_'+randomBytes(12).toString('hex'),password=randomBytes(32).toString('hex');
+     await admin.query('CREATE ROLE "'+proposed+'" LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT PASSWORD \''+password+'\'');
+     testRole=proposed;target.username=testRole;target.password=password;
+   }
+ }
  await admin.query('CREATE DATABASE "'+name+'"');created=true;console.log('Created isolated test database '+name);
+ if(testRole) await admin.query('ALTER DATABASE "'+name+'" OWNER TO "'+testRole+'"');
  pool=new Pool({connectionString:target.toString(),connectionTimeoutMillis:5000});
  await migrate(drizzle(pool),{migrationsFolder:path.join(root,'db/migrations')});
  mailServer=http.createServer(async(req,res)=>{
@@ -53,6 +63,16 @@ async function main(){
  await new Promise(resolve=>mailServer.listen(0,'127.0.0.1',resolve));mailUrl='http://127.0.0.1:'+mailServer.address().port;
  console.log('Applied PostgreSQL migrations; starting isolated server on '+base);
  await start(target.toString());
+ if(values['mail-only']) {
+   const mailResult=await require('./lib/mail-postgres-suite.cjs')({base,pool,connectionString:target.toString(),configuration:mailTestConfig});
+   console.log('PASS mail PostgreSQL: '+mailResult.checks+' checks; no real emails sent; normal application database untouched.');
+   return;
+ }
+ if(values['mcp-only']) {
+   const mcp=await require('./lib/mcp-oauth-suite.cjs')({base,pool,restart:async()=>{await stop();await start(target.toString());}});
+   console.log('PASS MCP OAuth: '+mcp.checks+' HTTP checks; normal application database untouched.');
+   return;
+ }
  let result;
  if(values['security-only']){
    const account={email:'bootstrap@test.invalid',name:'Test Admin',password:randomBytes(24).toString('hex')};
@@ -68,7 +88,7 @@ async function main(){
  console.log('PASS account security: '+security.checks+' HTTP checks; messages captured locally, no external email sent.');
 }
 main().catch(error=>{console.error('FAIL PostgreSQL Community:',error.code==='ERR_ASSERTION'?error.message:error.code??error.cause?.code??error.message);process.exitCode=1;}).finally(async()=>{
- try{await stop();if(pool)await pool.end();if(created){await admin.query('DROP DATABASE "'+name+'" WITH (FORCE)');console.log('Removed isolated test database '+name);}}
+ try{await stop();if(pool)await pool.end();if(created){await admin.query('DROP DATABASE "'+name+'" WITH (FORCE)');console.log('Removed isolated test database '+name);}if(testRole){await admin.query('DROP ROLE "'+testRole+'"');console.log('Removed isolated PostgreSQL runtime role.');}}
  catch(error){console.error('Cleanup failed:',error.code??'CLEANUP_ERROR','Temporary database:',name);process.exitCode=1;}
  finally{
    if(admin)await admin.end();if(log)log.end();if(mailServer)await new Promise(resolve=>mailServer.close(resolve));

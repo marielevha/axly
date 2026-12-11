@@ -3,6 +3,7 @@ import { isSameOrigin } from '@/lib/request-origin';
 import { getSessionFromRequest, SESSION_COOKIE } from '@/lib/auth/session';
 import { after } from 'next/server';
 import { accountSecurity, securityMailReady, requestAccountLink, limitAccountLinkRequests, consumeAccountLink, changeAccountPassword, SecurityError } from '@/lib/auth/security';
+import { mcpLanguage as requestLanguage } from '@/lib/mcp-localization';
 
 type Action='security'|'forgot'|'reset'|'verify'|'resend'|'change';
 export async function securityRoute(req: Request,action: Action): Promise<Response> {
@@ -22,7 +23,7 @@ export async function securityRoute(req: Request,action: Action): Promise<Respon
       if(action==='security')return NextResponse.json(await accountSecurity(user.sub),{headers});
       if(action==='resend'){
         const status=await accountSecurity(user.sub);if(status.emailVerifiedAt)return NextResponse.json({verified:true},{headers});
-        if(!securityMailReady()||!await requestAccountLink('verify',user.email))throw new SecurityError('L’envoi d’e-mails est indisponible. Réessayez plus tard.',503);
+        if(!securityMailReady()||!await requestAccountLink('verify',user.email,false,requestLanguage(req)))throw new SecurityError('L’envoi d’e-mails est indisponible. Réessayez plus tard.',503);
         return NextResponse.json({sent:true},{headers});
       }
       await changeAccountPassword(user.sub,body.currentPassword,body.password);
@@ -31,7 +32,7 @@ export async function securityRoute(req: Request,action: Action): Promise<Respon
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)throw new SecurityError('Adresse e-mail invalide.');
       if(!securityMailReady())throw new SecurityError('La récupération par e-mail est momentanément indisponible. Contactez un administrateur.',503);
       await limitAccountLinkRequests('reset',email);
-      after(async()=>{try{await requestAccountLink('reset',email,true);}catch{/* Never expose account presence, mail errors or secrets. */}});
+      after(async()=>{try{await requestAccountLink('reset',email,true,requestLanguage(req));}catch{/* Never expose account presence, mail errors or secrets. */}});
       return NextResponse.json({message:'Si un compte actif correspond à cette adresse, un lien de réinitialisation vous sera envoyé.'},{headers});
     }else await consumeAccountLink(action==='reset'?'reset':'verify',body.token,body.password);
     const response=NextResponse.json({ok:true},{headers});

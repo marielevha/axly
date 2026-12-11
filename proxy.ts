@@ -5,6 +5,10 @@ import { englishPagePath } from '@/lib/route-aliases';
 import { communityOnlyEnabled, isExtendedFeaturePath } from '@/lib/app-features';
 export async function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
+  if ((path === '/api/mail/webhook' || path === '/api/mail/unsubscribe') && req.method === 'POST') return NextResponse.next();
+  if (path === '/mail/unsubscribe' && ['GET','HEAD'].includes(req.method)) return NextResponse.next();
+  // MCP is anonymous/read-only and validates Origin in its own transport handler.
+  if (path === '/api/mcp' || path === '/api/mcp/personal' || path.startsWith('/api/oauth/') || path.startsWith('/.well-known/oauth-')) return NextResponse.next();
   if (communityOnlyEnabled() && isExtendedFeaturePath(englishPagePath(path) ?? path)) {
     return path.startsWith('/api/')
       ? NextResponse.json({ error: 'Fonctionnalité indisponible en mode Community.' }, { status: 404 })
