@@ -40,7 +40,7 @@ service_exists() { systemctl list-unit-files "$1.service" --no-legend 2>/dev/nul
 
 health_check() {
   for _ in $(seq 1 30); do
-    if curl -fsS -o /dev/null --max-time 5 "$HEALTH_URL"; then return 0; fi
+    if curl -fs -o /dev/null --max-time 5 "$HEALTH_URL"; then return 0; fi
     sleep 2
   done
   return 1
