@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { dateToIso } from '@/lib/dates';
 import { getCurrentUser, getRole, roleAtLeast, getRequestLang, type CurrentUser } from "@/lib/server-user";
 import {
   RARITIES,
@@ -191,7 +192,5 @@ export function slugify(s: string): string {
 }
 
 export function toIso(v: unknown): string | null {
-  if (!v) return null;
-  const d = v instanceof Date ? v : new Date(String(v));
-  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  return dateToIso(v);
 }

@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { DEFAULT_LANG, LANG_COOKIE, LANG_STORAGE, resolveLanguage, type Lang } from '@/lib/language';
+import { dateToIso } from '@/lib/dates';
 
 export { DEFAULT_LANG, LANG_COOKIE, LANG_STORAGE };
 export type { Lang };
@@ -71,7 +72,9 @@ export function useI18n(): I18nCtx {
 // Relative time (shared with ui.tsx timeAgo)
 // ---------------------------------------------------------------------------
 export function timeAgoTranslated(iso: string, lang: Lang = getLang()): string {
-  const diff = Date.now() - new Date(iso).getTime();
+  const normalized = dateToIso(iso);
+  if (!normalized) return '—';
+  const diff = Math.max(0, Date.now() - new Date(normalized).getTime());
   const mins = Math.floor(diff / 60000);
   if (lang === "en") {
     if (mins < 1) return "just now";

@@ -331,7 +331,7 @@ Après modification de `.env`, `docker compose up -d --force-recreate app` recha
 
 ### Déployer Community uniquement
 
-Ajouter `AXLY_COMMUNITY_ONLY=true` dans `.env` ou dans les variables du serveur d'hébergement. Ce mode masque Teams, le sélecteur d'espace, Badge Studio, les contributions et les liens « Offrir un café ». Les pages correspondantes redirigent vers l'accueil et leurs API (y compris les webhooks de paiement) sont désactivées. Les fonctions Community, les badges communautaires et l'administration des utilisateurs restent disponibles. Aucune donnée n'est supprimée.
+Ajouter `AXLY_COMMUNITY_ONLY=true` dans `.env` ou dans les variables du serveur d'hébergement. Ce mode masque Teams, le sélecteur d'espace, les contributions et les liens « Offrir un café ». Les pages correspondantes redirigent vers l'accueil et leurs API (y compris les webhooks de paiement) sont désactivées. Les fonctions Community, le Badge Studio communautaire réservé aux modérateurs et administrateurs, les badges communautaires et l'administration des utilisateurs restent disponibles. Aucune donnée n'est supprimée.
 
 Pour réactiver les extensions, passer la même variable à `false`, puis redémarrer le serveur (ou redéployer sur l'hébergeur). Il s'agit d'une variable serveur lue à l'exécution ; aucune variable `NEXT_PUBLIC_` supplémentaire n'est nécessaire.
 

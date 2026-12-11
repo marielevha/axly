@@ -233,7 +233,7 @@ export function DashboardView({
       {/* ========================= 5. FRESH FROM THE LAB ========================= */}
       <section>
         <SectionHeader
-          title={t("Fresh from the Lab", "Fresh from the Lab")}
+          title={t("Tout droit sortis du Labo", "Fresh from the Lab")}
           hint={t("Tout chaud, à peine sorti du bocal.", "Piping hot, straight out of the tank.")}
           actionLabel={t("Tout explorer", "Explore all")}
           onAction={() => onNavigate("explore")}
@@ -279,7 +279,7 @@ export function DashboardView({
         <Card className="p-5">
           <div className="mb-4 flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 font-display text-base font-bold text-ink">
-              <Users size={16} className="text-brand" /> {t("The Axly Club", "The Axly Club")}
+              <Users size={16} className="text-brand" /> {t("Le Club Axly", "The Axly Club")}
             </h2>
             <button
               onClick={() => onNavigate("community")}

@@ -31,7 +31,10 @@ module.exports = async function communitySuite({ base, database, pool, restart }
   for(const path of ['/api/collections','/api/badges','/api/challenges','/api/analytics','/api/accounts'])expect(await request(path,{cookie:admin.cookie}),200,path);
   expect(await request('/api/analytics',{cookie:member.cookie}),403);
   expect(await request('/api/accounts',{cookie:member.cookie}),403);
-  for(const path of ['/api/workspaces','/api/support','/api/studio/dashboard','/api/billing/webhook'])expect(await request(path,{cookie:admin.cookie}),404,path);
+  for(const path of ['/api/workspaces','/api/support','/api/billing/webhook'])expect(await request(path,{cookie:admin.cookie}),404,path);
+  expect(await request('/api/studio/dashboard',{cookie:admin.cookie}),200,'Community Badge Studio remains available to administrators');
+  expect(await request('/api/studio/dashboard',{cookie:member.cookie}),403,'Community Badge Studio rejects contributors');
+  expect(await request('/api/studio/dashboard'),401,'Community Badge Studio requires authentication');
   pass('real PostgreSQL demo queries, badges, rankings, analytics, admin authorization and Community-only boundaries');
   const fields={title:'PostgreSQL public prompt',body:'Bonjour {nom}',description:'Integration coverage',status:'published',visibility:'team',tags:['integration'],aiModel:'Any model',difficulty:'Beginner',variableTypes:{nom:'text'}};
   expect(await request('/api/prompts',{body:fields}),401);

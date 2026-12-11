@@ -175,7 +175,7 @@ function HomeInner() {
 
   const applyUrl = useCallback(async () => {
     const u = readUrl();
-    if (communityOnly && u.view && ['studio', 'members', 'teams', 'billing'].includes(u.view)) u.view = 'dashboard';
+    if (communityOnly && u.view && ['members', 'teams', 'billing'].includes(u.view)) u.view = 'dashboard';
     let editing: Prompt | null = null;
     if (u.view === "editor" && u.edit) {
       try {
@@ -238,7 +238,7 @@ function HomeInner() {
   const role = me?.role ?? null;
   const isAdmin = role === "Administrateur";
   const canModerate = role === "Modérateur" || isAdmin;
-  const canStudio = !communityOnly && canModerate && (!isWorkspace || (isAdmin && workspace?.plan_key !== 'starter'));
+  const canStudio = canModerate && (!isWorkspace || (!communityOnly && isAdmin && workspace?.plan_key !== 'starter'));
   const pendingTotal = (me?.pendingCategories ?? 0) + (me?.pendingModels ?? 0);
 
   // theme bootstrap — warm light playground by default, night dive optional
@@ -271,7 +271,7 @@ function HomeInner() {
   }, []);
 
   const navigate = useCallback((v: string, categorySlug?: string) => {
-    if (communityOnly && ['studio', 'members', 'teams', 'billing'].includes(v)) v = 'dashboard';
+    if (communityOnly && ['members', 'teams', 'billing'].includes(v)) v = 'dashboard';
     if (!signedIn && isPersonalView(v)) {
       window.location.assign(`/login?next=${encodeURIComponent(workspacePagePath(VIEW_PATHS[v]))}`);
       return;

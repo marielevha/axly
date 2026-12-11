@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { dateToIso } from '@/lib/dates';
 import { activeWorkspace } from '@/lib/workspace-context';
 import { sql } from "drizzle-orm";
 import type { Prompt, PromptStatus, VariableType } from "@/lib/types";
@@ -81,13 +82,7 @@ interface PromptRow {
  * as strings, while typed `db.select()` returns Date objects. Normalize both.
  */
 export function toIso(v: unknown): string {
-  if (v instanceof Date) return v.toISOString();
-  if (typeof v === "string") {
-    const s = v.includes("T") ? v : v.replace(" ", "T");
-    const d = new Date(s);
-    return isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
-  }
-  return new Date().toISOString();
+  return dateToIso(v) ?? '';
 }
 
 function toPrompt(r: PromptRow): Prompt {
