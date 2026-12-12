@@ -63,6 +63,8 @@ function Showcase({ slide, onSlide }: { slide: number; onSlide: (index: number) 
   </aside>;
 }
 
+type Credentials = { email: FormDataEntryValue | null; password: FormDataEntryValue | null; name: FormDataEntryValue | null; remember: boolean };
+
 export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const register = mode === 'register';
   const devLogin = process.env.NODE_ENV === 'development' && !register;
@@ -74,6 +76,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const [setup, setSetup] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [accountCreated, setAccountCreated] = useState(false);
+  const [verification, setVerification] = useState<{ email: string; sent: boolean; credentials: Credentials } | null>(null);
   const [notice, setNotice] = useState('');
   const [slide, setSlide] = useState(0);
 
@@ -112,19 +115,34 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     if (busy) return;
     setError(''); setBusy(true);
     const form = new FormData(event.currentTarget);
-    const body = { email: form.get('email'), password: form.get('password'), name: form.get('name'), remember: register || form.get('remember') === 'on' };
+    const body: Credentials = { email: form.get('email'), password: form.get('password'), name: form.get('name'), remember: register || form.get('remember') === 'on' };
     try {
       if (register && !accountCreated) {
-        await readApi(fetch,'/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const created = await readApi<{ emailVerificationSent?: boolean }>(fetch,'/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         setAccountCreated(true);
+        // Tell the member about the verification email before signing them in.
+        setVerification({ email: String(body.email ?? ''), sent: created.emailVerificationSent === true, credentials: body });
+        return;
       }
-      await readApi(fetch,'/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      if (devLogin) {
-        try { localStorage.setItem(DEV_LOGIN_STORAGE_KEY, JSON.stringify({ email: body.email, password: body.password })); } catch { /* Login still succeeds without storage. */ }
-      }
-      const next = new URLSearchParams(window.location.search).get('next') ?? '/';
-      window.location.assign(next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') ? next : '/');
+      await signIn(body);
     } catch (e) { setError(e instanceof Error ? e.message : 'Connexion impossible. Réessayez.'); }
+    finally { setBusy(false); }
+  }
+
+  async function signIn(body: Credentials) {
+    await readApi(fetch,'/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (devLogin) {
+      try { localStorage.setItem(DEV_LOGIN_STORAGE_KEY, JSON.stringify({ email: body.email, password: body.password })); } catch { /* Login still succeeds without storage. */ }
+    }
+    const next = new URLSearchParams(window.location.search).get('next') ?? '/';
+    window.location.assign(next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') ? next : '/');
+  }
+
+  async function continueToApp() {
+    if (!verification || busy) return;
+    setError(''); setBusy(true);
+    try { await signIn(verification.credentials); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Connexion impossible. Réessayez.'); }
     finally { setBusy(false); }
   }
 
@@ -134,10 +152,18 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
         <Link href="/login" className={styles.brand} aria-label="Axly — connexion"><AxlyLogo compact /><span>Axly<span className={styles.brandPeriod}>.</span></span></Link>
         <div className={styles.formContent}>
           <span className={styles.eyebrow}>{register ? 'VOTRE PROCHAINE BONNE IDÉE COMMENCE ICI' : 'VOTRE ESPACE, VOS IDÉES, VOTRE ÉQUIPE'}</span>
-          <h1 id="auth-title">{register ? 'Faisons connaissance.' : 'Heureux de vous revoir.'}</h1>
-          <p className={styles.intro}>{register ? 'Déjà dans l’équipe ? ' : 'Pas encore de compte ? '}<Link href={register ? '/login' : '/register'}>{register ? 'Se connecter' : 'Créer un compte'}</Link></p>
-          {setup && <p className={styles.setupNote}>{register ? 'Bienvenue ! Ce premier compte sera administrateur.' : <>Votre espace est prêt. <Link href="/register">Créez le premier compte administrateur.</Link></>}</p>}
-          <form method="post" onSubmit={submit} className={styles.form}>
+          <h1 id="auth-title">{verification ? 'Vérifiez votre boîte e-mail.' : register ? 'Faisons connaissance.' : 'Heureux de vous revoir.'}</h1>
+          {!verification && <p className={styles.intro}>{register ? 'Déjà dans l’équipe ? ' : 'Pas encore de compte ? '}<Link href={register ? '/login' : '/register'}>{register ? 'Se connecter' : 'Créer un compte'}</Link></p>}
+          {setup && !verification && <p className={styles.setupNote}>{register ? 'Bienvenue ! Ce premier compte sera administrateur.' : <>Votre espace est prêt. <Link href="/register">Créez le premier compte administrateur.</Link></>}</p>}
+          {verification ? <div className={styles.form} role="status">
+            <p className={styles.setupNote}><Check size={16} aria-hidden /> Votre compte est créé.</p>
+            {verification.sent
+              ? <p className={styles.intro}>Un e-mail de vérification vient d’être envoyé à <strong>{verification.email}</strong>. Cliquez sur le lien qu’il contient pour confirmer votre adresse : vous pourrez alors publier, commenter, réagir, évaluer et gagner des badges. Pensez à regarder dans vos indésirables.</p>
+              : <p className={styles.intro}>L’e-mail de vérification n’a pas pu être envoyé pour le moment. Une fois connecté, renvoyez-le depuis le bandeau d’accueil ou les paramètres du compte : la confirmation est nécessaire pour publier, commenter, réagir et évaluer.</p>}
+            <p className={styles.help}>En attendant, vous pouvez déjà explorer Axly, copier des prompts et écrire des brouillons.</p>
+            {error && <p role="alert" className={styles.error}>{error}</p>}
+            <button type="button" className={styles.submit} onClick={() => void continueToApp()} disabled={busy}>{busy ? <><Loader2 size={18} className={styles.spinner} /> Un instant…</> : <>Continuer vers Axly<ArrowRight size={18} /></>}</button>
+          </div> : <form method="post" onSubmit={submit} className={styles.form}>
             <fieldset disabled={busy}>
               {register && <div className={styles.field}><label htmlFor="auth-name">Nom complet</label><input id="auth-name" name="name" placeholder="Votre prénom et votre nom" required minLength={2} maxLength={80} autoComplete="name" /></div>}
               <div className={styles.field}><label htmlFor="auth-email">Adresse e-mail</label><input id="auth-email" name="email" type="email" placeholder="vous@entreprise.com" required maxLength={254} autoComplete="username" autoCapitalize="none" spellCheck={false} value={email} onChange={event => setEmail(event.target.value)} /></div>
@@ -153,7 +179,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
               {error && <p role="alert" className={styles.error}>{accountCreated ? 'Votre compte est créé. ' : ''}{error}</p>}
               <button type="submit" className={styles.submit}>{busy ? <><Loader2 size={18} className={styles.spinner} /> Un instant…</> : <>{register && !accountCreated ? 'Créer mon compte' : 'Se connecter'}<ArrowRight size={18} /></>}</button>
             </fieldset>
-          </form>
+          </form>}
           <div className={styles.secure}><LockKeyhole size={14} /><span>Vos idées sont entre de bonnes mains.</span></div>
           {register && <Link href="/login" className={styles.backLink}><ArrowLeft size={15} /> Retour à la connexion</Link>}
         </div>

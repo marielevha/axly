@@ -1,5 +1,6 @@
 import { promptAccessResponse } from '@/lib/prompt-access';
 import { NextResponse } from "next/server";
+import { requireVerifiedEmail } from '@/lib/auth/verification';
 import { db } from "@/lib/db";
 import { comments, notifications, activities } from "@/db/schema";
 import { eq, sql } from "drizzle-orm";
@@ -111,6 +112,8 @@ export async function POST(req: Request, { params }: Params) {
   if (accessDenied) return accessDenied;
   const user = await getCurrentUser(req);
   if (!user) return NextResponse.json({ error: errText(req, "Connectez-vous pour commenter.", "Sign in to comment.") }, { status: 401 });
+  const unverified = await requireVerifiedEmail(req, user.email, "comment.create");
+  if (unverified) return unverified;
   const b = (await req.json()) as CommentBody;
   const body = (b.body ?? "").trim();
   if (!body) return NextResponse.json({ error: errText(req, "Le commentaire ne peut pas être vide.", "Comment cannot be empty.") }, { status: 400 });

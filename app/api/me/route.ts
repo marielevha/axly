@@ -1,6 +1,7 @@
 import { and as _liveAnd } from 'drizzle-orm';
 import { liveContent as _liveContent } from '@/lib/live-content';
 import { NextResponse } from "next/server";
+import { isEmailVerified } from '@/lib/auth/verification';
 import { after } from '@/lib/scoped-after';
 import { db } from "@/lib/db";
 import { profiles, prompts, favorites } from "@/db/schema";
@@ -75,6 +76,8 @@ export async function GET(req: Request) {
       },
       badges: badgeKeys,
       unreadNotifications: unread,
+      // False only when the member must confirm their address before public actions.
+      emailVerified: await isEmailVerified(user.email),
     },
     { headers: { "cache-control": "no-store" } },
   );

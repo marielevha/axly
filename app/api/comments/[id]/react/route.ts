@@ -2,6 +2,7 @@ import { and as _liveAnd } from 'drizzle-orm';
 import { liveContent as _liveContent } from '@/lib/live-content';
 import { promptAccessResponse } from '@/lib/prompt-access';
 import { NextResponse } from "next/server";
+import { requireVerifiedEmail } from '@/lib/auth/verification';
 import { db } from "@/lib/db";
 import { commentReactions } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
@@ -19,6 +20,8 @@ export async function POST(req: Request, { params }: Params) {
   if (accessDenied) return accessDenied;
   const user = await getCurrentUser(req);
   if (!user) return NextResponse.json({ error: errText(req, "Connectez-vous pour réagir.", "Sign in to react.") }, { status: 401 });
+  const unverified = await requireVerifiedEmail(req, user.email, "comment.react");
+  if (unverified) return unverified;
   const b = (await req.json()) as { emoji?: string };
   const emoji = b.emoji ?? "";
   if (!ALLOWED.includes(emoji)) {

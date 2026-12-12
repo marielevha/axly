@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireVerifiedEmail } from '@/lib/auth/verification';
 import { db } from "@/lib/db";
 import { prompts, promptVersions, activities } from "@/db/schema";
 import { sql } from "drizzle-orm";
@@ -74,6 +75,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: errText(req, "Le titre doit contenir 120 caractères au maximum.", "Title must be 120 characters or less.") }, { status: 400 });
   }
   const status = b.status === "published" ? "published" : "draft";
+  if (status === "published") { const unverified = await requireVerifiedEmail(req, user.email, "prompt.publish"); if (unverified) return unverified; }
   const catError = await checkCategoryUsable(b.categoryId, user.email, getRequestLang(req));
   if (catError) return NextResponse.json({ error: catError }, { status: 400 });
   const modelError = await checkModelUsable(b.aiModel, user.email, getRequestLang(req));

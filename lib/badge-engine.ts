@@ -1,4 +1,5 @@
 import { logger } from '@/lib/logger';
+import { verifiedEmails } from '@/lib/auth/verification';
 // ---------------------------------------------------------------------------
 // Badge Studio — server engine: metrics on real data, evaluation, awarding,
 // simulation, catalog bootstrap. Rules are interpreted, never executed.
@@ -394,7 +395,10 @@ export interface EvaluateOptions {
 export async function evaluateUsers(emails: string[] | null, opts: EvaluateOptions): Promise<Map<string, string[]>> {
   const result = new Map<string, string[]>();
   const now = new Date();
-  const users = (emails ?? (await realMembers())).filter((e) => !isDemoEmail(e));
+  const candidates = (emails ?? (await realMembers())).filter((e) => !isDemoEmail(e));
+  // Badges are public recognition: unconfirmed addresses do not earn them (lib/auth/verification.ts).
+  const allowed = await verifiedEmails(candidates);
+  const users = candidates.filter((e) => allowed.has(e.toLowerCase()));
   if (users.length === 0) return result;
 
   const badges = (await loadBadges({ ids: opts.badgeIds, activeOnly: true })).filter(

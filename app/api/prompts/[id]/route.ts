@@ -2,6 +2,7 @@ import { and as _liveAnd } from 'drizzle-orm';
 import { liveContent as _liveContent } from '@/lib/live-content';
 import { promptAccessResponse } from '@/lib/prompt-access';
 import { NextResponse } from "next/server";
+import { requireVerifiedEmail } from '@/lib/auth/verification';
 import { moveToTrash } from '@/lib/trash';
 import { resolveChallenge } from "@/lib/challenges";
 import { checkCategoryUsable } from "@/lib/category-access";
@@ -135,6 +136,7 @@ export async function PATCH(req: Request, { params }: Params) {
     if (!["draft", "published", "archived"].includes(status)) {
       return NextResponse.json({ error: errText(req, "Statut invalide.", "Invalid status.") }, { status: 400 });
     }
+    if (status === "published" && existing.status !== "published") { const unverified = await requireVerifiedEmail(req, user.email, "prompt.publish"); if (unverified) return unverified; }
     updates.status = status;
     if (status === "published" && existing.status !== "published") {
       updates.publishedAt = new Date();

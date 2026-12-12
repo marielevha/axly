@@ -4,6 +4,7 @@ import { DismissibleDetails } from '@/components/axly/DismissibleDetails';
 import { useDismissiblePopover } from '@/lib/use-dismissible-popover';
 import { useAppFeatures } from '@/components/axly/AppFeatures';
 import { ApiErrorNotice } from '@/components/axly/ApiErrorNotice';
+import { EmailVerificationBanner } from '@/components/axly/EmailVerificationBanner';
 import { scopedFetch, currentWorkspaceSlug, workspacePagePath } from '@/lib/workspace-client';
 
 
@@ -556,6 +557,7 @@ function HomeInner() {
       {/* ---------------- MAIN ---------------- */}
       <main className="mx-auto max-w-[1280px] p-4 pb-28 md:p-6 lg:pb-8 lg:p-7">
         {meApi.error ? <ApiErrorNotice message={meApi.error} onRetry={() => Promise.all([meApi.reload(),categoriesApi.reload()])} /> : <>
+        {signedIn && !isWorkspace && me?.emailVerified === false && <EmailVerificationBanner email={me.email} />}
         {isWorkspace && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line border-l-4 bg-panel px-4 py-3" style={{ borderLeftColor: workspace?.accent ?? '#EB6739' }}><div><p className="text-xs font-bold text-ink">Axly Teams · {workspace?.name ?? workspaceSlug}</p><p className="mt-1 text-[11px] text-subtle">Espace professionnel privé · aucune publication automatique dans Community</p></div><a href={`/w/${workspaceSlug}/members`} className="text-xs font-semibold text-brand">Membres et paramètres</a></div>}
         {!routed || (!signedIn && !openPromptId && PERSONAL_VIEWS.has(view)) ? (
           <div className="flex justify-center py-24 text-subtle">

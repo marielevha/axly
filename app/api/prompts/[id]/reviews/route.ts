@@ -2,6 +2,7 @@ import { and as _liveAnd } from 'drizzle-orm';
 import { liveContent as _liveContent } from '@/lib/live-content';
 import { promptAccessResponse } from '@/lib/prompt-access';
 import { NextResponse } from "next/server";
+import { requireVerifiedEmail } from '@/lib/auth/verification';
 import { db } from "@/lib/db";
 import { reviews, prompts, activities, notifications } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
@@ -61,6 +62,8 @@ export async function POST(req: Request, { params }: Params) {
   if (accessDenied) return accessDenied;
   const user = await getCurrentUser(req);
   if (!user) return NextResponse.json({ error: errText(req, "Connectez-vous pour évaluer des prompts.", "Sign in to review prompts.") }, { status: 401 });
+  const unverified = await requireVerifiedEmail(req, user.email, "review.create");
+  if (unverified) return unverified;
 
   const [prompt] = await db.select().from(prompts).where(_liveAnd(_liveContent('prompts'), eq(prompts.id, id))).limit(1);
   if (!prompt) return NextResponse.json({ error: errText(req, "Prompt introuvable.", "Prompt not found.") }, { status: 404 });

@@ -2,9 +2,9 @@ import type { Instrumentation } from 'next';
 import { errorFields, logger, requestFields } from '@/lib/logger';
 
 /** Startup marker in the logs (one per server process). */
-export function register(): void {
+export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
-  logger.info('app.start', { pid: process.pid, node: process.version, env: process.env.NODE_ENV, logLevel: process.env.AXLY_LOG_LEVEL || 'info' });
+  (await import('@/lib/instrumentation-node')).logStartup();
 }
 
 /**

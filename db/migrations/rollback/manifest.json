@@ -56,6 +56,10 @@
     "0013_content_trash": {
       "strategy": "restore",
       "reason": "Historical migration: no reviewed lossless inverse. Recover from verified pre-deployment archive."
+    },
+    "0014_grandfather_email_verification": {
+      "strategy": "restore",
+      "reason": "Data backfill: confirmed dates cannot be told apart from real confirmations afterwards. Recover from verified pre-deployment archive."
     }
   }
 }

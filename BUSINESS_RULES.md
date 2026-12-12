@@ -34,6 +34,17 @@
 - Sur le formulaire de connexion, décocher « Rester connecté pendant 7 jours » crée un cookie limité à la session du navigateur ; sa validité côté serveur reste plafonnée à sept jours.
 - SQLite est la base de remplacement par défaut. Les migrations PostgreSQL sont conservées pour le futur environnement ; changer de moteur ne transfère pas automatiquement les données.
 
+## Confirmation de l'adresse e-mail (Community)
+
+- Sans adresse confirmée, un membre connecté peut explorer, copier et réutiliser des prompts, gérer ses favoris et collections, et écrire des brouillons.
+- Une adresse confirmée est exigée pour : publier un prompt (création publiée, passage d'un brouillon à « publié », publication via MCP), commenter ou modifier un commentaire, réagir à un commentaire, évaluer un prompt, et gagner des badges. Le classement ne compte que les prompts publiés, il n'inclut donc que des membres confirmés.
+- Après la création du compte, un écran indique qu'un e-mail de vérification a été envoyé (ou qu'il n'a pas pu l'être) avant la connexion. Connecté sans confirmation, le membre voit un bandeau avec « Renvoyer l'e-mail ».
+- Après confirmation du lien, le membre est redirigé vers l'Accueil avec un message de confirmation.
+- Exemptions : Modérateurs et Administrateurs ; workspaces Teams (l'accès passe par une invitation envoyée par e-mail).
+- Tant que l'envoi d'e-mails n'est pas configuré, la confirmation n'est pas exigée (personne ne pourrait confirmer) ; un avertissement est journalisé.
+- Les comptes existant au déploiement de cette règle (migration `0014`) sont considérés comme confirmés.
+- La réinitialisation du mot de passe reste accessible sans confirmation.
+
 ## Notifications e-mail (Axly Mail)
 
 - **Entrée au podium (Top 3)** : quand un prompt entre pour la première fois dans le Top 3 (détection à chaque nouvel avis, une seule fois par prompt — minimum 3 avis, score bayésien), son auteur reçoit :

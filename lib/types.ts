@@ -164,6 +164,8 @@ export interface Me {
     badges: string[];
   };
   unreadNotifications: number;
+  /** False when the address must be confirmed before publishing, commenting, reacting or reviewing. */
+  emailVerified?: boolean;
   badges: string[];
   /** Admins only: number of category proposals awaiting validation */
   pendingCategories?: number;

@@ -2,6 +2,7 @@ import { and as _liveAnd } from 'drizzle-orm';
 import { liveContent as _liveContent } from '@/lib/live-content';
 import { promptAccessResponse } from '@/lib/prompt-access';
 import { NextResponse } from "next/server";
+import { requireVerifiedEmail } from '@/lib/auth/verification';
 import { db } from "@/lib/db";
 import { comments } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -17,6 +18,8 @@ export async function PATCH(req: Request, { params }: Params) {
   if (accessDenied) return accessDenied;
   const user = await getCurrentUser(req);
   if (!user) return NextResponse.json({ error: errText(req, "Connexion requise.", "Sign in required.") }, { status: 401 });
+  const unverified = await requireVerifiedEmail(req, user.email, "comment.edit");
+  if (unverified) return unverified;
   const [existing] = await db.select().from(comments).where(_liveAnd(_liveContent('comments'), eq(comments.id, id))).limit(1);
   if (!existing) return NextResponse.json({ error: errText(req, "Commentaire introuvable.", "Comment not found.") }, { status: 404 });
   if (existing.authorEmail !== user.email) {

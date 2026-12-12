@@ -1,3 +1,4 @@
+import { isEmailVerified } from '@/lib/auth/verification';
 import { randomUUID } from 'node:crypto';
 import { getDatabasePool, getIdentityPool } from '@/lib/db';
 import { databaseProvider } from '@/lib/database-config';
@@ -65,12 +66,17 @@ async function currentPrompt(id: string, identity: OAuthIdentity) {
 function checkTargetTeam(args: Record<string, unknown>) {
   if (args.accessTeamId && (!activeWorkspace() || !activeWorkspace()!.teamIds.includes(String(args.accessTeamId)))) throw new McpToolError('You must belong to the selected team.');
 }
+// Community publishing requires a confirmed address (see lib/auth/verification.ts).
+async function requireVerifiedPublisher(name: string, identity: OAuthIdentity) {
+  if (name === 'publish_prompt' && !(await isEmailVerified(identity.email))) throw new McpToolError('Confirm your email address in Axly before publishing. Drafts remain available.');
+}
 export async function prepareAction(name: string, args: Record<string, unknown>, identity: OAuthIdentity) {
   const workspace = String(args.workspace); checkScope(identity, name, workspace);
   await oauthLimit('write:' + identity.userId, 30, 60000);
   if (name === 'update_prompt' && !Object.keys(content).some(k => k in args)) throw new McpToolError('Provide at least one content change.');
   return inTarget(identity, workspace, async () => {
     checkTargetTeam(args);
+    await requireVerifiedPublisher(name, identity);
     if (name !== 'create_prompt') {
       const current = await currentPrompt(String(args.id), identity);
       if (name === 'publish_prompt') checkTargetTeam({ ...args, accessTeamId: args.accessTeamId ?? current.access_team_id });
@@ -117,6 +123,7 @@ export async function previewAction(id: string, userId: string) {
 }
 async function mutate(name: string, args: Record<string, unknown>, identity: OAuthIdentity, actionId: string) {
   const context = activeWorkspace();
+  await requireVerifiedPublisher(name, identity);
   if (args.categoryId) { const err = await checkCategoryUsable(String(args.categoryId), identity.email, 'en'); if (err) throw new McpToolError(err); }
   if (args.aiModel) { const err = await checkModelUsable(String(args.aiModel), identity.email, 'en'); if (err) throw new McpToolError(err); }
   const transaction = context ? workspaceTransaction : identityTransaction;
