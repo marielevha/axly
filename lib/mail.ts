@@ -1,3 +1,5 @@
+
+import { translate } from "@/lib/translations";
 /**
  * Transactional email — Axly Mail.
  *
@@ -29,33 +31,21 @@ export async function sendTop3Email(params: {
   const firstName = name.split(" ")[0] || name;
 
   const rankLabel = (lang === "fr" ? MAIL_RANK_FR : MAIL_RANK_EN)[rank - 1] ?? `#${rank}`;
-  const badgeLabel = lang === "fr" ? "Vainqueur du Top 3" : "Top 3 Winner";
+  const badgeLabel = translate(lang, "mail.top.3.winner");
   const badgeDesc =
-    lang === "fr"
-      ? "Un de vos prompts a atteint le podium du playground."
-      : "One of your prompts reached the playground podium.";
+    translate(lang, "mail.one.of.your.prompts.reached.the.playground.podium");
 
   const subject =
-    lang === "fr"
-      ? `🏆 ${firstName}, votre prompt vient de monter sur le podium !`
-      : `🏆 ${firstName}, your prompt just climbed onto the podium!`;
+    translate(lang, "mail.your.prompt.just.climbed.onto.the.podium", { firstName: firstName });
 
-  const heading = lang === "fr" ? "Ce prompt mérite son trophée !" : "This prompt earned its trophy!";
+  const heading = translate(lang, "AxlyApp.this.prompt.earned.its.trophy");
   const intro =
-    lang === "fr"
-      ? `Bravo ${firstName}, votre prompt entre au Hall of Fame du Prompt Playground :`
-      : `Congrats ${firstName}, your prompt just entered the Prompt Playground Hall of Fame:`;
+    translate(lang, "mail.congrats.your.prompt.just.entered.the.prompt.playground", { firstName: firstName });
   const badgeTitle = isNewBadge
-    ? lang === "fr"
-      ? "Nouveau badge débloqué"
-      : "New badge unlocked"
-    : lang === "fr"
-      ? "Votre badge"
-      : "Your badge";
-  const cta = lang === "fr" ? "Voir mon prompt sur le podium" : "See my prompt on the podium";
-  const footer = lang === "fr"
-    ? "Axly — The Prompt Playground · Axly"
-    : "Axly — The Prompt Playground · Axly";
+    ? translate(lang, "BadgeCollection.new.badge.unlocked")
+    : translate(lang, "mail.your.badge");
+  const cta = translate(lang, "mail.see.my.prompt.on.the.podium");
+  const footer = translate(lang, "mail.axly.the.prompt.playground.axly");
 
   const html = `<!DOCTYPE html>
 <html lang="${lang}">
@@ -130,9 +120,7 @@ export async function sendTop3Email(params: {
 </html>`;
 
   const text =
-    lang === "fr"
-      ? `${heading}\n\n${intro}\n\n- ${promptTitle} (${rankLabel})\n\n${badgeTitle} : ${badgeLabel} — ${badgeDesc}\n\n${cta} : ${appUrl}\n\n${footer}`
-      : `${heading}\n\n${intro}\n\n- ${promptTitle} (${rankLabel})\n\n${badgeTitle}: ${badgeLabel} — ${badgeDesc}\n\n${cta}: ${appUrl}\n\n${footer}`;
+    translate(lang, "mail.message", { heading: heading, intro: intro, promptTitle: promptTitle, rankLabel: rankLabel, badgeTitle: badgeTitle, badgeLabel: badgeLabel, badgeDesc: badgeDesc, cta: cta, appUrl: appUrl, footer: footer });
 
   return sendMail({ to, subject, html, text, lang });
 }
@@ -236,7 +224,7 @@ export function badgeNotificationText(badgeKey: string, lang: "fr" | "en"): { ti
   const copy = BADGE_MAIL[badgeKey]?.[lang];
   if (!copy) return null;
   return {
-    title: lang === "fr" ? `${copy.emoji} Nouveau badge : ${copy.label}` : `${copy.emoji} New badge: ${copy.label}`,
+    title: translate(lang, "badge.engine.new.badge", { emoji: copy.emoji, label: copy.label }),
     body: copy.message,
   };
 }
@@ -257,11 +245,9 @@ export async function sendBadgeEmail(params: {
   const firstName = name.split(" ")[0] || name;
 
   const subject =
-    lang === "fr"
-      ? `${copy.emoji} ${firstName}, vous débloquez le badge « ${copy.label} » !`
-      : `${copy.emoji} ${firstName}, you unlocked the "${copy.label}" badge!`;
-  const greeting = lang === "fr" ? `Bravo ${firstName} !` : `Well done ${firstName}!`;
-  const badgeTitle = lang === "fr" ? "Nouveau badge débloqué" : "New badge unlocked";
+    translate(lang, "mail.you.unlocked.the.badge", { emoji: copy.emoji, firstName: firstName, label: copy.label });
+  const greeting = translate(lang, "mail.well.done", { firstName: firstName });
+  const badgeTitle = translate(lang, "BadgeCollection.new.badge.unlocked");
   const footer = "Axly — The Prompt Playground · Axly";
 
   const html = `<!DOCTYPE html>
@@ -322,7 +308,7 @@ export async function sendBadgeEmail(params: {
 </body>
 </html>`;
 
-  const sep = lang === "fr" ? " : " : ": ";
+  const sep = translate(lang, "mail.message.fefdb2");
   const text = `${greeting}\n\n${copy.message}\n\n${badgeTitle}${sep}${copy.emoji} ${copy.label} — ${copy.description}\n\n${copy.next}\n\n${copy.cta}${sep}${appUrl}\n\n${footer}`;
 
   return sendMail({ to, subject, html, text, lang });

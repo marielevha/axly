@@ -1,3 +1,5 @@
+
+import { translate } from "@/lib/translations";
 import { mailAdmin, mailAdminData, MailAdminError } from '@/lib/mail-admin';
 import { getIdentityPool } from '@/lib/db';
 import { ensureMailSchema } from '@/lib/mail-schema';
@@ -26,9 +28,9 @@ async function handle(req: Request) {
     const to = typeof body.to === 'string' && body.to.trim() ? body.to.trim() : user.email!;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || to.length > 254) throw new MailRequestError('Invalid email address.');
     const lang = mcpLanguage(req), url = process.env.NEXT_PUBLIC_APP_URL || 'https://axly-prompt.com';
-    const message = transactionalTemplate({ lang, title: lang === 'fr' ? 'Axly : votre e-mail de test' : 'Axly: your test email', intro: lang === 'fr' ? 'La chaîne d’envoi d’Axly est prête à accueillir vos idées.' : 'Axly’s email delivery is ready for your ideas.', action: lang === 'fr' ? 'Ouvrir Axly' : 'Open Axly', url, note: lang === 'fr' ? 'Ce message a été demandé depuis l’administration. Sa livraison est suivie dans Axly.' : 'This message was requested from the admin console. Delivery is tracked in Axly.' });
+    const message = transactionalTemplate({ lang, title: translate(lang, "mail.admin.axly.your.test.email"), intro: translate(lang, "mail.admin.axly.s.email.delivery.is.ready.for.your"), action: translate(lang, "mail.admin.open.axly"), url, note: translate(lang, "mail.admin.this.message.was.requested.from.the.admin.console") });
     const queued = await sendMail({ to, ...message, kind: 'test', actorId: user.sub, lang, dedupeKey: 'admin-test/' + user.sub + '/' + Math.floor(Date.now() / 60000) });
-    if (!queued) return Response.json({ error: lang === 'fr' ? 'Envoi indisponible. Vérifiez la configuration et l’adresse du destinataire.' : 'Sending unavailable. Check configuration and the recipient address.' }, { status: 503, headers });
+    if (!queued) return Response.json({ error: translate(lang, "mail.admin.sending.unavailable.check.configuration.and.the.recipient.address") }, { status: 503, headers });
     return Response.json({ queued: true }, { headers });
   } catch (e) { const known = e instanceof MailAdminError || e instanceof MailRequestError; return Response.json({ error: mailApiText(req, known ? e.message : 'Email administration temporarily unavailable.') }, { status: known ? e.status : 503, headers }); }
 }

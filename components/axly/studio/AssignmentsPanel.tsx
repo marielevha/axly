@@ -1,4 +1,6 @@
 "use client";
+import { translate } from "@/lib/translations";
+
 import { scopedFetch } from '@/lib/workspace-client';
 
 
@@ -79,8 +81,8 @@ export function AssignmentsPanel({ badges, initialBadgeId, onChanged }: { badges
     <div className="space-y-4">
       <Card className="p-4">
         <div className="flex flex-col gap-2 md:flex-row md:items-center">
-          <select className={cn(selectCls, "md:w-64")} value={badgeId} onChange={(e) => setBadgeId(e.target.value)} aria-label={t("Badge", "Badge")}>
-            <option value="">{t("Tous les badges", "All badges")}</option>
+          <select className={cn(selectCls, "md:w-64")} value={badgeId} onChange={(e) => setBadgeId(e.target.value)} aria-label={t("studio.AssignmentsPanel.badge")}>
+            <option value="">{t("studio.AssignmentsPanel.all.badges")}</option>
             {badges.map((b) => (
               <option key={b.id} value={b.id}>
                 {lang === "en" && b.nameEn ? b.nameEn : b.name}
@@ -89,14 +91,14 @@ export function AssignmentsPanel({ badges, initialBadgeId, onChanged }: { badges
           </select>
           <div className="relative md:flex-1">
             <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-subtle" />
-            <input className={cn(inputCls, "pl-8")} placeholder={t("Rechercher un membre…", "Search a member…")} value={q} onChange={(e) => setQ(e.target.value)} />
+            <input className={cn(inputCls, "pl-8")} placeholder={t("studio.AssignmentsPanel.search.a.member")} value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           <label className="flex cursor-pointer items-center gap-2 text-[12.5px] text-subtle">
             <input type="checkbox" checked={showRevoked} onChange={(e) => setShowRevoked(e.target.checked)} className="accent-[#EB6739]" />
-            {t("Inclure les retraits", "Include revoked")}
+            {t("studio.AssignmentsPanel.include.revoked")}
           </label>
           <Button size="sm" onClick={() => setAwardOpen(true)}>
-            <Gift size={14} /> {t("Attribuer manuellement", "Award manually")}
+            <Gift size={14} /> {t("studio.AssignmentsPanel.award.manually")}
           </Button>
         </div>
       </Card>
@@ -110,11 +112,11 @@ export function AssignmentsPanel({ badges, initialBadgeId, onChanged }: { badges
           <div className="p-4">
             <EmptyState
               variant="curious"
-              title={t("Aucune attribution", "No awards")}
-              hint={t("Aucun membre ne détient encore ce badge avec ces filtres.", "No member holds this badge with these filters yet.")}
+              title={t("studio.AssignmentsPanel.no.awards")}
+              hint={t("studio.AssignmentsPanel.no.member.holds.this.badge.with.these.filters")}
               action={
                 <Button size="sm" onClick={() => setAwardOpen(true)}>
-                  <Gift size={14} /> {t("Attribuer manuellement", "Award manually")}
+                  <Gift size={14} /> {t("studio.AssignmentsPanel.award.manually")}
                 </Button>
               }
             />
@@ -126,11 +128,11 @@ export function AssignmentsPanel({ badges, initialBadgeId, onChanged }: { badges
               <table className="w-full text-[13px]">
                 <thead className="sticky top-0 bg-page text-left text-[11px] uppercase tracking-wide text-subtle">
                   <tr>
-                    <th className="px-4 py-2.5 font-semibold">{t("Membre", "Member")}</th>
-                    <th className="px-4 py-2.5 font-semibold">{t("Badge", "Badge")}</th>
-                    <th className="px-4 py-2.5 font-semibold">{t("Origine", "Source")}</th>
-                    <th className="px-4 py-2.5 font-semibold">{t("Date", "Date")}</th>
-                    <th className="px-4 py-2.5 font-semibold">{t("Statut", "Status")}</th>
+                    <th className="px-4 py-2.5 font-semibold">{t("AccountsView.member")}</th>
+                    <th className="px-4 py-2.5 font-semibold">{t("studio.AssignmentsPanel.badge")}</th>
+                    <th className="px-4 py-2.5 font-semibold">{t("studio.AssignmentsPanel.source")}</th>
+                    <th className="px-4 py-2.5 font-semibold">{t("MailAdminView.date")}</th>
+                    <th className="px-4 py-2.5 font-semibold">{t("AccountsView.status")}</th>
                     <th className="px-4 py-2.5" />
                   </tr>
                 </thead>
@@ -157,25 +159,25 @@ export function AssignmentsPanel({ badges, initialBadgeId, onChanged }: { badges
                         </td>
                         <td className="px-4 text-subtle">
                           {a.source === "manual" ? (
-                            <span title={a.reason ?? ""}>{t("Manuelle", "Manual")} · {a.awardedBy}</span>
+                            <span title={a.reason ?? ""}>{t("studio.AssignmentsPanel.manual")} · {a.awardedBy}</span>
                           ) : (
-                            <span>{t("Automatique", "Automatic")} · v{a.ruleVersion}</span>
+                            <span>{t("studio.AssignmentsPanel.automatic")} {" "}{translate(lang, "components.axly.studio.AssignmentsPanel.v")}{a.ruleVersion}</span>
                           )}
                         </td>
                         <td className="px-4 tabular-nums text-subtle">{fmtDate(a.awardedAt, lang)}</td>
                         <td className="px-4">
                           {a.status === "revoked" ? (
                             <span className="rounded-full bg-[#DC2626]/10 px-2 py-0.5 text-[11px] font-semibold text-[#DC2626]" title={a.revokeReason ?? ""}>
-                              {t("Retiré", "Revoked")}
+                              {t("studio.AssignmentsPanel.revoked")}
                             </span>
                           ) : (
-                            <span className="rounded-full bg-[#16A34A]/15 px-2 py-0.5 text-[11px] font-semibold text-[#16A34A]">{t("Actif", "Active")}</span>
+                            <span className="rounded-full bg-[#16A34A]/15 px-2 py-0.5 text-[11px] font-semibold text-[#16A34A]">{t("AccountsView.active.54e81f")}</span>
                           )}
                         </td>
                         <td className="px-4 text-right">
                           {a.status !== "revoked" && (
                             <Button variant="ghost" size="sm" onClick={() => setRevoking(a)}>
-                              <Undo2 size={13} /> {t("Retirer", "Revoke")}
+                              <Undo2 size={13} /> {t("studio.AssignmentsPanel.revoke")}
                             </Button>
                           )}
                         </td>
@@ -195,13 +197,13 @@ export function AssignmentsPanel({ badges, initialBadgeId, onChanged }: { badges
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[13px] font-medium text-ink">{a.userName}</p>
                       <p className="truncate text-[11.5px] text-subtle">
-                        {a.badgeName} · {fmtDate(a.awardedAt, lang)} · {a.source === "manual" ? t("manuelle", "manual") : t("auto", "auto")}
+                        {a.badgeName} · {fmtDate(a.awardedAt, lang)} · {a.source === "manual" ? t("studio.AssignmentsPanel.manual.81ab4c") : t("studio.AssignmentsPanel.auto")}
                       </p>
                     </div>
                     {a.status === "revoked" ? (
-                      <span className="text-[11px] font-semibold text-[#DC2626]">{t("Retiré", "Revoked")}</span>
+                      <span className="text-[11px] font-semibold text-[#DC2626]">{t("studio.AssignmentsPanel.revoked")}</span>
                     ) : (
-                      <Button variant="ghost" size="sm" onClick={() => setRevoking(a)} aria-label={t("Retirer", "Revoke")}>
+                      <Button variant="ghost" size="sm" onClick={() => setRevoking(a)} aria-label={t("studio.AssignmentsPanel.revoke")}>
                         <Undo2 size={13} />
                       </Button>
                     )}
@@ -214,15 +216,15 @@ export function AssignmentsPanel({ badges, initialBadgeId, onChanged }: { badges
       </Card>
 
       <Card className="p-4">
-        <h3 className="mb-2 font-display text-[15px] font-semibold text-ink">{t("Journal des attributions", "Award log")}</h3>
+        <h3 className="mb-2 font-display text-[15px] font-semibold text-ink">{t("studio.AssignmentsPanel.award.log")}</h3>
         {(data?.history ?? []).length === 0 ? (
-          <p className="text-[12.5px] text-subtle">{t("Rien pour l'instant.", "Nothing yet.")}</p>
+          <p className="text-[12.5px] text-subtle">{t("studio.AssignmentsPanel.nothing.yet")}</p>
         ) : (
           <ul className="divide-y divide-line">
             {(data?.history ?? []).map((h) => (
               <li key={h.id} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 py-2 text-[12.5px]">
                 <span className="font-medium text-ink">{h.userName}</span>
-                <span className="text-subtle">— {lang === "fr" ? ACTION_LABELS[h.action]?.fr ?? h.action : ACTION_LABELS[h.action]?.en ?? h.action}</span>
+                <span className="text-subtle">{translate(lang, "studio.StudioView.message")}{" "}{lang === "fr" ? ACTION_LABELS[h.action]?.fr ?? h.action : ACTION_LABELS[h.action]?.en ?? h.action}</span>
                 <span className="font-medium text-ink">{h.badgeName}</span>
                 {h.reason && <span className="text-subtle">« {h.reason} »</span>}
                 <span className="ml-auto text-[11.5px] text-subtle">
@@ -304,7 +306,7 @@ function AwardModal({
   const submit = async () => {
     if (!picked || !badgeId) return;
     if (reason.trim().length < 5) {
-      setError(t("Une justification d'au moins 5 caractères est requise.", "A justification of at least 5 characters is required."));
+      setError(t("studio.AssignmentsPanel.a.justification.of.at.least.5.characters.is"));
       return;
     }
     setBusy(true);
@@ -313,7 +315,7 @@ function AwardModal({
       await apiSend("/api/studio/assignments", "POST", { badgeId, userEmail: picked.email, reason: reason.trim() });
       onDone();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("Échec.", "Failed."));
+      setError(e instanceof Error ? e.message : t("studio.AssignmentsPanel.failed"));
     } finally {
       setBusy(false);
     }
@@ -323,9 +325,9 @@ function AwardModal({
     <Modal open={open} onClose={onClose}>
       <div className="space-y-3 p-5">
         <h3 className="flex items-center gap-2 font-display text-lg font-semibold text-ink">
-          <Gift size={18} className="text-brand" /> {t("Attribuer un badge", "Award a badge")}
+          <Gift size={18} className="text-brand" /> {t("studio.AssignmentsPanel.award.a.badge")}
         </h3>
-        <Field label={t("Badge", "Badge")}>
+        <Field label={t("studio.AssignmentsPanel.badge")}>
           <select className={selectCls} value={badgeId} onChange={(e) => setBadgeId(e.target.value)}>
             {usable.map((b) => (
               <option key={b.id} value={b.id}>
@@ -334,7 +336,7 @@ function AwardModal({
             ))}
           </select>
         </Field>
-        <Field label={t("Membre", "Member")}>
+        <Field label={t("AccountsView.member")}>
           {picked ? (
             <div className="flex items-center gap-2 rounded-md border border-brand/40 bg-brand/5 px-2.5 py-1.5">
               <Avatar name={picked.name} color={picked.color ?? undefined} size={24} />
@@ -342,14 +344,14 @@ function AwardModal({
                 {picked.name} <span className="text-subtle">· {picked.email}</span>
               </span>
               <button type="button" className="cursor-pointer text-[12px] font-semibold text-brand" onClick={() => setPicked(null)}>
-                {t("Changer", "Change")}
+                {t("studio.AssignmentsPanel.change")}
               </button>
             </div>
           ) : (
             <div className="space-y-1.5">
-              <input className={inputCls} placeholder={t("Nom ou e-mail…", "Name or email…")} value={search} onChange={(e) => setSearch(e.target.value)} autoFocus />
+              <input className={inputCls} placeholder={t("studio.AssignmentsPanel.name.or.email")} value={search} onChange={(e) => setSearch(e.target.value)} autoFocus />
               <ul className="max-h-48 divide-y divide-line overflow-y-auto rounded-md border border-line">
-                {members.length === 0 && <li className="px-3 py-2 text-[12px] text-subtle">{t("Aucun membre trouvé.", "No member found.")}</li>}
+                {members.length === 0 && <li className="px-3 py-2 text-[12px] text-subtle">{t("studio.AssignmentsPanel.no.member.found")}</li>}
                 {members.map((m) => (
                   <li key={m.email}>
                     <button
@@ -359,7 +361,7 @@ function AwardModal({
                     >
                       <Avatar name={m.name} color={m.color ?? undefined} size={22} />
                       <span className="flex-1 truncate text-ink">{m.name}</span>
-                      <span className="truncate text-[11px] text-subtle">{m.demo ? t("démo", "demo") : m.email}</span>
+                      <span className="truncate text-[11px] text-subtle">{m.demo ? t("studio.AssignmentsPanel.demo") : m.email}</span>
                     </button>
                   </li>
                 ))}
@@ -367,16 +369,16 @@ function AwardModal({
             </div>
           )}
         </Field>
-        <Field label={t("Justification *", "Justification *")} hint={t("Visible dans le journal des attributions.", "Shown in the award log.")}>
+        <Field label={t("studio.AssignmentsPanel.justification")} hint={t("studio.AssignmentsPanel.shown.in.the.award.log")}>
           <textarea className={textareaCls} rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" size="sm" onClick={onClose}>
-            {t("Annuler", "Cancel")}
+            {t("common.cancel")}
           </Button>
           <Button size="sm" onClick={submit} disabled={busy || !picked || !badgeId}>
-            {busy ? <Loader2 size={13} className="animate-spin" /> : <UserCheck size={14} />} {t("Attribuer", "Award")}
+            {busy ? <Loader2 size={13} className="animate-spin" /> : <UserCheck size={14} />} {t("studio.AssignmentsPanel.award")}
           </Button>
         </div>
       </div>
@@ -385,7 +387,7 @@ function AwardModal({
 }
 
 function RevokeModal({ assignment, onClose, onDone }: { assignment: Assignment | null; onClose: () => void; onDone: () => void }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -397,7 +399,7 @@ function RevokeModal({ assignment, onClose, onDone }: { assignment: Assignment |
   const submit = async () => {
     if (!assignment) return;
     if (reason.trim().length < 5) {
-      setError(t("Une justification d'au moins 5 caractères est requise.", "A justification of at least 5 characters is required."));
+      setError(t("studio.AssignmentsPanel.a.justification.of.at.least.5.characters.is"));
       return;
     }
     setBusy(true);
@@ -405,7 +407,7 @@ function RevokeModal({ assignment, onClose, onDone }: { assignment: Assignment |
       await apiSend(`/api/studio/assignments/${assignment.id}/revoke`, "POST", { reason: reason.trim() });
       onDone();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("Échec.", "Failed."));
+      setError(e instanceof Error ? e.message : t("studio.AssignmentsPanel.failed"));
     } finally {
       setBusy(false);
     }
@@ -414,23 +416,20 @@ function RevokeModal({ assignment, onClose, onDone }: { assignment: Assignment |
   return (
     <Modal open={!!assignment} onClose={onClose}>
       <div className="space-y-3 p-5">
-        <h3 className="font-display text-lg font-semibold text-ink">{t("Retirer le badge", "Revoke badge")}</h3>
+        <h3 className="font-display text-lg font-semibold text-ink">{t("studio.AssignmentsPanel.revoke.badge")}</h3>
         <p className="text-[13px] text-subtle">
-          {t(
-            `« ${assignment?.badgeName} » sera retiré à ${assignment?.userName}. Il ne lui sera plus réattribué automatiquement.`,
-            `"${assignment?.badgeName}" will be removed from ${assignment?.userName}. It won't be re-awarded automatically.`,
-          )}
+          {t("studio.AssignmentsPanel.will.be.removed.from.it.won.t.be", { badgeName: assignment?.badgeName, userName: assignment?.userName })}
         </p>
-        <Field label={t("Justification *", "Justification *")}>
+        <Field label={t("studio.AssignmentsPanel.justification")}>
           <textarea className={textareaCls} rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
         </Field>
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" size="sm" onClick={onClose}>
-            {t("Annuler", "Cancel")}
+            {t("common.cancel")}
           </Button>
           <Button variant="danger" size="sm" onClick={submit} disabled={busy}>
-            {busy ? <Loader2 size={13} className="animate-spin" /> : <Undo2 size={13} />} {t("Retirer", "Revoke")}
+            {busy ? <Loader2 size={13} className="animate-spin" /> : <Undo2 size={13} />} {t("studio.AssignmentsPanel.revoke")}
           </Button>
         </div>
       </div>

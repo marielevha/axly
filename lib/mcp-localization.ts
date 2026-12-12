@@ -1,3 +1,5 @@
+
+import { translate } from "@/lib/translations";
 export type McpLanguage = 'fr' | 'en';
 import { DEFAULT_LANG } from '@/lib/language';
 export function mcpLanguage(req: Request): McpLanguage {
@@ -12,48 +14,48 @@ export function mcpLanguage(req: Request): McpLanguage {
   return languages[0]?.language === 'fr' ? 'fr' : DEFAULT_LANG;
 }
 const messages: Record<string, string> = {
-  'Origin refused.': 'Origine refusée.',
-  'Service unavailable.': 'Service indisponible.',
-  'Service temporarily unavailable.': 'Service temporairement indisponible.',
-  'Accept must include application/json and text/event-stream.': 'L’en-tête Accept doit inclure application/json et text/event-stream.',
-  'Expected application/json.': 'Le contenu doit être au format application/json.',
-  'Unsupported protocol version.': 'Version du protocole non prise en charge.',
-  'Request too large.': 'Requête trop volumineuse.',
-  'Invalid JSON.': 'Contenu JSON invalide.',
-  'Invalid request.': 'Requête invalide.',
-  'Invalid parameters.': 'Paramètres invalides.',
-  'Invalid initialization.': 'Initialisation invalide.',
-  'Method not found.': 'Méthode introuvable.',
-  'Unknown tool.': 'Outil inconnu.',
-  'Arguments must be an object.': 'Les arguments doivent être un objet.',
-  'Unsupported argument.': 'Argument non pris en charge.',
-  'Invalid integer argument.': 'Argument entier invalide.',
-  'Invalid argument.': 'Argument invalide.',
-  'Missing required argument.': 'Un argument obligatoire est manquant.',
-  'Axly is temporarily unavailable. Please retry later.': 'Axly est temporairement indisponible. Réessayez plus tard.',
-  'Insufficient permission.': 'Vous ne disposez pas des droits nécessaires.',
-  'Insufficient scope': 'Les droits accordés ne permettent pas cette action.',
-  'This write permission was not authorized.': 'Ce droit d’écriture n’a pas été autorisé.',
-  'Prompt inaccessible. Private drafts require private:read.': 'Prompt inaccessible. L’accès aux prompts privés et aux brouillons nécessite le droit private:read.',
-  'You must belong to the selected team.': 'Vous devez appartenir à l’équipe sélectionnée.',
-  'Provide at least one content change.': 'Indiquez au moins une modification du contenu.',
-  'Prompt changed. Read the current revision before preparing this action.': 'Le prompt a changé. Consultez sa version actuelle avant de préparer cette action.',
-  'Nothing has been changed. Ask the user to review and approve this exact action in Axly, then check get_mcp_action.': 'Aucune modification n’a été effectuée. Demandez à l’utilisateur de vérifier et confirmer cette action dans Axly, puis consultez son résultat avec get_mcp_action.',
-  'Action inaccessible.': 'Action inaccessible.',
-  'Connection expired or revoked.': 'La connexion a expiré ou a été révoquée.',
-  'Prompt changed or access revoked. Prepare a new action.': 'Le prompt a changé ou votre accès a été révoqué. Préparez une nouvelle action.',
-  'Invalid decision.': 'Décision invalide.',
-  'This action was already processed or expired.': 'Cette action a déjà été traitée ou a expiré.',
-  'Execution result uncertain. Check the prompt in Axly; do not retry automatically.': 'Le résultat de l’action est incertain. Vérifiez le prompt dans Axly ; ne relancez pas automatiquement l’action.',
-  'Teams access is not authorized.': 'L’accès à Axly Teams n’est pas autorisé.',
-  'This workspace was not authorized for this connection.': 'Cet espace de travail n’a pas été autorisé pour cette connexion.',
-  'Viewer access is read only.': 'Le rôle Lecteur est limité à la consultation.',
-  'An active Teams subscription is required.': 'Un abonnement Axly Teams actif est nécessaire.',
-  'Invalid category.': 'Catégorie invalide.',
-  'This category does not exist.': 'Cette catégorie n’existe pas.',
-  'This category is awaiting validation.': 'Cette catégorie est en attente de validation.',
-  'This model does not exist.': 'Ce modèle n’existe pas.',
-  'This model is awaiting validation.': 'Ce modèle est en attente de validation.',
+  'Origin refused.': translate('fr', "lib.mailhttp.origin.refused"),
+  'Service unavailable.': translate('fr', "lib.mcplocalization.service.unavailable"),
+  'Service temporarily unavailable.': translate('fr', "lib.mcplocalization.service.temporarily.unavailable"),
+  'Accept must include application/json and text/event-stream.': translate('fr', "lib.mcplocalization.accept.must.include.application.json.and.text.event"),
+  'Expected application/json.': translate('fr', "lib.mcplocalization.expected.application.json"),
+  'Unsupported protocol version.': translate('fr', "lib.mcplocalization.unsupported.protocol.version"),
+  'Request too large.': translate('fr', "lib.mailhttp.request.too.large"),
+  'Invalid JSON.': translate('fr', "lib.mcplocalization.invalid.json"),
+  'Invalid request.': translate('fr', "ai.models.invalid.request"),
+  'Invalid parameters.': translate('fr', "lib.mcplocalization.invalid.parameters"),
+  'Invalid initialization.': translate('fr', "lib.mcplocalization.invalid.initialization"),
+  'Method not found.': translate('fr', "lib.mcplocalization.method.not.found"),
+  'Unknown tool.': translate('fr', "lib.mcplocalization.unknown.tool"),
+  'Arguments must be an object.': translate('fr', "lib.mcplocalization.arguments.must.be.an.object"),
+  'Unsupported argument.': translate('fr', "lib.mcplocalization.unsupported.argument"),
+  'Invalid integer argument.': translate('fr', "lib.mcplocalization.invalid.integer.argument"),
+  'Invalid argument.': translate('fr', "lib.mcplocalization.invalid.argument"),
+  'Missing required argument.': translate('fr', "lib.mcplocalization.missing.required.argument"),
+  'Axly is temporarily unavailable. Please retry later.': translate('fr', "lib.mcplocalization.axly.is.temporarily.unavailable.please.retry.later"),
+  'Insufficient permission.': translate('fr', "lib.mcplocalization.insufficient.permission"),
+  'Insufficient scope': translate('fr', "lib.mcplocalization.insufficient.scope"),
+  'This write permission was not authorized.': translate('fr', "lib.mcplocalization.this.write.permission.was.not.authorized"),
+  'Prompt inaccessible. Private drafts require private:read.': translate('fr', "lib.mcplocalization.prompt.inaccessible.private.drafts.require.private.read"),
+  'You must belong to the selected team.': translate('fr', "lib.mcplocalization.you.must.belong.to.the.selected.team"),
+  'Provide at least one content change.': translate('fr', "lib.mcplocalization.provide.at.least.one.content.change"),
+  'Prompt changed. Read the current revision before preparing this action.': translate('fr', "lib.mcplocalization.prompt.changed.read.the.current.revision.before.preparing"),
+  'Nothing has been changed. Ask the user to review and approve this exact action in Axly, then check get_mcp_action.': translate('fr', "lib.mcplocalization.nothing.has.been.changed.ask.the.user.to"),
+  'Action inaccessible.': translate('fr', "lib.mcplocalization.action.inaccessible"),
+  'Connection expired or revoked.': translate('fr', "lib.mcplocalization.connection.expired.or.revoked"),
+  'Prompt changed or access revoked. Prepare a new action.': translate('fr', "lib.mcplocalization.prompt.changed.or.access.revoked.prepare.a.new"),
+  'Invalid decision.': translate('fr', "lib.mcplocalization.invalid.decision"),
+  'This action was already processed or expired.': translate('fr', "lib.mcplocalization.this.action.was.already.processed.or.expired"),
+  'Execution result uncertain. Check the prompt in Axly; do not retry automatically.': translate('fr', "lib.mcplocalization.execution.result.uncertain.check.the.prompt.in.axly"),
+  'Teams access is not authorized.': translate('fr', "lib.mcplocalization.teams.access.is.not.authorized"),
+  'This workspace was not authorized for this connection.': translate('fr', "lib.mcplocalization.this.workspace.was.not.authorized.for.this.connection"),
+  'Viewer access is read only.': translate('fr', "lib.mcplocalization.viewer.access.is.read.only"),
+  'An active Teams subscription is required.': translate('fr', "lib.mcplocalization.an.active.teams.subscription.is.required"),
+  'Invalid category.': translate('fr', "category.access.invalid.category"),
+  'This category does not exist.': translate('fr', "lib.mcplocalization.this.category.does.not.exist"),
+  'This category is awaiting validation.': translate('fr', "category.access.this.category.is.awaiting.validation"),
+  'This model does not exist.': translate('fr', "lib.mcplocalization.this.model.does.not.exist"),
+  'This model is awaiting validation.': translate('fr', "ai.models.this.model.is.awaiting.validation"),
 };
 export function mcpText(value: string, lang: McpLanguage): string { return lang === 'fr' ? messages[value] ?? value : value; }
 export const toolDescriptionsFr: Record<string, string> = {
@@ -78,30 +80,30 @@ export const toolDescriptionsFr: Record<string, string> = {
   get_mcp_action: 'Consulter le résultat d’une action préparée. Ne pas relancer une action en cours d’exécution.',
 };
 const oauthDescriptions: Record<string, [string, string]> = {
-  login_required: ['Connectez-vous à votre compte Axly.', 'Sign in to your Axly account.'],
-  https_required: ['La connexion des assistants nécessite une adresse HTTPS en production.', 'Assistant connections require HTTPS in production.'],
-  server_not_configured: ['L’adresse publique d’Axly doit être configurée.', 'The public Axly URL must be configured.'],
-  invalid_request: ['La demande est invalide ou a expiré. Relancez la connexion depuis votre assistant.', 'The request is invalid or expired. Start again from your assistant.'],
-  invalid_scope: ['Vérifiez les droits et les entreprises sélectionnés.', 'Check the selected permissions and organizations.'],
-  invalid_redirect_uri: ['L’adresse de retour de l’assistant n’est pas autorisée.', 'The assistant redirect URL is not authorized.'],
-  invalid_client_metadata: ['Les informations d’enregistrement de l’assistant sont invalides.', 'The assistant registration details are invalid.'],
-  invalid_grant: ['L’autorisation est invalide, expirée ou déjà utilisée. Reconnectez l’assistant.', 'The authorization is invalid, expired or already used. Reconnect your assistant.'],
-  invalid_target: ['La ressource demandée n’est pas autorisée.', 'The requested resource is not authorized.'],
-  invalid_token: ['La connexion a expiré ou a été révoquée. Reconnectez votre assistant.', 'The connection expired or was revoked. Reconnect your assistant.'],
-  insufficient_scope: ['Les droits accordés ne permettent pas cette action.', 'The granted permissions do not allow this action.'],
-  slow_down: ['Trop de demandes. Patientez avant de réessayer.', 'Too many requests. Wait before trying again.'],
-  registration_unavailable: ['L’enregistrement des assistants est temporairement indisponible.', 'Assistant registration is temporarily unavailable.'],
-  origin_refused: ['Origine refusée.', 'Origin refused.'],
-  unsupported_grant_type: ['Ce type d’autorisation n’est pas pris en charge.', 'This grant type is not supported.'],
-  temporarily_unavailable: ['Le service est temporairement indisponible. Réessayez plus tard.', 'The service is temporarily unavailable. Please retry later.'],
+  login_required: [translate('fr', "lib.mcplocalization.sign.in.to.your.axly.account"), translate('en', "lib.mcplocalization.sign.in.to.your.axly.account")],
+  https_required: [translate('fr', "lib.mcplocalization.assistant.connections.require.https.in.production"), translate('en', "lib.mcplocalization.assistant.connections.require.https.in.production")],
+  server_not_configured: [translate('fr', "lib.mcplocalization.the.public.axly.url.must.be.configured"), translate('en', "lib.mcplocalization.the.public.axly.url.must.be.configured")],
+  invalid_request: [translate('fr', "lib.mcplocalization.the.request.is.invalid.or.expired.start.again"), translate('en', "lib.mcplocalization.the.request.is.invalid.or.expired.start.again")],
+  invalid_scope: [translate('fr', "lib.mcplocalization.check.the.selected.permissions.and.organizations"), translate('en', "lib.mcplocalization.check.the.selected.permissions.and.organizations")],
+  invalid_redirect_uri: [translate('fr', "lib.mcplocalization.the.assistant.redirect.url.is.not.authorized"), translate('en', "lib.mcplocalization.the.assistant.redirect.url.is.not.authorized")],
+  invalid_client_metadata: [translate('fr', "lib.mcplocalization.the.assistant.registration.details.are.invalid"), translate('en', "lib.mcplocalization.the.assistant.registration.details.are.invalid")],
+  invalid_grant: [translate('fr', "lib.mcplocalization.the.authorization.is.invalid.expired.or.already.used"), translate('en', "lib.mcplocalization.the.authorization.is.invalid.expired.or.already.used")],
+  invalid_target: [translate('fr', "lib.mcplocalization.the.requested.resource.is.not.authorized"), translate('en', "lib.mcplocalization.the.requested.resource.is.not.authorized")],
+  invalid_token: [translate('fr', "lib.mcplocalization.the.connection.expired.or.was.revoked.reconnect.your"), translate('en', "lib.mcplocalization.the.connection.expired.or.was.revoked.reconnect.your")],
+  insufficient_scope: [translate('fr', "lib.mcplocalization.the.granted.permissions.do.not.allow.this.action"), translate('en', "lib.mcplocalization.the.granted.permissions.do.not.allow.this.action")],
+  slow_down: [translate('fr', "lib.mcplocalization.too.many.requests.wait.before.trying.again"), translate('en', "lib.mcplocalization.too.many.requests.wait.before.trying.again")],
+  registration_unavailable: [translate('fr', "lib.mcplocalization.assistant.registration.is.temporarily.unavailable"), translate('en', "lib.mcplocalization.assistant.registration.is.temporarily.unavailable")],
+  origin_refused: [translate('fr', "lib.mailhttp.origin.refused"), translate('en', "lib.mailhttp.origin.refused")],
+  unsupported_grant_type: [translate('fr', "lib.mcplocalization.this.grant.type.is.not.supported"), translate('en', "lib.mcplocalization.this.grant.type.is.not.supported")],
+  temporarily_unavailable: [translate('fr', "lib.mcplocalization.the.service.is.temporarily.unavailable.please.retry.later"), translate('en', "lib.mcplocalization.the.service.is.temporarily.unavailable.please.retry.later")],
 };
 export function oauthDescription(code: string, lang: McpLanguage): string {
   return oauthDescriptions[code]?.[lang === 'fr' ? 0 : 1] ?? oauthDescriptions.temporarily_unavailable[lang === 'fr' ? 0 : 1];
 }
 export function mcpUiError(error: unknown, lang: McpLanguage = DEFAULT_LANG): string {
   if (error instanceof Error) {
-    if (['AbortError','TimeoutError'].includes(error.name)) return lang === 'fr' ? 'Le serveur met trop de temps à répondre. Vérifiez le résultat de l’action avant de réessayer.' : 'The server is taking too long. Check the action result before trying again.';
-    if (['TypeError','NetworkError','SyntaxError'].includes(error.name)) return lang === 'fr' ? 'Impossible de joindre le service ou de lire sa réponse. Réessayez dans un instant.' : 'Unable to reach the service or read its response. Please retry shortly.';
+    if (['AbortError','TimeoutError'].includes(error.name)) return translate(lang, "mcp.localization.the.server.is.taking.too.long.check.the");
+    if (['TypeError','NetworkError','SyntaxError'].includes(error.name)) return translate(lang, "mcp.localization.unable.to.reach.the.service.or.read.its");
     if (Object.hasOwn(oauthDescriptions, error.message)) return oauthDescription(error.message, lang);
     return mcpText(error.message, lang);
   }

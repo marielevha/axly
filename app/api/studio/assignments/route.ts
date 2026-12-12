@@ -102,15 +102,15 @@ export async function POST(req: Request) {
   if ("response" in auth) return auth.response;
   const b = (await req.json().catch(() => ({}))) as { badgeId?: string; userEmail?: string; reason?: string };
   const reason = (b.reason ?? "").trim().slice(0, 300);
-  if (!b.badgeId || !b.userEmail) return bad(auth.lang, "Choisissez un badge et un membre.", "Choose a badge and a member.");
-  if (reason.length < 5) return bad(auth.lang, "Une justification (5 caractères minimum) est obligatoire.", "A justification (5+ characters) is required.");
+  if (!b.badgeId || !b.userEmail) return bad(auth.lang, "app.api.studio.assignments.route.choose.a.badge.and.a.member");
+  if (reason.length < 5) return bad(auth.lang, "app.api.studio.assignments.route.a.justification.5.characters.is.required");
   const exists = await db.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM profiles WHERE email = ${b.userEmail}`);
-  if ((exists.rows[0]?.n ?? 0) === 0) return bad(auth.lang, "Membre introuvable.", "Member not found.", 404);
+  if ((exists.rows[0]?.n ?? 0) === 0) return bad(auth.lang, "app.api.studio.assignments.route.member.not.found", 404);
   try {
     const res = await awardManually({ badgeId: b.badgeId, userEmail: b.userEmail, actor: auth.user.email, reason, lang: auth.lang });
-    if (!res.ok) return bad(auth.lang, "Ce membre possède déjà ce badge.", "This member already has this badge.", 409);
+    if (!res.ok) return bad(auth.lang, "app.api.studio.assignments.route.this.member.already.has.this.badge", 409);
     return NextResponse.json({ ok: true, id: res.id }, { status: 201 });
   } catch {
-    return bad(auth.lang, "Badge introuvable.", "Badge not found.", 404);
+    return bad(auth.lang, "studio.BadgeEditor.badge.not.found", 404);
   }
 }

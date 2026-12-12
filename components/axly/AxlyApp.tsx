@@ -1,4 +1,6 @@
 "use client";
+import { translate } from "@/lib/translations";
+
 import { AdaptiveNavigation } from "@/components/axly/AdaptiveNavigation";
 import { DismissibleDetails } from '@/components/axly/DismissibleDetails';
 import { useDismissiblePopover } from '@/lib/use-dismissible-popover';
@@ -21,7 +23,7 @@ import type { PublicBadge } from "@/lib/badge-rules";
 import { cn } from "@/lib/utils";
 import type { Category, Me, Notification, Prompt } from "@/lib/types";
 import { useApi } from "@/lib/client";
-import { LangProvider, useI18n } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
 import { AxlyLogo, AxlyMascot } from "@/components/axly/AxlyMascot";
 import { Button, Card, Avatar, Modal, timeAgo, LangToggle } from "@/components/axly/ui";
 import { DashboardView } from "@/components/axly/DashboardView";
@@ -127,34 +129,34 @@ function buildPath(view: ViewKey, category: string | null, promptId: string | nu
   return workspacePagePath(VIEW_PATHS[view]);
 }
 
-const BADGES_NAV = { key: "badges" as ViewKey, fr: "Mes badges", en: "My badges", icon: Award };
+const BADGES_NAV = { key: "badges" as ViewKey, fr: translate('fr', "AxlyApp.my.badges"), en: translate('en', "AxlyApp.my.badges"), icon: Award };
 const PERSONAL_VIEWS = new Set<string>(['mine', 'pepites', 'badges']);
 const isPersonalView = (view: string): view is 'mine' | 'pepites' | 'badges' => PERSONAL_VIEWS.has(view);
-const STUDIO_NAV = { key: "studio" as ViewKey, fr: "Badge Studio", en: "Badge Studio", icon: Medal };
-const ANALYTICS_NAV = { key: "analytics" as ViewKey, fr: "Analytique", en: "Analytics", icon: BarChart3 };
-const ACCOUNTS_NAV = { key: "accounts" as ViewKey, fr: "Administration", en: "Administration", icon: UsersRound };
-const MEMBERS_NAV = { key: 'members' as ViewKey, fr: 'Membres', en: 'Members', icon: UsersRound };
+const STUDIO_NAV = { key: "studio" as ViewKey, fr: translate('fr', "AxlyApp.badge.studio"), en: translate('en', "AxlyApp.badge.studio"), icon: Medal };
+const ANALYTICS_NAV = { key: "analytics" as ViewKey, fr: translate('fr', "AnalyticsView.analytics"), en: translate('en', "AnalyticsView.analytics"), icon: BarChart3 };
+const ACCOUNTS_NAV = { key: "accounts" as ViewKey, fr: translate('fr', "AxlyApp.administration"), en: translate('en', "AxlyApp.administration"), icon: UsersRound };
+const MEMBERS_NAV = { key: 'members' as ViewKey, fr: translate('fr', "AxlyApp.members"), en: translate('en', "AxlyApp.members"), icon: UsersRound };
 
 const NAV: { key: ViewKey; fr: string; en: string; icon: React.ElementType }[] = [
-  { key: "dashboard", fr: "Accueil", en: "Home", icon: HomeIcon },
-  { key: "explore", fr: "Explorer", en: "Explore", icon: Compass },
-  { key: "leaderboard", fr: "Le Podium", en: "The Podium", icon: Trophy },
-  { key: "mine", fr: "Le Labo", en: "The Lab", icon: FlaskConical },
-  { key: "pepites", fr: "Mes pépites", en: "My Gems", icon: Gem },
-  { key: "community", fr: "Le Club", en: "The Club", icon: Users },
+  { key: "dashboard", fr: translate('fr', "AxlyApp.home"), en: translate('en', "AxlyApp.home"), icon: HomeIcon },
+  { key: "explore", fr: translate('fr', "AxlyApp.explore"), en: translate('en', "AxlyApp.explore"), icon: Compass },
+  { key: "leaderboard", fr: translate('fr', "AxlyApp.the.podium"), en: translate('en', "AxlyApp.the.podium"), icon: Trophy },
+  { key: "mine", fr: translate('fr', "AxlyApp.the.lab"), en: translate('en', "AxlyApp.the.lab"), icon: FlaskConical },
+  { key: "pepites", fr: translate('fr', "AxlyApp.my.gems"), en: translate('en', "AxlyApp.my.gems"), icon: Gem },
+  { key: "community", fr: translate('fr', "AxlyApp.the.club"), en: translate('en', "AxlyApp.the.club"), icon: Users },
 ];
 
 export function AxlyApp() {
   return (
-    <LangProvider>
+    <>
       <HomeInner />
-    </LangProvider>
+    </>
   );
 }
 
 function HomeInner() {
   const { communityOnly } = useAppFeatures();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [view, setView] = useState<ViewKey>("dashboard");
   const [exploreCategory, setExploreCategory] = useState<string | null>(null);
   const [openPromptId, setOpenPromptId] = useState<string | null>(null);
@@ -350,7 +352,7 @@ function HomeInner() {
     NAV[5],
     ...(canStudio ? [STUDIO_NAV] : []),
     ...(isWorkspace ? [MEMBERS_NAV] : []),
-  ].filter(n => !isWorkspace || workspace?.plan_key !== 'starter' || n.key !== 'analytics').map(n => isWorkspace && n.key === 'explore' ? { ...n, fr: 'Bibliothèque interne', en: 'Internal library' } : isWorkspace && n.key === 'leaderboard' ? { ...n, fr: 'Podium de l’équipe', en: 'Team podium' } : n);
+  ].filter(n => !isWorkspace || workspace?.plan_key !== 'starter' || n.key !== 'analytics').map(n => isWorkspace && n.key === 'explore' ? { ...n, fr: translate('fr', "AxlyApp.internal.library"), en: translate('en', "AxlyApp.internal.library") } : isWorkspace && n.key === 'leaderboard' ? { ...n, fr: translate('fr', "AxlyApp.team.podium"), en: translate('en', "AxlyApp.team.podium") } : n);
 
   // badge celebration: pop a modal when a fresh "badge" notification arrives
   const { byId: badgeById } = useBadgeCatalog();
@@ -386,25 +388,25 @@ function HomeInner() {
       {/* ---------------- FLOATING HEADER ---------------- */}
       <header className="sticky top-0 z-30 border-b border-line bg-panel/95 backdrop-blur-sm">
         <div className="mx-auto flex h-14 max-w-[1280px] 2xl:max-w-[1600px] items-center gap-2 px-3 md:px-6 [&>*:not(.flex-1)]:shrink-0">
-          <button className="cursor-pointer" onClick={() => navigate("dashboard")} aria-label={t("Accueil Axly", "Axly home")}>
+          <button className="cursor-pointer" onClick={() => navigate("dashboard")} aria-label={t("AxlyApp.axly.home")}>
             <AxlyLogo />
           </button>
           {!communityOnly && <WorkspaceSwitcher />}
 
-          <AdaptiveNavigation items={navList.map(item => ({ key: item.key, label: t(item.fr, item.en), icon: item.icon }))} activeKey={openPromptId ? null : view} onNavigate={navigate} />
+          <AdaptiveNavigation items={navList.map(item => ({ key: item.key, label: (lang === "fr" ? item.fr : item.en), icon: item.icon }))} activeKey={openPromptId ? null : view} onNavigate={navigate} />
 
           {/* global search -> opens palette */}
           <button
             onClick={() => setPaletteOpen(true)}
             className="ml-auto flex h-9 w-9 items-center justify-center rounded-full text-subtle transition-colors hover:bg-[var(--axly-elevated)] hover:text-ink cursor-pointer lg:ml-0"
-            aria-label={t("Rechercher", "Search")}
+            aria-label={t("common.search")}
           >
             <Search size={17} />
           </button>
 
           <div className="flex items-center gap-1">
             <Button size="sm" className={cn("hidden md:inline-flex", isWorkspace && workspace?.role === 'viewer' && "!hidden")} onClick={() => openEditor()}>
-              <Plus size={14} /> {t("Créer", "Create")}
+              <Plus size={14} /> {t("common.create")}
             </Button>
 
             <span className="hidden sm:inline-flex"><LangToggle /></span>
@@ -414,7 +416,7 @@ function HomeInner() {
               <button
                 onClick={() => setNotifOpen((o) => !o)}
                 className="relative rounded-full p-2 text-subtle hover:bg-[var(--axly-elevated)] hover:text-ink cursor-pointer"
-                aria-label={t("Notifications", "Notifications")}
+                aria-label={t("AxlyApp.notifications")}
                 aria-expanded={notifOpen}
               >
                 <Bell size={17} />
@@ -427,7 +429,7 @@ function HomeInner() {
               {notifOpen && (
                 <Card className="absolute right-0 top-11 z-30 w-[320px] overflow-hidden p-0 shadow-xl anim-fade-up">
                   <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
-                    <span className="text-[13px] font-semibold text-ink">{t("Notifications", "Notifications")}</span>
+                    <span className="text-[13px] font-semibold text-ink">{t("AxlyApp.notifications")}</span>
                     {signedIn && unread > 0 && (
                       <button
                         className="text-[11px] text-brand hover:underline cursor-pointer"
@@ -440,21 +442,18 @@ function HomeInner() {
                           await Promise.all([notifApi.reload(), meApi.reload()]);
                         }}
                       >
-                        {t("Tout marquer comme lu", "Mark all read")}
+                        {t("AxlyApp.mark.all.read")}
                       </button>
                     )}
                   </div>
                   <div className="max-h-80 overflow-y-auto">
                     {signedIn && notifApi.error ? <ApiErrorNotice message={notifApi.error} onRetry={notifApi.reload}/> : !signedIn ? (
                       <p className="px-4 py-6 text-center text-[13px] text-subtle">
-                        {t("Connectez-vous pour recevoir des notifications.", "Sign in to receive notifications.")}
+                        {t("AxlyApp.sign.in.to.receive.notifications")}
                       </p>
                     ) : (notifApi.data?.notifications ?? []).length === 0 ? (
                       <p className="px-4 py-6 text-center text-[13px] text-subtle">
-                        {t(
-                          "Rien pour l'instant — publiez et notez des prompts pour faire vivre le club.",
-                          "Nothing yet — publish and review to get the club talking.",
-                        )}
+                        {t("AxlyApp.nothing.yet.publish.and.review.to.get.the")}
                       </p>
                     ) : (
                       (notifApi.data?.notifications ?? []).map((n) => (
@@ -503,8 +502,8 @@ function HomeInner() {
             <button
               onClick={toggleTheme}
               className="rounded-full p-2 text-subtle hover:bg-[var(--axly-elevated)] hover:text-ink cursor-pointer"
-              aria-label={t("Changer de thème", "Toggle theme")}
-              title={t("Basculer clair/sombre", "Toggle light/dark")}
+              aria-label={t("AxlyApp.toggle.theme")}
+              title={t("AxlyApp.toggle.light.dark")}
             >
               {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
             </button>
@@ -515,10 +514,10 @@ function HomeInner() {
               <DismissibleDetails className="group relative">
               <summary
                 className="relative cursor-pointer list-none"
-                aria-label={t("Menu du compte", "Account menu")}
+                aria-label={t("AxlyApp.account.menu")}
                 title={
                   canModerate && pendingTotal > 0
-                    ? t(`${pendingTotal} proposition(s) à valider (catégories, modèles)`, `${pendingTotal} suggestion(s) to review (categories, models)`)
+                    ? t("AxlyApp.suggestion.s.to.review.categories.models", { pendingTotal: pendingTotal })
                     : undefined
                 }
               >
@@ -530,24 +529,24 @@ function HomeInner() {
                 )}
               </summary>
               <div className="absolute right-0 top-11 z-50 hidden w-60 rounded-2xl border border-line bg-panel p-2 shadow-xl group-open:block">
-                <button onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); navigate('settings'); }} className="block w-full rounded-xl p-3 text-left text-xs font-semibold hover:bg-raised">{t('Paramètres du compte', 'Account settings')}</button>
-                {isAdmin && !isWorkspace && <a href="/accounts?tab=mail" className="block rounded-xl p-3 text-xs font-semibold hover:bg-raised">{t('Administration des e-mails', 'Email administration')}</a>}
-                {!communityOnly && <a href="/support" className="block rounded-xl p-3 text-xs font-semibold text-brand hover:bg-raised">☕ {t('Offrir un café à Axly', 'Buy Axly a coffee')}</a>}
-                {!communityOnly && isAdmin && !isWorkspace && <a href="/contributions" className="block rounded-xl p-3 text-xs font-semibold hover:bg-raised">{t('Administration des contributions', 'Contribution administration')}</a>}
+                <button onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); navigate('settings'); }} className="block w-full rounded-xl p-3 text-left text-xs font-semibold hover:bg-raised">{t("AxlyApp.account.settings")}</button>
+                {isAdmin && !isWorkspace && <a href="/accounts?tab=mail" className="block rounded-xl p-3 text-xs font-semibold hover:bg-raised">{t("AxlyApp.email.administration")}</a>}
+                {!communityOnly && <a href="/support" className="block rounded-xl p-3 text-xs font-semibold text-brand hover:bg-raised">☕ {t("AxlyApp.buy.axly.a.coffee")}</a>}
+                {!communityOnly && isAdmin && !isWorkspace && <a href="/contributions" className="block rounded-xl p-3 text-xs font-semibold hover:bg-raised">{t("AxlyApp.contribution.administration")}</a>}
               </div>
               </DismissibleDetails>
               <button
                 onClick={signOut}
                 className="rounded-full p-2 text-subtle hover:bg-[var(--axly-elevated)] hover:text-ink cursor-pointer"
-                aria-label={t("Se déconnecter", "Sign out")}
-                title={t("Se déconnecter", "Sign out")}
+                aria-label={t("AxlyApp.sign.out")}
+                title={t("AxlyApp.sign.out")}
               >
                 <LogOut size={17} />
               </button>
               </>
             ) : (
               <Button size="sm" variant="outline" onClick={signIn}>
-                <LogIn size={13} /> <span className="hidden sm:inline">{t("Se connecter", "Sign in")}</span>
+                <LogIn size={13} /> <span className="hidden sm:inline">{t("AxlyApp.sign.in")}</span>
               </Button>
             )}
           </div>
@@ -558,7 +557,7 @@ function HomeInner() {
       <main className="mx-auto max-w-[1280px] p-4 pb-28 md:p-6 lg:pb-8 lg:p-7">
         {meApi.error ? <ApiErrorNotice message={meApi.error} onRetry={() => Promise.all([meApi.reload(),categoriesApi.reload()])} /> : <>
         {signedIn && !isWorkspace && me?.emailVerified === false && <EmailVerificationBanner email={me.email} />}
-        {isWorkspace && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line border-l-4 bg-panel px-4 py-3" style={{ borderLeftColor: workspace?.accent ?? '#EB6739' }}><div><p className="text-xs font-bold text-ink">Axly Teams · {workspace?.name ?? workspaceSlug}</p><p className="mt-1 text-[11px] text-subtle">Espace professionnel privé · aucune publication automatique dans Community</p></div><a href={`/w/${workspaceSlug}/members`} className="text-xs font-semibold text-brand">Membres et paramètres</a></div>}
+        {isWorkspace && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line border-l-4 bg-panel px-4 py-3" style={{ borderLeftColor: workspace?.accent ?? '#EB6739' }}><div><p className="text-xs font-bold text-ink">{translate(lang, "components.axly.AxlyApp.axly.teams")}{" "}{workspace?.name ?? workspaceSlug}</p><p className="mt-1 text-[11px] text-subtle">{translate(lang, "components.axly.AxlyApp.private.professional.workspace.never.published.automatically.in.community")}</p></div><a href={`/w/${workspaceSlug}/members`} className="text-xs font-semibold text-brand">{translate(lang, "components.axly.AxlyApp.members.and.settings")}</a></div>}
         {!routed || (!signedIn && !openPromptId && PERSONAL_VIEWS.has(view)) ? (
           <div className="flex justify-center py-24 text-subtle">
             <Loader2 size={20} className="animate-spin" />
@@ -588,11 +587,11 @@ function HomeInner() {
           ) : (
             <div className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-panel p-10 text-center">
               <AxlyMascot variant="sleep" size={96} />
-              <h3 className="font-display text-lg font-semibold text-ink">{t("Connectez-vous pour créer des prompts", "Sign in to create prompts")}</h3>
+              <h3 className="font-display text-lg font-semibold text-ink">{t("AxlyApp.sign.in.to.create.prompts")}</h3>
               <div className="mt-1 flex gap-2">
-                <Button variant="outline" onClick={closeEditor}>{t("Plus tard", "Later")}</Button>
+                <Button variant="outline" onClick={closeEditor}>{t("AxlyApp.later")}</Button>
                 <Button onClick={signIn}>
-                  <LogIn size={14} /> {t("Se connecter", "Sign in")}
+                  <LogIn size={14} /> {t("AxlyApp.sign.in")}
                 </Button>
               </div>
             </div>
@@ -650,7 +649,7 @@ function HomeInner() {
         ) : isWorkspace && (['members','teams','billing','settings'].includes(view)) ? (
           <WorkspaceAdminView key={view} initialTab={view === 'settings' ? 'settings' : view === 'teams' ? 'teams' : view === 'billing' ? 'billing' : 'members'} />
         ) : view === "accounts" ? (
-          meApi.loading ? <div className="flex justify-center p-12"><Loader2 className="animate-spin text-brand" size={24} /></div> : isAdmin && !isWorkspace ? <AccountsView /> : <div className="rounded-2xl border border-line bg-panel p-10 text-center"><h2 className="font-display text-lg font-semibold text-ink">{t('Accès administrateur requis', 'Administrator access required')}</h2><p className="mt-2 text-sm text-subtle">{t('La gestion des utilisateurs et rôles est réservée aux administrateurs.', 'User and role management is restricted to administrators.')}</p><Button className="mt-4" variant="outline" onClick={() => navigate('dashboard')}>{t('Retour à l’accueil', 'Back to home')}</Button></div>
+          meApi.loading ? <div className="flex justify-center p-12"><Loader2 className="animate-spin text-brand" size={24} /></div> : isAdmin && !isWorkspace ? <AccountsView /> : <div className="rounded-2xl border border-line bg-panel p-10 text-center"><h2 className="font-display text-lg font-semibold text-ink">{t("AxlyApp.administrator.access.required")}</h2><p className="mt-2 text-sm text-subtle">{t("AxlyApp.user.and.role.management.is.restricted.to.administrators")}</p><Button className="mt-4" variant="outline" onClick={() => navigate('dashboard')}>{t("AxlyApp.back.to.home")}</Button></div>
         ) : view === "badges" ? (
           <BadgeCollectionView signedIn={signedIn} onSignIn={signIn} />
         ) : view === "studio" ? (
@@ -659,15 +658,15 @@ function HomeInner() {
           ) : (
             <div className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-panel p-10 text-center">
               <AxlyMascot variant="curious" size={96} />
-              <h3 className="font-display text-lg font-semibold text-ink">{t("Réservé aux modérateurs et administrateurs", "Moderators and administrators only")}</h3>
-              <p className="max-w-sm text-sm text-subtle">{t("Le Badge Studio est accessible aux modérateurs et aux administrateurs du playground.", "The Badge Studio is available to playground moderators and administrators.")}</p>
-              <Button variant="outline" onClick={() => navigate("badges")}>{t("Voir mes badges", "See my badges")}</Button>
+              <h3 className="font-display text-lg font-semibold text-ink">{t("AxlyApp.moderators.and.administrators.only")}</h3>
+              <p className="max-w-sm text-sm text-subtle">{t("AxlyApp.the.badge.studio.is.available.to.playground.moderators")}</p>
+              <Button variant="outline" onClick={() => navigate("badges")}>{t("AxlyApp.see.my.badges")}</Button>
             </div>
           )
         ) : (
           <SettingsView me={me} theme={theme} onToggleTheme={toggleTheme} onReloadMe={meApi.reload} onOpenBadges={() => navigate("badges")} />
         )}
-        {!communityOnly && <footer className="mt-10 border-t border-line pt-5 text-center text-xs text-subtle"><a href="/support" className="font-semibold text-brand hover:underline">☕ {t('Offrir un café à Axly', 'Buy Axly a coffee')}</a><p className="mt-2">{t('Facultatif, ponctuel. Community reste gratuit et équitable.', 'Optional, one-time support. Community stays free and fair.')}</p></footer>}
+        {!communityOnly && <footer className="mt-10 border-t border-line pt-5 text-center text-xs text-subtle"><a href="/support" className="font-semibold text-brand hover:underline">☕ {t("AxlyApp.buy.axly.a.coffee")}</a><p className="mt-2">{t("AxlyApp.optional.one.time.support.community.stays.free.and")}</p></footer>}
         </>}
       </main>
 
@@ -680,7 +679,7 @@ function HomeInner() {
             items={(isAdmin
               ? [...NAV, ANALYTICS_NAV, ...(isWorkspace ? [MEMBERS_NAV] : [ACCOUNTS_NAV])]
               : [...NAV, ...(isWorkspace ? [MEMBERS_NAV] : [])]
-            ).filter(item => signedIn || !PERSONAL_VIEWS.has(item.key)).map(item => ({ key: item.key, label: t(item.fr, item.en), icon: item.icon }))}
+            ).filter(item => signedIn || !PERSONAL_VIEWS.has(item.key)).map(item => ({ key: item.key, label: (lang === "fr" ? item.fr : item.en), icon: item.icon }))}
             activeKey={openPromptId ? null : view}
             onNavigate={navigate}
           />
@@ -713,16 +712,13 @@ function HomeInner() {
           <AxlyMascot variant="celebrate" size={120} className="anim-float" />
           <h3 className="font-display text-xl font-bold text-ink">
             <span className="inline-flex items-center gap-1.5">
-              <Crown size={20} className="text-[#F4C430]" /> {t("Ce prompt mérite son trophée !", "This prompt earned its trophy!")}
+              <Crown size={20} className="text-[#F4C430]" /> {t("AxlyApp.this.prompt.earned.its.trophy")}
             </span>
           </h3>
           <p className="max-w-sm text-sm text-subtle">
-            {t(
-              "Un prompt vient d'entrer sur le podium du playground. De vraies notes, un vrai classement — le club s'exprime. Continuez comme ça !",
-              "A prompt just entered the playground podium. Real reviews, real ranking — the club is talking. Keep it up!",
-            )}
+            {t("AxlyApp.a.prompt.just.entered.the.playground.podium.real")}
           </p>
-          <Button className="mt-1" onClick={() => setTop3Celebration(false)}>{t("Allons-y", "Let's go")}</Button>
+          <Button className="mt-1" onClick={() => setTop3Celebration(false)}>{t("AxlyApp.let.s.go")}</Button>
         </div>
       </Modal>
 
@@ -772,16 +768,16 @@ function CommandPalette({
   const results=(searchApi.data?.prompts??[]).slice(0,6);
   const loading=searchApi.loading;
   const inputRef = useRef<HTMLInputElement>(null);
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const paletteNav = [
     ...NAV,
     BADGES_NAV,
     ...(isAdmin ? [ANALYTICS_NAV, ...(currentWorkspaceSlug() ? [] : [ACCOUNTS_NAV])] : []),
     ...(currentWorkspaceSlug() ? [MEMBERS_NAV] : []),
     ...(canStudio ? [STUDIO_NAV] : []),
-    { key: "settings" as ViewKey, fr: "Paramètres", en: "Settings", icon: Settings },
+    { key: "settings" as ViewKey, fr: translate('fr', "AxlyApp.settings"), en: translate('en', "AxlyApp.settings"), icon: Settings },
   ];
-  const nav = paletteNav.filter(n => signedIn || !PERSONAL_VIEWS.has(n.key)).map((n) => ({ label: t(n.fr, n.en), view: n.key, icon: n.icon }));
+  const nav = paletteNav.filter(n => signedIn || !PERSONAL_VIEWS.has(n.key)).map((n) => ({ label: (lang === "fr" ? n.fr : n.en), view: n.key, icon: n.icon }));
 
   useEffect(() => {
     if (open) {
@@ -810,7 +806,7 @@ function CommandPalette({
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => e.key === "Escape" && onClose()}
-            placeholder={t("Tapez pour chercher un prompt ou aller à une page…", "Type to search prompts or jump to a page…")}
+            placeholder={t("AxlyApp.type.to.search.prompts.or.jump.to.a")}
             className="flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-subtle"
           />
           <kbd className="rounded border border-line px-1.5 py-0.5 text-[10px] text-subtle">ESC</kbd>
@@ -818,14 +814,14 @@ function CommandPalette({
         <div className="max-h-[50vh] overflow-y-auto p-2">
           {q.trim() === "" && (
             <>
-              <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-subtle">{t("Actions", "Actions")}</p>
+              <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-subtle">{t("AccountsView.actions")}</p>
               <PaletteItem
                 icon={Rocket}
-                label={signedIn ? t("Balance un nouveau prompt !", "Drop a new prompt!") : t("Se connecter pour créer des prompts", "Sign in to create prompts")}
+                label={signedIn ? t("AxlyApp.drop.a.new.prompt") : t("AxlyApp.sign.in.to.create.prompts.effb6b")}
                 hint="↵"
                 onClick={signedIn ? onCreate : () => { window.location.href = "/api/auth/login"; }}
               />
-              <p className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-subtle">{t("Aller à", "Jump to")}</p>
+              <p className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-subtle">{t("AxlyApp.jump.to")}</p>
               {pages.map((p) => (
                 <PaletteItem key={p.view} icon={p.icon} label={p.label} onClick={() => onNavigate(p.view)} />
               ))}
@@ -833,15 +829,15 @@ function CommandPalette({
           )}
           {q.trim() !== "" && (
             <>
-              <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-subtle">{t("Prompts", "Prompts")}</p>
+              <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-subtle">{t("AxlyApp.prompts")}</p>
               {loading && (
                 <p className="flex items-center justify-center gap-2 py-4 text-[13px] text-subtle">
-                  <Loader2 size={14} className="animate-spin" /> {t("Axly fouille…", "Axly is digging…")}
+                  <Loader2 size={14} className="animate-spin" /> {t("AxlyApp.axly.is.digging")}
                 </p>
               )}
               {searchApi.error && <ApiErrorNotice message={searchApi.error} onRetry={searchApi.reload}/>}
               {!loading && !searchApi.error && results.length === 0 && (
-                <p className="px-3 py-4 text-[13px] text-subtle">{t(`Oups, aucune pépite pour « ${q} »… pour l'instant !`, `Oops, no gems for “${q}”… yet!`)}</p>
+                <p className="px-3 py-4 text-[13px] text-subtle">{t("AxlyApp.oops.no.gems.for.yet", { q: q })}</p>
               )}
               {results.map((p) => (
                 <PaletteItem

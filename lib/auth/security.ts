@@ -1,3 +1,5 @@
+
+import { translate } from "@/lib/translations";
 ﻿import { randomBytes, randomUUID } from 'node:crypto';
 import { getIdentityPool } from '@/lib/db';
 import { ensureInternalAuth, tokenHash, passwordHash, verifyPassword } from '@/lib/auth/internal';
@@ -52,9 +54,9 @@ export async function requestAccountLink(purpose: Purpose, email: string, alread
   await identityTransaction(reserve());
   if (!recipient) return true;
   const link = `${appOrigin()}/${purpose==='reset'?'reset-password':'verify-email'}#token=${token}`;
-  const heading = purpose==='reset' ? (lang==='fr'?'Réinitialiser votre mot de passe Axly':'Reset your Axly password') : (lang==='fr'?'Vérifier votre adresse e-mail Axly':'Verify your Axly email address');
-  const message = transactionalTemplate({ lang, title: heading, intro: lang==='fr'?'Un petit pas pour sécuriser vos idées sur Axly.':'One small step to keep your ideas safe on Axly.', action: heading, url: link,
-    note: lang==='fr'?`Ce lien est à usage unique et valable ${purpose==='reset'?'30 minutes':'24 heures'}.`:`This single-use link is valid for ${purpose==='reset'?'30 minutes':'24 hours'}.` });
+  const heading = purpose==='reset' ? (translate(lang, "auth.security.reset.your.axly.password")) : (translate(lang, "auth.security.verify.your.axly.email.address"));
+  const message = transactionalTemplate({ lang, title: heading, intro: translate(lang, "auth.security.one.small.step.to.keep.your.ideas.safe"), action: heading, url: link,
+    note: translate(lang, "auth.security.this.single.use.link.is.valid.for", { duration: translate(lang, purpose === 'reset' ? 'auth.duration.short' : 'auth.duration.long') }) });
   const sent = await sendMail({to:recipient,...message,kind:'security',lang,reference:{type:'auth',id:hash},expiresAt:new Date(Date.now()+(purpose==='reset'?30*60000:24*3600000)).toISOString()});
   if (!sent) await getIdentityPool().query('DELETE FROM internal_auth_tokens WHERE token_hash=$1',[hash]);
   return sent;

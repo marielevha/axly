@@ -1,4 +1,6 @@
 "use client";
+import { translate } from "@/lib/translations";
+
 import { ApiErrorNotice } from "@/components/axly/ApiErrorNotice";
 
 import { useMemo, useState } from "react";
@@ -24,7 +26,7 @@ export function MyPromptsView({
   onChanged: () => void;
 }) {
   const [tab, setTab] = useState<Tab>("published");
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { data, loading, reload, error: loadError } = useApi<{ prompts: Prompt[] }>(`/api/prompts?scope=mine`);
   const [confirmDelete, setConfirmDelete] = useState<Prompt | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -54,7 +56,7 @@ export function MyPromptsView({
     setBusyId(p.id);
     try {
       await apiSend("/api/prompts", "POST", {
-        title: `${p.title} ${t("(copie)", "(copy)")}`,
+        title: `${p.title} ${t("MyPromptsView.copy")}`,
         description: p.description,
         body: p.body,
         categoryId: p.categoryId,
@@ -92,17 +94,17 @@ export function MyPromptsView({
     return (
       <EmptyState
         variant="sleep"
-        title={t("Connectez-vous pour voir vos prompts", "Sign in to see your prompts")}
-        hint={t("Vos brouillons, prompts publiés et archives se trouvent ici.", "Your drafts, published prompts and archive live here.")}
+        title={t("MyPromptsView.sign.in.to.see.your.prompts")}
+        hint={t("MyPromptsView.your.drafts.published.prompts.and.archive.live.here")}
       />
     );
   }
 
   const TABS: { key: Tab; label: string; icon: React.ElementType }[] = [
-    { key: "published", label: t("Publiés", "Published"), icon: Rocket },
-    { key: "draft", label: t("Brouillons", "Drafts"), icon: FileEdit },
-    { key: "archived", label: t("Archivés", "Archived"), icon: Archive },
-    { key: 'trash', label: t('Corbeille', 'Trash'), icon: Trash2 },
+    { key: "published", label: t("MyPromptsView.published"), icon: Rocket },
+    { key: "draft", label: t("MyPromptsView.drafts"), icon: FileEdit },
+    { key: "archived", label: t("MyPromptsView.archived"), icon: Archive },
+    { key: 'trash', label: t("CollectionsView.trash"), icon: Trash2 },
   ];
 
   if (loadError) return <ApiErrorNotice message={loadError} onRetry={reload} />;
@@ -110,8 +112,8 @@ export function MyPromptsView({
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="font-display text-xl font-bold tracking-tight text-ink">{t("Le Labo", "The Lab")}</h1>
-        <p className="text-sm text-subtle">{t("Vos brouillons, publications et archives — avec l'historique des versions.", "Your drafts, publications and archive — with version history.")}</p>
+        <h1 className="font-display text-xl font-bold tracking-tight text-ink">{t("AxlyApp.the.lab")}</h1>
+        <p className="text-sm text-subtle">{t("MyPromptsView.your.drafts.publications.and.archive.with.version.history")}</p>
       </div>
 
       <div className="flex max-w-full overflow-x-auto rounded-lg border border-line w-fit">
@@ -145,8 +147,8 @@ export function MyPromptsView({
       ) : prompts.length === 0 ? (
         <EmptyState
           variant="spark"
-          title={tab === "draft" ? t("Aucun brouillon pour l'instant", "No drafts yet") : tab === "archived" ? t("Rien d'archivé", "Nothing archived") : t("Vous n'avez encore rien publié", "You haven't published yet")}
-          hint={t("Rédigez un prompt, enregistrez-le en brouillon, et publiez-le quand il est prêt.", "Craft a prompt, save it as a draft, and publish it when it's ready.")}
+          title={tab === "draft" ? t("MyPromptsView.no.drafts.yet") : tab === "archived" ? t("MyPromptsView.nothing.archived") : t("MyPromptsView.you.haven.t.published.yet")}
+          hint={t("MyPromptsView.craft.a.prompt.save.it.as.a.draft")}
         />
       ) : (
         <div className="space-y-3">
@@ -156,41 +158,40 @@ export function MyPromptsView({
                 <div className="flex items-center gap-2">
                   <h3 className="truncate font-medium text-ink">{p.title}</h3>
                   {p.status === "draft" && (
-                    <span className="rounded bg-[var(--axly-elevated)] px-1.5 py-0.5 text-[10px] text-subtle">{t("BROUILLON", "DRAFT")}</span>
+                    <span className="rounded bg-[var(--axly-elevated)] px-1.5 py-0.5 text-[10px] text-subtle">{t("MyPromptsView.draft")}</span>
                   )}
                   {p.status === "archived" && (
-                    <span className="rounded bg-[var(--axly-elevated)] px-1.5 py-0.5 text-[10px] text-subtle">{t("ARCHIVÉ", "ARCHIVED")}</span>
+                    <span className="rounded bg-[var(--axly-elevated)] px-1.5 py-0.5 text-[10px] text-subtle">{t("MyPromptsView.archived.704c7d")}</span>
                   )}
                 </div>
                 <p className="mt-0.5 truncate text-xs text-subtle">
-                  {p.categoryName} · {timeAgo(p.createdAt)} · {p.copyCount} copies
-                </p>
+                  {p.categoryName} · {timeAgo(p.createdAt)} · {p.copyCount} {translate(lang, "AnalyticsView.copies")}</p>
               </div>
               <StarRating value={p.avgRating} count={p.reviewCount} />
               <div className="flex items-center gap-1.5">
                 {busyId === p.id && <Loader2 size={14} className="animate-spin text-subtle" />}
                 {p.status === "draft" && (
                   <Button size="sm" variant="outline" onClick={() => setAction(p, "publish")}>
-                    <Rocket size={13} /> {t("Publier", "Publish")}
+                    <Rocket size={13} /> {t("MyPromptsView.publish")}
                   </Button>
                 )}
                 {p.status === "published" && (
                   <Button size="sm" variant="ghost" onClick={() => setAction(p, "archive")}>
-                    <Archive size={13} /> {t("Archiver", "Archive")}
+                    <Archive size={13} /> {t("MyPromptsView.archive")}
                   </Button>
                 )}
                 {p.status === "archived" && (
                   <Button size="sm" variant="outline" onClick={() => setAction(p, "restore")}>
-                    {t("Restaurer", "Restore")}
+                    {t("MyPromptsView.restore")}
                   </Button>
                 )}
-                <Button size="sm" variant="ghost" onClick={() => duplicate(p)} title={t("Dupliquer en brouillon", "Duplicate as draft")}>
+                <Button size="sm" variant="ghost" onClick={() => duplicate(p)} title={t("MyPromptsView.duplicate.as.draft")}>
                   <CopyIcon size={13} />
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => onEdit(p)} title={t("Modifier", "Edit")}>
+                <Button size="sm" variant="ghost" onClick={() => onEdit(p)} title={t("common.edit")}>
                   <Edit3 size={13} />
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => setConfirmDelete(p)} title={t("Supprimer", "Delete")}>
+                <Button size="sm" variant="ghost" onClick={() => setConfirmDelete(p)} title={t("common.delete")}>
                   <Trash2 size={13} className="text-bad" />
                 </Button>
               </div>
@@ -202,21 +203,18 @@ export function MyPromptsView({
       {/* delete confirm */}
       <Modal open={confirmDelete !== null} onClose={() => setConfirmDelete(null)}>
         <div className="p-6">
-          <h3 className="font-display text-lg font-semibold text-ink">{t("Mettre ce prompt à la corbeille ?", "Move this prompt to trash?")}</h3>
+          <h3 className="font-display text-lg font-semibold text-ink">{t("MyPromptsView.move.this.prompt.to.trash")}</h3>
           <p className="mt-1.5 text-sm text-subtle">
-            {t(
-              `« ${confirmDelete?.title} » sera masqué. Ses avis, commentaires et versions seront conservés pour une restauration.`,
-              `“${confirmDelete?.title}” will be hidden. Its reviews, comments and versions will be preserved for restoration.`,
-            )}
+            {t("MyPromptsView.will.be.hidden.its.reviews.comments.and.versions", { title: confirmDelete?.title })}
           </p>
           <div className="mt-5 flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setConfirmDelete(null)}>{t("Annuler", "Cancel")}</Button>
+            <Button variant="ghost" onClick={() => setConfirmDelete(null)}>{t("common.cancel")}</Button>
             <Button
               className="bg-bad hover:brightness-110"
               onClick={() => remove()}
               disabled={busyId !== null}
             >
-              {busyId ? <Loader2 size={14} className="animate-spin" /> : null} {t("Mettre à la corbeille", "Move to trash")}
+              {busyId ? <Loader2 size={14} className="animate-spin" /> : null} {t("CollectionsView.move.to.trash")}
             </Button>
           </div>
         </div>

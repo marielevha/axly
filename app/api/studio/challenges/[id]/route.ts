@@ -21,7 +21,7 @@ export async function PATCH(req: Request, { params }: Params) {
     return NextResponse.json({ ok: true });
   }
   const parsed = parseChallenge(b, auth.lang);
-  if ("error" in parsed) return bad(auth.lang, parsed.error!, parsed.error!);
+  if ("error" in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
   await db.update(challenges).set(parsed.value).where(eq(challenges.id, id));
   return NextResponse.json({ ok: true });
 }
@@ -33,7 +33,7 @@ export async function DELETE(req: Request, { params }: Params) {
   const { id } = await params;
   const used = await countPromptReferences(req, 'challenge_id', id);
   if (used > 0)
-    return bad(auth.lang, "Des prompts participent à ce défi : archivez-le plutôt.", "Prompts take part in this challenge: archive it instead.", 409);
+    return bad(auth.lang, "app.api.studio.challenges.id.route.prompts.take.part.in.this.challenge.archive.it", 409);
   await db.delete(challenges).where(eq(challenges.id, id));
   return NextResponse.json({ ok: true });
 }

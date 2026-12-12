@@ -1,5 +1,4 @@
 "use client";
-
 import {
   Award, Trophy, Rocket, Flame, Heart, Brain, Star, Sparkles, Zap, Crown, Medal, Target, Lightbulb,
   MessageSquare, Copy, Users, BookOpen, Wand2, Gem, ThumbsUp, Coffee, Compass, Feather, Flag, Gift,

@@ -1,6 +1,6 @@
-﻿const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
-const mod={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync('lib/api-request.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(require,mod,mod.exports);
-const {readApi,ApiError}=mod.exports;
+const assert=require('node:assert/strict'),path=require('node:path');
+const {load,root}=require('./lib/load-typescript.cjs');
+const {readApi,ApiError}=load(path.join(root,'lib/api-request.ts'));
 const stalled=async(_url,{signal})=>new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
 (async()=>{
  assert.deepEqual(await readApi(async()=>Response.json({ok:true}),'/test'),{ok:true});

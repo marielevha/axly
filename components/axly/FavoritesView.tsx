@@ -29,17 +29,17 @@ export function FavoritesView({
     <div className="space-y-4">
       {!embedded && (
         <div>
-          <h1 className="font-display text-xl font-bold tracking-tight text-ink">{t("Favoris", "Favorites")}</h1>
-          <p className="text-sm text-subtle">{t("Les prompts que vous utilisez encore et encore.", "The prompts you reach for again and again.")}</p>
+          <h1 className="font-display text-xl font-bold tracking-tight text-ink">{t("FavoritesView.favorites")}</h1>
+          <p className="text-sm text-subtle">{t("FavoritesView.the.prompts.you.reach.for.again.and.again")}</p>
         </div>
       )}
 
       {!signedIn ? (
         <EmptyState
           variant="sleep"
-          title={t("Connectez-vous pour enregistrer des favoris", "Sign in to save favorites")}
-          hint={t("Touchez le marque-page sur un prompt pour l'avoir à un clic.", "Tap the bookmark on any prompt to keep it one click away.")}
-          action={<Button onClick={onSignIn}>{t("Se connecter", "Sign in")}</Button>}
+          title={t("FavoritesView.sign.in.to.save.favorites")}
+          hint={t("FavoritesView.tap.the.bookmark.on.any.prompt.to.keep")}
+          action={<Button onClick={onSignIn}>{t("AxlyApp.sign.in")}</Button>}
         />
       ) : loading ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -50,9 +50,9 @@ export function FavoritesView({
       ) : (data?.prompts ?? []).length === 0 ? (
         <EmptyState
           variant="empty"
-          title={t("Pas encore de favoris", "No favorites yet")}
-          hint={t("Marquez les prompts que vous copiez le plus — ils vivront ici.", "Bookmark the prompts you copy most — they'll live here.")}
-          action={<Button onClick={onExplore}>{t("Explorer les prompts", "Explore prompts")}</Button>}
+          title={t("FavoritesView.no.favorites.yet")}
+          hint={t("FavoritesView.bookmark.the.prompts.you.copy.most.they.ll")}
+          action={<Button onClick={onExplore}>{t("FavoritesView.explore.prompts")}</Button>}
         />
       ) : (
         <div className="grid auto-rows-fr gap-4 md:grid-cols-2 lg:grid-cols-3">

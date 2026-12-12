@@ -8,7 +8,7 @@ import {
 } from "recharts";
 import { Download, Rocket, Copy, Star, MessageSquare } from "lucide-react";
 import { useApi } from "@/lib/client";
-import { useI18n, t as tr } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
 import { Card, Button } from "@/components/axly/ui";
 import { cn } from "@/lib/utils";
 
@@ -57,8 +57,8 @@ export function AnalyticsView() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-xl font-bold tracking-tight text-ink">{t("Analytique", "Analytics")}</h1>
-          <p className="text-sm text-subtle">{t("Santé du hub : croissance, usage, qualité et engagement de la communauté.", "Hub health: growth, usage, quality and community engagement.")}</p>
+          <h1 className="font-display text-xl font-bold tracking-tight text-ink">{t("AnalyticsView.analytics")}</h1>
+          <p className="text-sm text-subtle">{t("AnalyticsView.hub.health.growth.usage.quality.and.community.engagement")}</p>
         </div>
         <div className="flex items-center gap-2">
           <div className="flex overflow-hidden rounded-lg border border-line">
@@ -71,7 +71,7 @@ export function AnalyticsView() {
                   days === d ? "bg-brand text-white" : "text-subtle hover:text-ink",
                 )}
               >
-                {d}{t(" j", "d")}
+                {d}{t("AnalyticsView.d")}
               </button>
             ))}
           </div>
@@ -79,7 +79,7 @@ export function AnalyticsView() {
             variant="outline"
             onClick={() => { window.location.href = `/api/analytics?days=${days}&format=csv`; }}
           >
-            <Download size={14} /> {t("Exporter en CSV", "Export CSV")}
+            <Download size={14} /> {t("AnalyticsView.export.csv")}
           </Button>
         </div>
       </div>
@@ -94,7 +94,7 @@ export function AnalyticsView() {
         <>
           {/* Growth */}
           <div className="grid gap-4 md:grid-cols-2">
-            <ChartCard title={t("Prompts publiés", "Prompts published")} icon={Rocket} color="#EB6739">
+            <ChartCard title={t("AnalyticsView.prompts.published")} icon={Rocket} color="#EB6739">
               <ResponsiveContainer width="100%" height={220}>
                 <AreaChart data={merged}>
                   <defs>
@@ -112,7 +112,7 @@ export function AnalyticsView() {
               </ResponsiveContainer>
             </ChartCard>
 
-            <ChartCard title={t("Copies de prompts", "Prompt copies")} icon={Copy} color="#2DD4BF">
+            <ChartCard title={t("AnalyticsView.prompt.copies")} icon={Copy} color="#2DD4BF">
               <ResponsiveContainer width="100%" height={220}>
                 <AreaChart data={merged}>
                   <defs>
@@ -130,7 +130,7 @@ export function AnalyticsView() {
               </ResponsiveContainer>
             </ChartCard>
 
-            <ChartCard title={t("Avis déposés", "Reviews given")} icon={Star} color="#F4C430">
+            <ChartCard title={t("AnalyticsView.reviews.given")} icon={Star} color="#F4C430">
               <ResponsiveContainer width="100%" height={220}>
                 <AreaChart data={merged}>
                   <defs>
@@ -148,7 +148,7 @@ export function AnalyticsView() {
               </ResponsiveContainer>
             </ChartCard>
 
-            <ChartCard title={t("Activité des commentaires", "Comments activity")} icon={MessageSquare} color="#38BDF8">
+            <ChartCard title={t("AnalyticsView.comments.activity")} icon={MessageSquare} color="#38BDF8">
               <ResponsiveContainer width="100%" height={220}>
                 <AreaChart data={merged}>
                   <defs>
@@ -169,7 +169,7 @@ export function AnalyticsView() {
 
           <div className="grid gap-4 md:grid-cols-2">
             {/* Category split */}
-            <ChartCard title={t("Prompts par catégorie", "Prompts by category")} icon={Rocket} color="#EB6739">
+            <ChartCard title={t("AnalyticsView.prompts.by.category")} icon={Rocket} color="#EB6739">
               <ResponsiveContainer width="100%" height={240}>
                 <PieChart>
                   <Pie
@@ -191,7 +191,7 @@ export function AnalyticsView() {
             </ChartCard>
 
             {/* Contributor activity */}
-            <ChartCard title={t("Activité des contributeurs", "Contributor activity")} icon={Star} color="#F4C430">
+            <ChartCard title={t("AnalyticsView.contributor.activity")} icon={Star} color="#F4C430">
               <ResponsiveContainer width="100%" height={240}>
                 <BarChart data={data.contributors} layout="vertical" margin={{ left: 10 }}>
                   <CartesianGrid stroke="var(--axly-border)" strokeDasharray="3 3" horizontal={false} />
@@ -208,12 +208,12 @@ export function AnalyticsView() {
           {/* Top lists */}
           <div className="grid gap-4 md:grid-cols-2">
             <Card className="p-4">
-              <h3 className="mb-3 font-display text-[15px] font-semibold text-ink">{t("Les plus populaires", "Most popular")}</h3>
-              <Ranked list={data.popular} metricLabel={t("copies", "copies")} metric={(x) => String(x.copies)} />
+              <h3 className="mb-3 font-display text-[15px] font-semibold text-ink">{t("AnalyticsView.most.popular")}</h3>
+              <Ranked list={data.popular} metricLabel={t("AnalyticsView.copies")} metric={(x) => String(x.copies)} />
             </Card>
             <Card className="p-4">
-              <h3 className="mb-3 font-display text-[15px] font-semibold text-ink">{t("Les mieux notés", "Best rated")}</h3>
-              <Ranked list={data.bestRated} metricLabel={t("note moyenne", "avg rating")} metric={(x) => `${x.rating}★`} />
+              <h3 className="mb-3 font-display text-[15px] font-semibold text-ink">{t("AnalyticsView.best.rated")}</h3>
+              <Ranked list={data.bestRated} metricLabel={t("AnalyticsView.avg.rating")} metric={(x) => `${x.rating}★`} />
             </Card>
           </div>
         </>
@@ -251,6 +251,7 @@ function Ranked({
   metricLabel: string;
   metric: (x: { copies: number; rating: number }) => string;
 }) {
+  const { t: tr } = useI18n();
   return (
     <div className="space-y-2">
       {list.map((p, i) => (
@@ -260,7 +261,7 @@ function Ranked({
           <span className="text-xs tabular-nums text-subtle">{metric(p)}</span>
         </div>
       ))}
-      {list.length === 0 && <p className="text-xs text-subtle">{tr("Aucune donnée pour l'instant.", "No data yet.")}</p>}
+      {list.length === 0 && <p className="text-xs text-subtle">{tr("components.axly.AnalyticsView.no.data.yet")}</p>}
     </div>
   );
 }

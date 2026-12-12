@@ -1,4 +1,6 @@
 "use client";
+import { translate } from "@/lib/translations";
+
 
 import { Plus, Trash2, FolderPlus } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
@@ -87,13 +89,13 @@ function GroupEditor({
   categories: Option[];
   challenges: Option[];
 }) {
-  const { t } = useI18n();
-  const joinWord = group.op === "AND" ? t("ET", "AND") : t("OU", "OR");
+  const { t, lang } = useI18n();
+  const joinWord = group.op === "AND" ? t("studio.RuleBuilder.and") : t("studio.RuleBuilder.or");
   return (
     <div className={cn("space-y-2 rounded-xl border p-3", isRoot ? "border-line bg-page" : "border-dashed border-brand/40 bg-panel")}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-[12px] font-semibold text-ink">
-          {isRoot ? t("Le membre obtient le badge si", "The member earns the badge if") : t("Groupe :", "Group:")}
+          {isRoot ? t("studio.RuleBuilder.the.member.earns.the.badge.if") : t("studio.RuleBuilder.group")}
         </span>
         <div className="inline-flex rounded-full border border-line bg-panel p-0.5" role="radiogroup">
           {(["AND", "OR"] as const).map((op) => (
@@ -108,7 +110,7 @@ function GroupEditor({
                 group.op === op ? "bg-brand text-white" : "text-subtle hover:text-ink",
               )}
             >
-              {op === "AND" ? t("toutes les conditions (ET)", "all conditions (AND)") : t("au moins une (OU)", "at least one (OR)")}
+              {op === "AND" ? t("studio.RuleBuilder.all.conditions.and") : t("studio.RuleBuilder.at.least.one.or")}
             </button>
           ))}
         </div>
@@ -118,7 +120,7 @@ function GroupEditor({
             onClick={() => apply(group.id, () => null)}
             className="ml-auto inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] text-subtle hover:bg-[#DC2626]/10 hover:text-[#DC2626]"
           >
-            <Trash2 size={12} /> {t("Supprimer le groupe", "Remove group")}
+            <Trash2 size={12} /> {t("studio.RuleBuilder.remove.group")}
           </button>
         )}
       </div>
@@ -151,7 +153,7 @@ function GroupEditor({
           onClick={() => apply(group.id, (n) => ({ ...(n as RuleGroup), children: [...(n as RuleGroup).children, newCondition()] }))}
           className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-line px-2.5 py-1 text-[12px] font-semibold text-ink hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <Plus size={13} /> {t("Condition", "Condition")}
+          <Plus size={13} /> {t("studio.RuleBuilder.condition")}
         </button>
         {depth < MAX_DEPTH && (
           <button
@@ -168,12 +170,12 @@ function GroupEditor({
             }
             className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-line px-2.5 py-1 text-[12px] font-semibold text-ink hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <FolderPlus size={13} /> {t("Groupe", "Group")}
+            <FolderPlus size={13} /> {t("studio.RuleBuilder.group.cf8d80")}
           </button>
         )}
         {!canAdd && (
           <span className="self-center text-[11px] text-subtle">
-            {t(`Maximum ${MAX_CONDITIONS} conditions.`, `Up to ${MAX_CONDITIONS} conditions.`)}
+            {t("studio.RuleBuilder.up.to.conditions", { MAX_CONDITIONS: MAX_CONDITIONS })}
           </span>
         )}
       </div>
@@ -211,7 +213,7 @@ function ConditionEditor({
         <select
           className={selectCls}
           value={cond.metric}
-          aria-label={t("Indicateur", "Metric")}
+          aria-label={t("studio.RuleBuilder.metric")}
           onChange={(e) => {
             const metric = e.target.value as MetricKey;
             const keep: ConditionParams = {};
@@ -228,7 +230,7 @@ function ConditionEditor({
         <select
           className={selectCls}
           value={cond.operator}
-          aria-label={t("Opérateur", "Operator")}
+          aria-label={t("studio.RuleBuilder.operator")}
           onChange={(e) => {
             const operator = e.target.value as Operator;
             onChange({ ...cond, operator, value2: operator === "between" ? (cond.value2 ?? cond.value + 5) : null, value: operator === "at_least_once" ? 1 : cond.value });
@@ -241,7 +243,7 @@ function ConditionEditor({
           ))}
         </select>
         {cond.operator === "at_least_once" ? (
-          <span className="text-[12px] text-subtle">—</span>
+          <span className="text-[12px] text-subtle">{translate(lang, "studio.StudioView.message")}</span>
         ) : (
           <div className="flex items-center gap-1.5">
             <input
@@ -252,11 +254,11 @@ function ConditionEditor({
               value={cond.value}
               onChange={(e) => onChange({ ...cond, value: e.target.value === "" ? 0 : Number(e.target.value) })}
               className={cn(inputCls, "tabular-nums")}
-              aria-label={t("Valeur", "Value")}
+              aria-label={t("EnvironmentPanel.value")}
             />
             {cond.operator === "between" && (
               <>
-                <span className="text-[12px] text-subtle">{t("et", "and")}</span>
+                <span className="text-[12px] text-subtle">{t("studio.RuleBuilder.and.a994a6")}</span>
                 <input
                   type="number"
                   min={0}
@@ -265,7 +267,7 @@ function ConditionEditor({
                   value={cond.value2 ?? ""}
                   onChange={(e) => onChange({ ...cond, value2: e.target.value === "" ? 0 : Number(e.target.value) })}
                   className={cn(inputCls, "tabular-nums")}
-                  aria-label={t("Valeur maximum", "Maximum value")}
+                  aria-label={t("studio.RuleBuilder.maximum.value")}
                 />
               </>
             )}
@@ -276,7 +278,7 @@ function ConditionEditor({
             type="button"
             onClick={onRemove}
             className="inline-flex h-9 w-9 cursor-pointer items-center justify-center justify-self-end rounded-md text-subtle hover:bg-[#DC2626]/10 hover:text-[#DC2626]"
-            aria-label={t("Supprimer la condition", "Remove condition")}
+            aria-label={t("studio.RuleBuilder.remove.condition")}
           >
             <Trash2 size={14} />
           </button>
@@ -295,7 +297,7 @@ function ConditionEditor({
               </span>
               {k === "categoryId" || k === "challengeId" ? (
                 <select className={selectCls} value={(cond.params?.[k] as string) ?? ""} onChange={(e) => setParam(k, e.target.value)}>
-                  <option value="">{k === "categoryId" ? t("Toutes", "All") : t("N'importe quel défi", "Any challenge")}</option>
+                  <option value="">{k === "categoryId" ? t("studio.RuleBuilder.all") : t("studio.RuleBuilder.any.challenge")}</option>
                   {(k === "categoryId" ? categories : challenges).map((o) => (
                     <option key={o.id} value={o.id}>
                       {o.label}
@@ -308,7 +310,7 @@ function ConditionEditor({
                   min={k === "minRating" ? 1 : 1}
                   max={k === "minRating" ? 5 : 3650}
                   step={k === "minRating" ? 0.5 : 1}
-                  placeholder={PARAM_DEFAULTS[k] !== undefined ? String(PARAM_DEFAULTS[k]) : t("Toujours", "All time")}
+                  placeholder={PARAM_DEFAULTS[k] !== undefined ? String(PARAM_DEFAULTS[k]) : t("studio.RuleBuilder.all.time")}
                   value={(cond.params?.[k] as number | undefined) ?? ""}
                   onChange={(e) => setParam(k, e.target.value)}
                   className={cn(inputCls, "tabular-nums")}

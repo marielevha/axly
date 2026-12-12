@@ -1,4 +1,6 @@
 "use client";
+import { translate } from "@/lib/translations";
+
 
 import { useMemo, useState } from "react";
 import { Hourglass, Loader2, Plus, Send } from "lucide-react";
@@ -23,7 +25,7 @@ const ANY_MODEL = "Any model";
  * Lists validated models plus the member's own pending proposals.
  */
 export function ModelPicker({ value, onChange }: { value: string; onChange: (name: string) => void }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const api = useApi<{ models: AiModelItem[] }>("/api/ai-models");
   const [added, setAdded] = useState<AiModelItem[]>([]);
   const [proposing, setProposing] = useState(false);
@@ -46,7 +48,7 @@ export function ModelPicker({ value, onChange }: { value: string; onChange: (nam
 
   async function propose() {
     if (name.trim().length < 2) {
-      setErr(t("Donnez un nom au modèle (2 caractères minimum).", "Give the model a name (2 characters minimum)."));
+      setErr(t("ModelPicker.give.the.model.a.name.2.characters.minimum"));
       return;
     }
     setSending(true);
@@ -60,7 +62,7 @@ export function ModelPicker({ value, onChange }: { value: string; onChange: (nam
       setProposing(false);
       api.reload();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : t("Impossible d'envoyer la proposition.", "Could not send the proposal."));
+      setErr(e instanceof Error ? e.message : t("ModelPicker.could.not.send.the.proposal"));
     } finally {
       setSending(false);
     }
@@ -70,7 +72,7 @@ export function ModelPicker({ value, onChange }: { value: string; onChange: (nam
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <label htmlFor="axly-model" className="text-[12px] font-medium uppercase tracking-wide text-subtle">
-          {t("Modèle recommandé", "Recommended model")}
+          {t("ModelPicker.recommended.model")}
         </label>
         {!proposing && (
           <button
@@ -78,7 +80,7 @@ export function ModelPicker({ value, onChange }: { value: string; onChange: (nam
             onClick={() => { setProposing(true); setErr(null); setJustSent(null); }}
             className="inline-flex cursor-pointer items-center gap-1 rounded-full text-[12px] font-semibold text-brand hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
           >
-            <Plus size={12} /> {t("Proposer", "Suggest")}
+            <Plus size={12} /> {t("ModelPicker.suggest")}
           </button>
         )}
       </div>
@@ -90,10 +92,10 @@ export function ModelPicker({ value, onChange }: { value: string; onChange: (nam
           <option key={m.id} value={m.name}>{m.name}</option>
         ))}
         {pending.length > 0 && (
-          <optgroup label={t("Mes propositions (en attente)", "My suggestions (pending)")}>
+          <optgroup label={t("ModelPicker.my.suggestions.pending")}>
             {pending.map((m) => (
               <option key={m.id} value={m.name}>
-                {m.name} — {t("en attente", "pending")}
+                {m.name} {" "}{translate(lang, "studio.StudioView.message")}{" "}{t("ModelPicker.pending")}
               </option>
             ))}
           </optgroup>
@@ -105,12 +107,9 @@ export function ModelPicker({ value, onChange }: { value: string; onChange: (nam
           <Hourglass size={13} className="mt-0.5 shrink-0 text-brand" />
           <span>
             {justSent === selected.name ? (
-              <strong className="font-semibold text-ink">{t("Proposition envoyée ! ", "Suggestion sent! ")}</strong>
+              <strong className="font-semibold text-ink">{t("ModelPicker.suggestion.sent")}</strong>
             ) : null}
-            {t(
-              "Ce modèle attend la validation d'un modérateur ou d'un administrateur. En attendant, les autres voient « Tous modèles » sur votre prompt.",
-              "This model is awaiting a moderator or administrator. Meanwhile others see \"Any model\" on your prompt.",
-            )}
+            {t("ModelPicker.this.model.is.awaiting.a.moderator.or.administrator")}
           </span>
         </p>
       )}
@@ -118,10 +117,7 @@ export function ModelPicker({ value, onChange }: { value: string; onChange: (nam
       {proposing && (
         <div className="space-y-2.5 rounded-xl border border-brand/30 bg-brand/[0.05] p-3">
           <p className="text-[12.5px] leading-relaxed text-subtle">
-            {t(
-              "Votre modèle n'est pas dans la liste ? Proposez-le : il devient visible pour tout le monde une fois validé.",
-              "Your model isn't listed? Suggest it — everyone will see it once approved.",
-            )}
+            {t("ModelPicker.your.model.isn.t.listed.suggest.it.everyone")}
           </p>
           <input
             value={name}
@@ -132,18 +128,18 @@ export function ModelPicker({ value, onChange }: { value: string; onChange: (nam
               if (e.key === "Escape") setProposing(false);
             }}
             maxLength={60}
-            placeholder={t("Nom du modèle, ex. Grok 4", "Model name, e.g. Grok 4")}
+            placeholder={t("ModelPicker.model.name.e.g.grok.4")}
             className="input"
-            aria-label={t("Nom du modèle proposé", "Suggested model name")}
+            aria-label={t("ModelPicker.suggested.model.name")}
           />
           {err && <p className="text-[12.5px] text-bad" role="alert">{err}</p>}
           <div className="flex justify-end gap-2">
             <Button size="sm" variant="ghost" onClick={() => { setProposing(false); setErr(null); }}>
-              {t("Annuler", "Cancel")}
+              {t("common.cancel")}
             </Button>
             <Button size="sm" onClick={propose} disabled={sending || name.trim().length < 2}>
               {sending ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
-              {t("Proposer", "Suggest")}
+              {t("ModelPicker.suggest")}
             </Button>
           </div>
         </div>

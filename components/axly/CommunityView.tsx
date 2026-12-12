@@ -1,4 +1,6 @@
 "use client";
+import { translate } from "@/lib/translations";
+
 import { ApiErrorNotice } from "@/components/axly/ApiErrorNotice";
 
 import { Crown, Rocket, Star, MessageSquare, Copy, Sparkles, TrendingUp, Flame } from "lucide-react";
@@ -24,21 +26,21 @@ const ACTIVITY_ICON: Record<string, { icon: React.ElementType; color: string }> 
 
 export function CommunityView({ onOpenPrompt, meEmail }: { onOpenPrompt: (id: string) => void; meEmail: string | null }) {
   const { data, loading, error: loadError, reload: retryLoad } = useApi<{ members: ContributorProfile[]; activity: ActivityItem[] }>("/api/community");
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
 
   if (loadError) return <ApiErrorNotice message={loadError} onRetry={retryLoad} />;
 
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-display text-xl font-bold tracking-tight text-ink">{t("Le Club", "The Club")}</h1>
-        <p className="text-sm text-subtle">{t("Les personnes derrière les prompts — et tout ce qui se passe dans le hub.", "The people behind the prompts — and everything happening in the hub.")}</p>
+        <h1 className="font-display text-xl font-bold tracking-tight text-ink">{t("AxlyApp.the.club")}</h1>
+        <p className="text-sm text-subtle">{t("CommunityView.the.people.behind.the.prompts.and.everything.happening")}</p>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         {/* Contributors */}
         <section>
-          <h2 className="mb-3 font-display text-base font-semibold text-ink">{t("Contributeurs", "Contributors")}</h2>
+          <h2 className="mb-3 font-display text-base font-semibold text-ink">{t("CommunityView.contributors")}</h2>
           {loading ? (
             <div className="space-y-3">
               {Array.from({ length: 4 }).map((_, i) => (
@@ -54,17 +56,17 @@ export function CommunityView({ onOpenPrompt, meEmail }: { onOpenPrompt: (id: st
                     <div className="min-w-0">
                       <p className="truncate font-medium text-ink">
                         {m.name}
-                        {meEmail === m.email && <span className="ml-1 text-[10px] text-brand">{t("(vous)", "(you)")}</span>}
+                        {meEmail === m.email && <span className="ml-1 text-[10px] text-brand">{t("CommunityView.you")}</span>}
                       </p>
                       <p className="truncate text-[11px] text-subtle">{m.title} · {m.team}</p>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-4 gap-1 text-center">
-                    <Stat value={m.promptCount} label={t("prompts", "prompts")} />
-                    <Stat value={m.avgRating ? `${m.avgRating}★` : "—"} label={t("moyenne", "avg")} />
-                    <Stat value={m.copiesReceived} label={t("copies", "copies")} />
-                    <Stat value={m.reviewsReceived} label={t("avis", "reviews")} />
+                    <Stat value={m.promptCount} label={t("AccountsView.prompts")} />
+                    <Stat value={m.avgRating ? `${m.avgRating}★` : "—"} label={t("CommunityView.avg")} />
+                    <Stat value={m.copiesReceived} label={t("AnalyticsView.copies")} />
+                    <Stat value={m.reviewsReceived} label={t("CommunityView.reviews")} />
                   </div>
 
                   {m.badges.length > 0 && (
@@ -74,7 +76,7 @@ export function CommunityView({ onOpenPrompt, meEmail }: { onOpenPrompt: (id: st
                       ))}
                       {m.top3Count > 0 && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-[#F4C430]/15 px-2 py-0.5 text-[10px] font-semibold text-[#F4C430]">
-                          <Crown size={10} /> Top 3 ×{m.top3Count}
+                          <Crown size={10} /> {" "}{translate(lang, "components.axly.CommunityView.top.3")}{m.top3Count}
                         </span>
                       )}
                     </div>
@@ -87,7 +89,7 @@ export function CommunityView({ onOpenPrompt, meEmail }: { onOpenPrompt: (id: st
 
         {/* Activity feed */}
         <section>
-          <h2 className="mb-3 font-display text-base font-semibold text-ink">{t("Activité en direct", "Live activity")}</h2>
+          <h2 className="mb-3 font-display text-base font-semibold text-ink">{t("CommunityView.live.activity")}</h2>
           <Card className="max-h-[600px] overflow-y-auto p-4">
             <div className="space-y-3">
               {(data?.activity ?? []).map((a) => {
@@ -119,7 +121,7 @@ export function CommunityView({ onOpenPrompt, meEmail }: { onOpenPrompt: (id: st
                 );
               })}
               {(data?.activity ?? []).length === 0 && !loading && (
-                <p className="py-6 text-center text-sm text-subtle">{t("Hub au calme… pour l'instant.", "Quiet hub… for now.")}</p>
+                <p className="py-6 text-center text-sm text-subtle">{t("CommunityView.quiet.hub.for.now")}</p>
               )}
             </div>
           </Card>

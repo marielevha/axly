@@ -1,4 +1,6 @@
 "use client";
+import { translate } from "@/lib/translations";
+
 import { ApiErrorNotice } from '@/components/axly/ApiErrorNotice';
 
 import { useMemo, useState } from "react";
@@ -80,7 +82,7 @@ function BadgeTile({ b, onOpen }: { b: PublicBadge; onOpen: () => void }) {
         <span className="w-full space-y-1">
           <ProgressBar value={b.progress} color={RARITY_META[b.rarity].color} />
           <span className="block truncate text-[10.5px] text-subtle tabular-nums">
-            {b.progressLabel ?? t("Critères secrets", "Hidden criteria")}
+            {b.progressLabel ?? t("BadgeCollection.hidden.criteria")}
           </span>
         </span>
       )}
@@ -105,7 +107,7 @@ export function BadgeDetailModal({ badge, onClose }: { badge: PublicBadge | null
         {badge.description && <p className="max-w-sm text-sm text-subtle">{badge.description}</p>}
 
         <div className="w-full max-w-sm rounded-xl border border-line bg-page p-3 text-left">
-          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-subtle">{t("Comment l'obtenir", "How to earn it")}</p>
+          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-subtle">{t("BadgeCollection.how.to.earn.it")}</p>
           <ul className="space-y-1">
             {badge.criteria.map((c, i) => (
               <li key={i} className="flex gap-2 text-[13px] text-ink">
@@ -125,32 +127,32 @@ export function BadgeDetailModal({ badge, onClose }: { badge: PublicBadge | null
 
         <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-[12px] text-subtle">
           <span className="inline-flex items-center gap-1">
-            <Users size={12} /> {t(`${Math.round(badge.ownership * 100)} % des membres l'ont`, `${Math.round(badge.ownership * 100)}% of members have it`)}
+            <Users size={12} /> {t("BadgeCollection.of.members.have.it", { ownership100: Math.round(badge.ownership * 100) })}
           </span>
           {badge.repeatable && (
             <span className="inline-flex items-center gap-1">
-              <Repeat size={12} /> {badge.repeatPeriod === "weekly" ? t("Chaque semaine", "Every week") : t("Chaque mois", "Every month")}
+              <Repeat size={12} /> {badge.repeatPeriod === "weekly" ? t("BadgeCollection.every.week") : t("BadgeCollection.every.month")}
             </span>
           )}
           {badge.temporary && (
             <span className="inline-flex items-center gap-1">
-              <Hourglass size={12} /> {t("Temporaire : retiré si les critères ne sont plus remplis", "Temporary: removed if criteria stop being met")}
+              <Hourglass size={12} /> {t("BadgeCollection.temporary.removed.if.criteria.stop.being.met")}
             </span>
           )}
           {badge.endsAt && (
             <span className="inline-flex items-center gap-1">
-              <CalendarClock size={12} /> {t("Jusqu'au", "Until")} {formatDate(badge.endsAt, lang)}
+              <CalendarClock size={12} /> {t("BadgeCollection.until")} {formatDate(badge.endsAt, lang)}
             </span>
           )}
         </div>
         {badge.earned && (
           <p className="text-[12px] font-semibold text-[#16A34A]">
-            {t("Obtenu le", "Earned on")} {formatDate(badge.earnedAt, lang)}
+            {t("BadgeCollection.earned.on")} {formatDate(badge.earnedAt, lang)}
             {badge.earnedCount > 1 && ` · ×${badge.earnedCount}`}
           </p>
         )}
         <Button className="mt-1" variant="outline" onClick={onClose}>
-          {t("Fermer", "Close")}
+          {t("common.close")}
         </Button>
       </div>
     </Modal>
@@ -169,16 +171,16 @@ export function BadgeCelebration({ badge, onClose, onSeeAll }: { badge: PublicBa
           <AxlyMascot variant="celebrate" size={96} className="anim-float" />
           <BadgeVisual design={badge.design} rarity={badge.rarity} size={104} className="anim-pop" />
         </div>
-        <p className="relative text-[11px] font-bold uppercase tracking-[0.14em] text-brand">{t("Nouveau badge débloqué", "New badge unlocked")}</p>
+        <p className="relative text-[11px] font-bold uppercase tracking-[0.14em] text-brand">{t("BadgeCollection.new.badge.unlocked")}</p>
         <h3 className="relative font-display text-2xl font-bold tracking-tight text-ink">{badge.name}</h3>
         <RarityPill rarity={badge.rarity} lang={lang} />
         <p className="max-w-sm text-sm text-subtle">{badge.message || badge.description}</p>
         <div className="mt-2 flex flex-wrap justify-center gap-2">
           <Button variant="outline" onClick={onClose}>
-            {t("Continuer", "Continue")}
+            {t("common.continue")}
           </Button>
           <Button onClick={onSeeAll}>
-            <Sparkles size={14} /> {t("Voir ma collection", "See my collection")}
+            <Sparkles size={14} /> {t("BadgeCollection.see.my.collection")}
           </Button>
         </div>
       </div>
@@ -224,9 +226,9 @@ export function BadgeCollectionView({ signedIn, onSignIn }: { signedIn: boolean;
     return (
       <EmptyState
         variant="sleep"
-        title={t("Connectez-vous pour voir vos badges", "Sign in to see your badges")}
-        hint={t("Chaque contribution vous rapproche d'un nouveau badge.", "Every contribution brings you closer to a new badge.")}
-        action={<Button onClick={onSignIn}>{t("Se connecter", "Sign in")}</Button>}
+        title={t("BadgeCollection.sign.in.to.see.your.badges")}
+        hint={t("BadgeCollection.every.contribution.brings.you.closer.to.a.new")}
+        action={<Button onClick={onSignIn}>{t("AxlyApp.sign.in")}</Button>}
       />
     );
   }
@@ -240,12 +242,9 @@ export function BadgeCollectionView({ signedIn, onSignIn }: { signedIn: boolean;
       <div className="flex flex-col gap-4 rounded-2xl border border-line bg-panel p-5 sm:flex-row sm:items-center">
         <AxlyMascot variant={earned.length ? "proud" : "curious"} size={72} className="shrink-0" />
         <div className="min-w-0 flex-1">
-          <h1 className="font-display text-xl font-bold tracking-tight text-ink">{t("Mes badges", "My badges")}</h1>
+          <h1 className="font-display text-xl font-bold tracking-tight text-ink">{t("AxlyApp.my.badges")}</h1>
           <p className="text-sm text-subtle">
-            {t(
-              `${earned.length} badge${earned.length > 1 ? "s" : ""} obtenu${earned.length > 1 ? "s" : ""} sur ${list.length} — chaque badge récompense une vraie contribution.`,
-              `${earned.length} of ${list.length} badges earned — each one rewards a real contribution.`,
-            )}
+            {t("BadgeCollection.of.badges.earned.each.one.rewards.a.real", { earnedCount: earned.length, listCount: list.length })}
           </p>
           <div className="mt-2 max-w-sm">
             <ProgressBar value={pct / 100} />
@@ -264,7 +263,7 @@ export function BadgeCollectionView({ signedIn, onSignIn }: { signedIn: boolean;
       {almost.length > 0 && (
         <section>
           <h2 className="mb-3 flex items-center gap-2 font-display text-base font-semibold text-ink">
-            <Hourglass size={16} className="text-brand" /> {t("Presque débloqués", "Almost unlocked")}
+            <Hourglass size={16} className="text-brand" /> {t("BadgeCollection.almost.unlocked")}
           </h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {almost.map((b) => (
@@ -281,7 +280,7 @@ export function BadgeCollectionView({ signedIn, onSignIn }: { signedIn: boolean;
                   </span>
                   <ProgressBar value={b.progress} color={RARITY_META[b.rarity].color} />
                   <span className="block truncate text-[11.5px] text-subtle tabular-nums">
-                    {b.name} — {b.progressLabel}
+                    {b.name} {" "}{translate(lang, "studio.StudioView.message")}{" "}{b.progressLabel}
                   </span>
                 </span>
               </button>
@@ -293,14 +292,14 @@ export function BadgeCollectionView({ signedIn, onSignIn }: { signedIn: boolean;
       {/* collection */}
       <section>
         <div className="mb-3 flex flex-col gap-3 md:flex-row md:items-center">
-          <h2 className="font-display text-base font-semibold text-ink">{t("La collection", "The collection")}</h2>
+          <h2 className="font-display text-base font-semibold text-ink">{t("BadgeCollection.the.collection")}</h2>
           <div className="flex gap-1 overflow-x-auto md:ml-4">
             {(
               [
-                ["all", t("Tous", "All")],
-                ["earned", t("Obtenus", "Earned")],
-                ["available", t("Disponibles", "Available")],
-                ["locked", t("Verrouillés", "Locked")],
+                ["all", t("BadgeCollection.all")],
+                ["earned", t("BadgeCollection.earned")],
+                ["available", t("BadgeCollection.available")],
+                ["locked", t("BadgeCollection.locked")],
               ] as [Filter, string][]
             ).map(([k, label]) => (
               <button
@@ -321,7 +320,7 @@ export function BadgeCollectionView({ signedIn, onSignIn }: { signedIn: boolean;
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder={t("Rechercher", "Search")}
+                placeholder={t("common.search")}
                 className="h-9 w-40 rounded-md border border-line bg-panel pl-8 pr-2 text-[13px] text-ink outline-none focus:border-brand"
               />
             </label>
@@ -329,9 +328,9 @@ export function BadgeCollectionView({ signedIn, onSignIn }: { signedIn: boolean;
               value={rarity}
               onChange={(e) => setRarity(e.target.value as Rarity | "all")}
               className="h-9 cursor-pointer rounded-md border border-line bg-panel px-2 text-[13px] text-ink outline-none focus:border-brand"
-              aria-label={t("Rareté", "Rarity")}
+              aria-label={t("BadgeCollection.rarity")}
             >
-              <option value="all">{t("Toutes raretés", "All rarities")}</option>
+              <option value="all">{t("BadgeCollection.all.rarities")}</option>
               {RARITIES.map((r) => (
                 <option key={r} value={r}>
                   {lang === "fr" ? RARITY_META[r].fr : RARITY_META[r].en}
@@ -342,9 +341,9 @@ export function BadgeCollectionView({ signedIn, onSignIn }: { signedIn: boolean;
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               className="h-9 cursor-pointer rounded-md border border-line bg-panel px-2 text-[13px] text-ink outline-none focus:border-brand"
-              aria-label={t("Catégorie", "Category")}
+              aria-label={t("BadgeCollection.category")}
             >
-              <option value="all">{t("Toutes catégories", "All categories")}</option>
+              <option value="all">{t("BadgeCollection.all.categories")}</option>
               {BADGE_CATEGORIES.map((c) => (
                 <option key={c} value={c}>
                   {lang === "fr" ? BADGE_CATEGORY_LABELS[c].fr : BADGE_CATEGORY_LABELS[c].en}
@@ -363,11 +362,11 @@ export function BadgeCollectionView({ signedIn, onSignIn }: { signedIn: boolean;
         ) : filtered.length === 0 ? (
           <EmptyState
             variant="curious"
-            title={t("Aucun badge ici", "No badges here")}
-            hint={t("Essayez un autre filtre.", "Try another filter.")}
+            title={t("BadgeCollection.no.badges.here")}
+            hint={t("BadgeCollection.try.another.filter")}
             action={
               <Button variant="outline" onClick={() => { setFilter("all"); setRarity("all"); setCategory("all"); setQ(""); }}>
-                {t("Tout afficher", "Show all")}
+                {t("BadgeCollection.show.all")}
               </Button>
             }
           />
@@ -379,7 +378,7 @@ export function BadgeCollectionView({ signedIn, onSignIn }: { signedIn: boolean;
           </div>
         )}
         <p className="mt-3 flex items-center gap-1.5 text-[11.5px] text-subtle">
-          <Lock size={11} /> {t("Les badges verrouillés montrent votre progression réelle, mise à jour à chaque contribution.", "Locked badges show your real progress, updated with every contribution.")}
+          <Lock size={11} /> {t("BadgeCollection.locked.badges.show.your.real.progress.updated.with")}
         </p>
       </section>
 

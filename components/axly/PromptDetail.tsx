@@ -1,4 +1,6 @@
 "use client";
+import { translate } from "@/lib/translations";
+
 import { scopedFetch, scopedApiPath } from '@/lib/workspace-client';
 import { useDismissiblePopover } from '@/lib/use-dismissible-popover';
 import { ApiErrorNotice } from '@/components/axly/ApiErrorNotice';
@@ -146,9 +148,9 @@ export function PromptDetailView({
     return (
       <div className="mx-auto max-w-md py-16 text-center">
         <AxlyMascot variant="sleep" size={88} />
-        <p className="mt-3 font-display font-semibold text-ink">{t("Ce prompt est introuvable", "This prompt could not be found")}</p>
+        <p className="mt-3 font-display font-semibold text-ink">{t("PromptDetail.this.prompt.could.not.be.found")}</p>
         <Button className="mt-4" variant="outline" onClick={onBack}>
-          <ArrowLeft size={15} /> {t("Retour au hub", "Back to the hub")}
+          <ArrowLeft size={15} /> {t("PromptDetail.back.to.the.hub")}
         </Button>
       </div>
     );
@@ -185,12 +187,12 @@ export function PromptDetailView({
     try {
       await apiSend(`/api/prompts/${prompt!.id}`, "PATCH", {
         body: viewedVersion.body,
-        versionNote: t(`Restauration de la v${viewedVersion.versionNumber}`, `Restored v${viewedVersion.versionNumber}`),
+        versionNote: t("PromptDetail.restored.v", { versionNumber: viewedVersion.versionNumber }),
       });
       setSelectedVersion(null);
       detail.reload();
     } catch (err) {
-      setRestoreError(err instanceof Error ? err.message : t("Impossible de restaurer cette version.", "Could not restore this version."));
+      setRestoreError(err instanceof Error ? err.message : t("PromptDetail.could.not.restore.this.version"));
     } finally {
       setRestoring(false);
     }
@@ -215,7 +217,7 @@ export function PromptDetailView({
         onClick={onBack}
         className="inline-flex items-center gap-1.5 text-sm text-subtle hover:text-brand cursor-pointer transition-colors"
       >
-        <ArrowLeft size={15} /> {t("Retour", "Back")}
+        <ArrowLeft size={15} /> {t("common.back")}
       </button>
 
       <Card className="overflow-hidden">
@@ -244,18 +246,18 @@ export function PromptDetailView({
             <div className="flex items-center gap-2">
               {(isOwn || canModerate) && onEdit && (
                 <Button variant="outline" size="md" onClick={() => onEdit(prompt)}>
-                  <Edit3 size={14} /> {t("Modifier", "Edit")}
+                  <Edit3 size={14} /> {t("common.edit")}
                 </Button>
               )}
               {(isOwn || canModerate) &&
                 (confirmDeletePrompt ? (
                   <Button variant="danger" size="md" onClick={deletePrompt} disabled={deleting}>
                     {deleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
-                    {t("Confirmer ?", "Confirm?")}
+                    {t("PromptDetail.confirm")}
                   </Button>
                 ) : (
                   <Button variant="outline" size="md" onClick={() => setConfirmDeletePrompt(true)}>
-                    <Trash2 size={14} /> {t("Supprimer", "Delete")}
+                    <Trash2 size={14} /> {t("common.delete")}
                   </Button>
                 ))}
               <FavoriteButton
@@ -272,11 +274,8 @@ export function PromptDetailView({
               >
                 <Copy size={12} className="text-brand" />
                 {shownCopies === 0
-                  ? t("Soyez le premier à le copier", "Be the first to copy it")
-                  : t(
-                      `Déjà ${shownCopies} ${shownCopies > 1 ? "copies" : "copie"}`,
-                      `Already ${shownCopies} ${shownCopies > 1 ? "copies" : "copy"}`,
-                    )}
+                  ? t("PromptDetail.be.the.first.to.copy.it")
+                  : t("PromptDetail.already", { shownCopies: shownCopies })}
               </span>
               <CopyButton
                 text={filledBody}
@@ -292,11 +291,11 @@ export function PromptDetailView({
         <div className="grid gap-0 md:grid-cols-[1fr_260px]">
           <div className="border-line p-5 md:border-r">
             <div className="mb-2 flex items-center justify-between gap-2">
-              <h2 className="text-[12px] font-semibold uppercase tracking-wide text-subtle">{t("Prompt", "Prompt")}</h2>
+              <h2 className="text-[12px] font-semibold uppercase tracking-wide text-subtle">{t("PromptDetail.prompt")}</h2>
               {filledCount > 0 && (
                 <span className="inline-flex items-center gap-1 text-[11px] font-medium text-brand">
                   <Check size={12} />
-                  {t("Aperçu rempli", "Filled preview")}
+                  {t("PromptDetail.filled.preview")}
                 </span>
               )}
             </div>
@@ -305,20 +304,17 @@ export function PromptDetailView({
                 <p className="flex items-start gap-1.5 font-medium">
                   <History size={13} className="mt-0.5 shrink-0 text-brand" />
                   <span>
-                    {t(
-                      `Vous utilisez la v${viewedVersion.versionNumber} — la copie ci-dessous reprend cette version, pas la version actuelle.`,
-                      `You are using v${viewedVersion.versionNumber} — the copy below uses this version, not the current one.`,
-                    )}
+                    {t("PromptDetail.you.are.using.v.the.copy.below.uses", { versionNumber: viewedVersion.versionNumber })}
                   </span>
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <Button variant="outline" size="sm" onClick={() => setSelectedVersion(null)}>
-                    {t("Revenir à la version actuelle", "Back to the current version")}
+                    {t("PromptDetail.back.to.the.current.version")}
                   </Button>
                   {(isOwn || canModerate) && (
                     <Button size="sm" onClick={restoreVersion} disabled={restoring}>
                       {restoring ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />}
-                      {t("Restaurer comme version actuelle", "Restore as current version")}
+                      {t("PromptDetail.restore.as.current.version")}
                     </Button>
                   )}
                 </div>
@@ -332,15 +328,12 @@ export function PromptDetailView({
           <div className="space-y-5 p-5">
             <div>
               <h3 className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-subtle">
-                <Layers size={13} className="text-brand" /> {t("Variables", "Variables")}
+                <Layers size={13} className="text-brand" /> {t("PromptDetail.variables")}
               </h3>
               {shownVariables.length > 0 ? (
                 <div className="space-y-3">
                   <p className="text-xs leading-relaxed text-subtle">
-                    {t(
-                      "Renseignez chaque variable puis copiez la version complétée.",
-                      "Fill in each variable, then copy the completed version.",
-                    )}
+                    {t("PromptDetail.fill.in.each.variable.then.copy.the.completed")}
                   </p>
                   <div className="space-y-2.5">
                     {shownVariables.map((v) => {
@@ -359,7 +352,7 @@ export function PromptDetailView({
                             </span>
                             <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[var(--axly-elevated)] px-1.5 py-0.5 text-[10px] font-semibold text-subtle">
                               <meta.icon size={9} />
-                              {t(meta.fr, meta.en)}
+                              {(lang === "fr" ? meta.fr : meta.en)}
                             </span>
                           </span>
                           {type === "longtext" ? (
@@ -367,12 +360,12 @@ export function PromptDetailView({
                               value={value}
                               onChange={(e) => setValue(e.target.value)}
                               rows={4}
-                              placeholder={t("Collez ou écrivez votre texte…", "Paste or write your text…")}
+                              placeholder={t("PromptDetail.paste.or.write.your.text")}
                               className={cn(fieldCls, "min-h-[88px] resize-y py-2 leading-relaxed")}
                             />
                           ) : type === "choice" && choices.length > 0 ? (
                             <select value={value} onChange={(e) => setValue(e.target.value)} className={cn(fieldCls, "h-9 cursor-pointer")}>
-                              <option value="">{t("Choisir…", "Choose…")}</option>
+                              <option value="">{t("PromptDetail.choose")}</option>
                               {choices.map((c) => (
                                 <option key={c} value={c}>{c}</option>
                               ))}
@@ -386,7 +379,7 @@ export function PromptDetailView({
                               step="any"
                               value={value}
                               onChange={(e) => setValue(e.target.value)}
-                              placeholder={t("ex. 3", "e.g. 3")}
+                              placeholder={t("PromptDetail.e.g.3")}
                               className={cn(fieldCls, "h-9 tabular-nums")}
                             />
                           ) : (
@@ -394,7 +387,7 @@ export function PromptDetailView({
                               type="text"
                               value={value}
                               onChange={(e) => setValue(e.target.value)}
-                              placeholder={t("Votre texte…", "Your text…")}
+                              placeholder={t("PromptDetail.your.text")}
                               className={cn(fieldCls, "h-9")}
                             />
                           )}
@@ -408,17 +401,17 @@ export function PromptDetailView({
                       onClick={() => setVarValues({})}
                       className="inline-flex items-center gap-1 text-[11px] text-subtle hover:text-brand"
                     >
-                      <RotateCcw size={11} /> {t("Réinitialiser", "Reset")}
+                      <RotateCcw size={11} /> {t("PromptDetail.reset")}
                     </button>
                   )}
                 </div>
               ) : (
-                <p className="text-xs text-subtle">{t("Aucune variable — prêt à l'emploi tel quel.", "No variables — ready to use as-is.")}</p>
+                <p className="text-xs text-subtle">{t("PromptDetail.no.variables.ready.to.use.as.is")}</p>
               )}
             </div>
             <div>
               <h3 className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-subtle">
-                <History size={13} className="text-brand" /> {t("Versions", "Versions")}
+                <History size={13} className="text-brand" /> {t("PromptDetail.versions")}
               </h3>
               <div className="space-y-1.5">
                 {versions.map((v) => {
@@ -438,7 +431,7 @@ export function PromptDetailView({
                       <span className="flex items-center justify-between gap-2">
                         <span className="font-semibold text-ink">v{v.versionNumber}</span>
                         <span className={cn("rounded-full px-1.5 py-0.5 text-[10px] font-semibold", isLatest ? "bg-brand/10 text-brand" : "text-subtle")}>
-                          {isLatest ? t("Actuelle", "Current") : active ? t("Utilisée", "In use") : t("Utiliser", "Use")}
+                          {isLatest ? t("PromptDetail.current") : active ? t("PromptDetail.in.use") : t("PromptDetail.use")}
                         </span>
                       </span>
                       <span className="block text-subtle">{tVersionNote(v.note)} · {timeAgo(v.createdAt)}</span>
@@ -518,13 +511,13 @@ function ReviewsSection({
   const [myComment, setMyComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const dist = payload?.distribution ?? [0, 0, 0, 0, 0];
   const totalReviews = dist.reduce((a, b) => a + b, 0);
 
   async function submit() {
     if (myRating < 1) {
-      setError(t("Choisissez d'abord une note en étoiles.", "Pick a star rating first."));
+      setError(t("PromptDetail.pick.a.star.rating.first"));
       return;
     }
     setSubmitting(true);
@@ -538,7 +531,7 @@ function ReviewsSection({
       setMyComment("");
       await onRated(res.top3Reached);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Impossible d'enregistrer votre avis.", "Could not save your review."));
+      setError(err instanceof Error ? err.message : t("PromptDetail.could.not.save.your.review"));
     } finally {
       setSubmitting(false);
     }
@@ -547,18 +540,18 @@ function ReviewsSection({
   return (
     <Card className="h-fit p-5">
       <h2 className="font-display text-base font-semibold text-ink">
-        {t("Avis", "Reviews")} <span className="text-sm font-normal text-subtle">({totalReviews})</span>
+        {t("PromptDetail.reviews")} <span className="text-sm font-normal text-subtle">({totalReviews})</span>
       </h2>
 
       {/* rating input */}
       {isOwn ? (
         <p className="mt-3 rounded-lg border border-line bg-page px-3 py-2.5 text-[13px] text-subtle">
-          {t("C'est votre prompt — ce sont les autres qui le notent, vous récoltez les étoiles. ⭐", "This is your prompt — reviewers rate it, you gather the stars. ⭐")}
+          {t("PromptDetail.this.is.your.prompt.reviewers.rate.it.you")}
         </p>
       ) : signedIn ? (
         <div className="mt-3 rounded-lg border border-line bg-page p-3.5">
           <p className="text-[13px] font-medium text-ink">
-            {prompt.myRating ? t("Modifier votre avis", "Update your review") : t("Noter ce prompt", "Rate this prompt")}
+            {prompt.myRating ? t("PromptDetail.update.your.review") : t("PromptDetail.rate.this.prompt")}
           </p>
           <div className="mt-2">
             <StarRating value={myRating} size={22} interactive onRate={setMyRating} />
@@ -566,7 +559,7 @@ function ReviewsSection({
           <textarea
             value={myComment}
             onChange={(e) => setMyComment(e.target.value)}
-            placeholder={t("Qu'est-ce qui a fonctionné, qu'est-ce qui pourrait être amélioré ? (facultatif)", "What worked, what could be better? (optional)")}
+            placeholder={t("PromptDetail.what.worked.what.could.be.better.optional")}
             rows={2}
             maxLength={600}
             className="input mt-2.5 text-[13px]"
@@ -574,14 +567,14 @@ function ReviewsSection({
           <div className="mt-2 flex items-center justify-between">
             <Button size="sm" onClick={submit} disabled={submitting}>
               {submitting ? <Loader2 size={13} className="animate-spin" /> : null}
-              {prompt.myRating ? t("Mettre à jour l'avis", "Update review") : t("Envoyer l'avis", "Submit review")}
+              {prompt.myRating ? t("PromptDetail.update.review") : t("PromptDetail.submit.review")}
             </Button>
             {error && <span className="text-xs text-bad">{error}</span>}
           </div>
         </div>
       ) : (
         <Button className="mt-3 w-full" variant="outline" onClick={onSignIn}>
-          {t("Connectez-vous pour noter ce prompt", "Sign in to review this prompt")}
+          {t("PromptDetail.sign.in.to.review.this.prompt")}
         </Button>
       )}
 
@@ -607,7 +600,7 @@ function ReviewsSection({
       {/* review list */}
       <div className="mt-4 space-y-3">
         {(payload?.reviews ?? []).length === 0 && (
-          <p className="text-xs text-subtle">{t("Pas encore d'avis écrits — soyez la première personne à donner un retour.", "No written reviews yet — be the first to share feedback.")}</p>
+          <p className="text-xs text-subtle">{t("PromptDetail.no.written.reviews.yet.be.the.first.to")}</p>
         )}
         {(payload?.reviews ?? []).map((r) => (
           <div key={r.id} className="border-t border-line pt-3 first:border-0 first:pt-0">
@@ -655,7 +648,7 @@ function CommentsSection({
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
 
   /** Posts a comment (parentId null) or a reply. Resolves to an error message, or null on success. */
   async function post(body: string, parentId: string | null): Promise<string | null> {
@@ -669,7 +662,7 @@ function CommentsSection({
       setComments(res.comments);
       return null;
     } catch (err) {
-      return err instanceof Error ? err.message : t("Impossible de publier le commentaire.", "Could not post the comment.");
+      return err instanceof Error ? err.message : t("PromptDetail.could.not.post.the.comment");
     }
   }
 
@@ -686,7 +679,7 @@ function CommentsSection({
     <Card className="p-5">
       <h2 className="flex items-center gap-2 font-display text-base font-semibold text-ink">
         <MessageCircle size={16} className="text-brand" />
-        {t("Discussion", "Discussion")} <span className="text-sm font-normal text-subtle">({countAll(comments)})</span>
+        {t("PromptDetail.discussion")} <span className="text-sm font-normal text-subtle">({countAll(comments)})</span>
       </h2>
 
       {signedIn ? (
@@ -694,7 +687,7 @@ function CommentsSection({
           <textarea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder={t("Partagez un retour, proposez une amélioration, mentionnez @quelqu'un…", "Share feedback, suggest an improvement, mention @someone…")}
+            placeholder={t("PromptDetail.share.feedback.suggest.an.improvement.mention.someone")}
             rows={3}
             maxLength={1500}
             className="input text-[13px]"
@@ -702,20 +695,20 @@ function CommentsSection({
           <div className="mt-2 flex items-center justify-between">
             <Button size="sm" onClick={submitRoot} disabled={sending || !draft.trim()}>
               {sending ? <Loader2 size={13} className="animate-spin" /> : null}
-              {t("Commenter", "Comment")}
+              {t("PromptDetail.comment")}
             </Button>
             {error && <span className="text-xs text-bad">{error}</span>}
           </div>
         </div>
       ) : (
         <Button className="mt-3" variant="outline" onClick={onSignIn}>
-          {t("Connectez-vous pour participer à la discussion", "Sign in to join the discussion")}
+          {t("PromptDetail.sign.in.to.join.the.discussion")}
         </Button>
       )}
 
       <div className="mt-5 space-y-4">
         {comments.length === 0 && (
-          <p className="text-xs text-subtle">{t("Pas encore de commentaires. Lancez la conversation !", "No comments yet. Start the conversation!")}</p>
+          <p className="text-xs text-subtle">{t("PromptDetail.no.comments.yet.start.the.conversation")}</p>
         )}
         {comments.map((c) => (
           <CommentNode
@@ -791,7 +784,7 @@ function CommentNode({
   const [editBody, setEditBody] = useState(comment.body);
   const [reported, setReported] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
 
   const REACTIONS = ["👏", "🔥", "💡", "❤️", "😄"];
 
@@ -837,7 +830,7 @@ function CommentNode({
             <div className="flex flex-wrap items-center gap-x-2 text-[13px]">
               <span className="font-medium text-ink">{comment.authorName}</span>
               <span className="text-[11px] text-subtle">{timeAgo(comment.createdAt)}</span>
-              {comment.editedAt && <span className="text-[10px] text-subtle/70">({t("modifié", "edited")})</span>}
+              {comment.editedAt && <span className="text-[10px] text-subtle/70">({t("PromptDetail.edited")})</span>}
             </div>
             {editing ? (
               <div className="mt-1.5">
@@ -848,8 +841,8 @@ function CommentNode({
                   className="input text-[13px]"
                 />
                 <div className="mt-1.5 flex gap-1.5">
-                  <Button size="sm" onClick={saveEdit}>{t("Enregistrer", "Save")}</Button>
-                  <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>{t("Annuler", "Cancel")}</Button>
+                  <Button size="sm" onClick={saveEdit}>{t("common.save")}</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>{t("common.cancel")}</Button>
                 </div>
               </div>
             ) : (
@@ -881,23 +874,23 @@ function CommentNode({
             {/* actions */}
             <div className="mt-1 flex items-center gap-3 text-[11px] text-subtle">
               <button onClick={() => onToggleReply(comment.id)} disabled={!signedIn} className="inline-flex items-center gap-1 hover:text-brand cursor-pointer disabled:opacity-50">
-                <Reply size={11} /> {t("Répondre", "Reply")}
+                <Reply size={11} /> {t("PromptDetail.reply")}
               </button>
               {comment.isMine && meEmail && (
                   <button onClick={() => setEditing(true)} className="inline-flex items-center gap-1 hover:text-brand cursor-pointer">
-                    <Edit3 size={11} /> {t("Modifier", "Edit")}
+                    <Edit3 size={11} /> {t("common.edit")}
                   </button>
               )}
               {(comment.isMine || canModerate) && meEmail && (
                 <>
                   {confirmDelete ? (
                     <span className="inline-flex items-center gap-1.5">
-                      <button onClick={remove} className="text-bad font-medium cursor-pointer">{t("confirmer la suppression", "confirm delete")}</button>
-                      <button onClick={() => setConfirmDelete(false)} className="cursor-pointer">{t("non", "no")}</button>
+                      <button onClick={remove} className="text-bad font-medium cursor-pointer">{t("PromptDetail.confirm.delete")}</button>
+                      <button onClick={() => setConfirmDelete(false)} className="cursor-pointer">{t("PromptDetail.no")}</button>
                     </span>
                   ) : (
                     <button onClick={() => setConfirmDelete(true)} className="inline-flex items-center gap-1 hover:text-bad cursor-pointer">
-                      <Trash2 size={11} /> {t("Supprimer", "Delete")}
+                      <Trash2 size={11} /> {t("common.delete")}
                     </button>
                   )}
                 </>
@@ -905,10 +898,10 @@ function CommentNode({
               {!comment.isMine && (
                 <button
                   onClick={() => setReported(true)}
-                  title={t("Signaler aux modérateurs", "Report to moderators")}
+                  title={t("PromptDetail.report.to.moderators")}
                   className="inline-flex items-center gap-1 hover:text-warn cursor-pointer"
                 >
-                  <Flag size={11} /> {reported ? t("Signalé", "Reported") : t("Signaler", "Report")}
+                  <Flag size={11} /> {reported ? t("PromptDetail.reported") : t("PromptDetail.report")}
                 </button>
               )}
             </div>
@@ -963,7 +956,7 @@ function ReplyForm({
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
 
   async function send() {
     if (!text.trim() || sending) return;
@@ -987,7 +980,7 @@ function ReplyForm({
           if (e.key === "Escape") onCancel();
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send();
         }}
-        placeholder={t(`Répondre à ${authorName}…`, `Reply to ${authorName}…`)}
+        placeholder={t("PromptDetail.reply.to", { authorName: authorName })}
         rows={2}
         maxLength={1500}
         className="input text-[13px]"
@@ -995,9 +988,9 @@ function ReplyForm({
       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
         <Button size="sm" onClick={send} disabled={sending || !text.trim()}>
           {sending ? <Loader2 size={13} className="animate-spin" /> : null}
-          {t("Répondre", "Reply")}
+          {t("PromptDetail.reply")}
         </Button>
-        <Button size="sm" variant="ghost" onClick={onCancel}>{t("Annuler", "Cancel")}</Button>
+        <Button size="sm" variant="ghost" onClick={onCancel}>{t("common.cancel")}</Button>
         {error && <span className="text-xs text-bad">{error}</span>}
       </div>
     </div>
@@ -1007,7 +1000,7 @@ function ReplyForm({
 function ReactionPicker({ onPick, disabled }: { onPick: (emoji: string) => void; disabled?: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useDismissiblePopover<HTMLSpanElement>(open, () => setOpen(false));
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const EMOJIS = ["👏", "🔥", "💡", "❤️", "😄"];
   return (
     <span ref={ref} className="relative">
@@ -1017,7 +1010,7 @@ function ReactionPicker({ onPick, disabled }: { onPick: (emoji: string) => void;
         disabled={disabled}
         className="rounded-full border border-dashed border-line px-2 py-0.5 text-[11px] text-subtle hover:border-brand/40 hover:text-brand cursor-pointer disabled:opacity-50"
       >
-        + {t("réagir", "react")}
+        + {t("PromptDetail.react")}
       </button>
       {open && (
         <span className="absolute left-0 top-6 z-10 flex gap-1 rounded-lg border border-line bg-panel px-2 py-1.5 shadow-md">

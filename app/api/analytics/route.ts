@@ -11,7 +11,7 @@ export async function GET(req: Request) {
   await ensureSeeded();
   const user = await getCurrentUser(req);
   if (!roleAtLeast(await getRole(req), "Administrateur")) {
-    return NextResponse.json({ error: errText(req, "Réservé aux administrateurs.", "Administrators only.") }, { status: 403 });
+    return NextResponse.json({ error: errText(req, "analytics.administrators.only") }, { status: 403 });
   }
   const url = new URL(req.url);
   const days = Math.min(Number(url.searchParams.get("days") ?? 30) || 30, 90);

@@ -11,9 +11,9 @@ export const dynamic = "force-dynamic";
 
 async function guardAdmin(req: Request) {
   const user = await getCurrentUser(req);
-  if (!user) return NextResponse.json({ error: errText(req, "Connexion requise.", "Sign in required.") }, { status: 401 });
+  if (!user) return NextResponse.json({ error: errText(req, "ai.models.sign.in.required") }, { status: 401 });
   if (!roleAtLeast(await getRole(req), "Administrateur")) {
-    return NextResponse.json({ error: errText(req, "Seuls les administrateurs peuvent gérer les modèles.", "Only administrators can manage models.") }, { status: 403 });
+    return NextResponse.json({ error: errText(req, "ai.models.id.only.administrators.can.manage.models") }, { status: 403 });
   }
   return null;
 }
@@ -29,21 +29,21 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: errText(req, "Requête invalide.", "Invalid request.") }, { status: 400 });
+    return NextResponse.json({ error: errText(req, "ai.models.invalid.request") }, { status: 400 });
   }
   const name = (body.name ?? "").trim().replace(/\s+/g, " ");
   if (name.length < 2) {
-    return NextResponse.json({ error: errText(req, "Le nom est obligatoire (2 caractères minimum).", "Name is required (2 characters minimum).") }, { status: 400 });
+    return NextResponse.json({ error: errText(req, "ai.models.name.is.required.2.characters.minimum") }, { status: 400 });
   }
   if (name.length > 60) {
-    return NextResponse.json({ error: errText(req, "Le nom est trop long (60 caractères max).", "Name is too long (60 characters max).") }, { status: 400 });
+    return NextResponse.json({ error: errText(req, "ai.models.name.is.too.long.60.characters.max") }, { status: 400 });
   }
   if (isReservedModel(name)) {
-    return NextResponse.json({ error: errText(req, "« Tous modèles » existe déjà par défaut.", "\"Any model\" already exists by default.") }, { status: 409 });
+    return NextResponse.json({ error: errText(req, "ai.models.any.model.already.exists.by.default") }, { status: 409 });
   }
 
   const [current] = await db.select().from(aiModels).where(eq(aiModels.id, id)).limit(1);
-  if (!current) return NextResponse.json({ error: errText(req, "Modèle introuvable.", "Model not found.") }, { status: 404 });
+  if (!current) return NextResponse.json({ error: errText(req, "ai.models.id.model.not.found") }, { status: 404 });
 
   const slug = slugifyModel(name);
   const clash = await db
@@ -51,7 +51,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     .from(aiModels)
     .where(and(eq(aiModels.slug, slug), ne(aiModels.id, id)));
   if (clash.length > 0) {
-    return NextResponse.json({ error: errText(req, "Un autre modèle porte déjà ce nom.", "Another model already uses this name.") }, { status: 409 });
+    return NextResponse.json({ error: errText(req, "ai.models.id.another.model.already.uses.this.name") }, { status: 409 });
   }
 
   await db.update(aiModels).set({ name, slug }).where(eq(aiModels.id, id));
@@ -69,12 +69,12 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
 
   const { id } = await params;
   const [current] = await db.select().from(aiModels).where(eq(aiModels.id, id)).limit(1);
-  if (!current) return NextResponse.json({ error: errText(req, "Modèle introuvable.", "Model not found.") }, { status: 404 });
+  if (!current) return NextResponse.json({ error: errText(req, "ai.models.id.model.not.found") }, { status: 404 });
 
   const used = await countPromptReferences(req, 'ai_model', current.name);
   if (used > 0) {
     return NextResponse.json(
-      { error: errText(req, "Des prompts recommandent encore ce modèle. Changez-les d'abord.", "Prompts still recommend this model. Change them first.") },
+      { error: errText(req, "ai.models.id.prompts.still.recommend.this.model.change.them.first") },
       { status: 409 },
     );
   }

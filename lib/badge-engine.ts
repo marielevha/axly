@@ -1,3 +1,5 @@
+
+import { translate, type MessageKey, type MessageParams } from "@/lib/translations";
 import { logger } from '@/lib/logger';
 import { verifiedEmails } from '@/lib/auth/verification';
 // ---------------------------------------------------------------------------
@@ -349,11 +351,11 @@ function mailCopy(b: LoadedBadge, lang: Lang): BadgeCopy {
     description: badgeDescription(b, lang),
     message:
       badgeMessage(b, lang) ||
-      (lang === "fr" ? "Votre contribution vient d'être récompensée. Merci de faire vivre le playground !" : "Your contribution was just rewarded. Thanks for bringing the playground to life!"),
+      (translate(lang, "badge.engine.your.contribution.was.just.rewarded.thanks.for.bringing")),
     next:
       legacy?.next ??
-      (lang === "fr" ? "Découvrez les prochains badges à débloquer dans votre collection." : "Discover the next badges to unlock in your collection."),
-    cta: lang === "fr" ? "Voir mes badges" : "See my badges",
+      (translate(lang, "badge.engine.discover.the.next.badges.to.unlock.in.your")),
+    cta: translate(lang, "AxlyApp.see.my.badges"),
   };
 }
 
@@ -362,7 +364,7 @@ async function announce(email: string, b: LoadedBadge, opts: { lang: Lang; promp
   await db.insert(notifications).values({
     userEmail: email,
     type: "badge",
-    title: opts.lang === "fr" ? `${copy.emoji} Nouveau badge : ${copy.label}` : `${copy.emoji} New badge: ${copy.label}`,
+    title: translate(opts.lang, "badge.engine.new.badge", { emoji: copy.emoji, label: copy.label }),
     body: copy.message,
     promptId: b.key === "first_prompt" ? (opts.promptId ?? null) : null,
     badgeId: b.id,
@@ -559,7 +561,7 @@ export async function simulateRule(input: {
   userEmail?: string | null;
 }): Promise<SimulationResult> {
   const { lang } = input;
-  const t = (fr: string, en: string) => (lang === "fr" ? fr : en);
+  const t = (key: MessageKey, params?: MessageParams) => translate(lang, key, params);
   const parsed = parseRuleTree(input.tree, lang);
   const empty: SimulationResult = { eligible: 0, total: 0, sample: [], close: [], issues: [], errors: parsed.errors, criteria: [] };
   if (!parsed.tree || parsed.errors.length) return empty;
@@ -569,14 +571,14 @@ export async function simulateRule(input: {
 
   for (const c of listConditions(tree)) {
     if (c.params?.categoryId && !names.categories?.[c.params.categoryId])
-      issues.push(t("Une condition vise une catégorie qui n'existe plus.", "A condition targets a category that no longer exists."));
+      issues.push(t("badge.engine.a.condition.targets.a.category.that.no.longer"));
     if (c.params?.challengeId && !names.challenges?.[c.params.challengeId])
-      issues.push(t("Une condition vise un défi qui n'existe plus.", "A condition targets a challenge that no longer exists."));
+      issues.push(t("badge.engine.a.condition.targets.a.challenge.that.no.longer"));
   }
   const s = toDate(input.startsAt);
   const e = toDate(input.endsAt);
-  if (s && e && e < s) issues.push(t("La date de fin est avant la date de début.", "The end date is before the start date."));
-  if (e && e < new Date()) issues.push(t("La date de fin est déjà passée : le badge ne sera jamais attribué.", "The end date has passed: the badge will never be awarded."));
+  if (s && e && e < s) issues.push(t("badge.engine.the.end.date.is.before.the.start.date"));
+  if (e && e < new Date()) issues.push(t("badge.engine.the.end.date.has.passed.the.badge.will"));
 
   const fake: LoadedBadge = {
     id: "simulation",
@@ -616,9 +618,9 @@ export async function simulateRule(input: {
   });
   const eligible = evaluated.filter((r) => r.met);
   if (members.length > 0 && eligible.length === 0)
-    issues.push(t("Aucun membre ne remplit ces critères aujourd'hui.", "No member meets these criteria today."));
+    issues.push(t("badge.engine.no.member.meets.these.criteria.today"));
   if (members.length > 1 && eligible.length === members.length)
-    issues.push(t("Tous les membres remplissent déjà ces critères : le badge serait attribué à tout le monde.", "Every member already meets these criteria: everyone would get the badge."));
+    issues.push(t("badge.engine.every.member.already.meets.these.criteria.everyone.would"));
 
   let user: SimulationResult["user"];
   if (input.userEmail) {
@@ -959,8 +961,8 @@ const LEGACY: Array<{
     tree: () => cond("top3_prompts", 1),
     design: { shape: "medal", primaryColor: "#E0A800", secondaryColor: "#FFF3C4", style: "solid", iconType: "icon", iconValue: "Trophy", showMascot: true },
     fallback: {
-      fr: ["Vainqueur du Top 3", "Un de ses prompts a atteint le Top 3.", "Un de vos prompts est monté sur le podium du hub. Axly est fier de vous !"],
-      en: ["Top 3 Winner", "One of their prompts reached the Top 3.", "One of your prompts reached the hub's podium. Axly is proud of you!"],
+      fr: [translate('fr', "mail.top.3.winner"), translate('fr', "badges.legacy.one.of.their.prompts.reached.the.top.3"), translate('fr', "badges.legacy.one.of.your.prompts.reached.the.hub.s")],
+      en: [translate('en', "mail.top.3.winner"), translate('en', "badges.legacy.one.of.their.prompts.reached.the.top.3"), translate('en', "badges.legacy.one.of.your.prompts.reached.the.hub.s")],
     },
   },
 ];

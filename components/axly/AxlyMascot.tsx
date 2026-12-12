@@ -1,3 +1,7 @@
+"use client";
+import { useI18n } from "@/lib/i18n";
+
+import { translate } from "@/lib/translations";
 import { cn } from "@/lib/utils";
 
 /**
@@ -31,13 +35,15 @@ const BLUSH = "#F9A877";
 const ROUND_EYES: MascotVariant[] = ["wave", "empty", "spark"];
 
 export function AxlyMascot({ variant = "wave", size = 96, className }: MascotProps) {
+  const { lang } = useI18n();
+
   return (
     <svg
       viewBox="0 0 120 120"
       width={size}
       height={size}
       role="img"
-      aria-label="Axly, the axolotl mascot"
+      aria-label={translate(lang, "components.axly.AxlyMascot.axly.the.axolotl.mascot")}
       className={cn("select-none", className)}
     >
       {/* props behind the head */}

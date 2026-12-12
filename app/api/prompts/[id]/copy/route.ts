@@ -14,12 +14,12 @@ export async function POST(req: Request, { params }: Params) {
   const accessDenied = await promptAccessResponse(req, id);
   if (accessDenied) return accessDenied;
   const user = await getCurrentUser(req);
-  if (!user) return NextResponse.json({ error: errText(req, "Connectez-vous pour copier des prompts.", "Sign in to copy prompts.") }, { status: 401 });
+  if (!user) return NextResponse.json({ error: errText(req, "prompts.id.copy.sign.in.to.copy.prompts") }, { status: 401 });
 
   const [exists] = await db.execute<{ title: string }>(
     sql`SELECT title FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) prompts WHERE id = ${id} AND status = 'published'`,
   ).then((r) => r.rows);
-  if (!exists) return NextResponse.json({ error: errText(req, "Prompt introuvable.", "Prompt not found.") }, { status: 404 });
+  if (!exists) return NextResponse.json({ error: errText(req, "prompts.id.copy.prompt.not.found") }, { status: 404 });
 
   await db.insert(promptCopies).values({ promptId: id, userEmail: user.email });
   await db.insert(activities).values({

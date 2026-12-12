@@ -19,13 +19,13 @@ export async function POST(req: Request, { params }: Params) {
   const accessDenied = await promptAccessResponse(req, id, true);
   if (accessDenied) return accessDenied;
   const user = await getCurrentUser(req);
-  if (!user) return NextResponse.json({ error: errText(req, "Connectez-vous pour réagir.", "Sign in to react.") }, { status: 401 });
+  if (!user) return NextResponse.json({ error: errText(req, "comments.id.react.sign.in.to.react") }, { status: 401 });
   const unverified = await requireVerifiedEmail(req, user.email, "comment.react");
   if (unverified) return unverified;
   const b = (await req.json()) as { emoji?: string };
   const emoji = b.emoji ?? "";
   if (!ALLOWED.includes(emoji)) {
-    return NextResponse.json({ error: errText(req, "Réaction non prise en charge.", "Unsupported reaction.") }, { status: 400 });
+    return NextResponse.json({ error: errText(req, "comments.id.react.unsupported.reaction") }, { status: 400 });
   }
   const existing = await db
     .select()

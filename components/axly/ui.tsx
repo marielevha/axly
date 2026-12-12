@@ -90,7 +90,7 @@ export function StarRating({
               key={i}
               type="button"
               disabled={!interactive}
-              aria-label={t(`Noter ${i} étoile${i > 1 ? "s" : ""}`, `Rate ${i} star${i > 1 ? "s" : ""}`)}
+              aria-label={t("ui.rate.star", { i: i, i1s: i > 1 ? "s" : "" })}
               onClick={(e) => {
                 e.stopPropagation();
                 onRate?.(i);
@@ -156,10 +156,10 @@ export function CopyButton({
           ta.select();
           let success=false;
           try { success=document.execCommand('copy'); } catch { /* Browser denied both clipboard methods. */ } finally { document.body.removeChild(ta); }
-          if(!success){notifyToast('error',t('Impossible de copier le texte. Sélectionnez-le et copiez-le manuellement.','Unable to copy. Select the text and copy it manually.'));return;}
+          if(!success){notifyToast('error',t("ui.unable.to.copy.select.the.text.and.copy"));return;}
         }
         setCopied(true);
-        notifyToast('success',t('Prompt copié','Prompt copied'));
+        notifyToast('success',t("ui.prompt.copied"));
         if (timer.current) clearTimeout(timer.current);
         timer.current = setTimeout(() => setCopied(false), 1600);
         if (promptId) {
@@ -178,10 +178,10 @@ export function CopyButton({
           onCopied?.();
         }
       }}
-      title={t("Copier le prompt", "Copy prompt")}
+      title={t("ui.copy.prompt")}
     >
       {copied ? <Check size={14} className="text-ok" /> : <Copy size={14} />}
-      <span>{copied ? t("Copié !", "Copied!") : label ?? t("Copier", "Copy")}</span>
+      <span>{copied ? t("ui.copied") : label ?? t("PromptCard.copy")}</span>
     </Button>
   );
 }
@@ -208,8 +208,8 @@ export function FavoriteButton({
     <button
       type="button"
       disabled={busy}
-      aria-label={active ? t("Retirer des favoris", "Remove from favorites") : t("Ajouter aux favoris", "Add to favorites")}
-      title={active ? t("Retirer des favoris", "Remove from favorites") : t("Ajouter aux favoris", "Add to favorites")}
+      aria-label={active ? t("ui.remove.from.favorites") : t("ui.add.to.favorites")}
+      title={active ? t("ui.remove.from.favorites") : t("ui.add.to.favorites")}
       onClick={async (e) => {
         e.stopPropagation();
         if (!signedIn) {

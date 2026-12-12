@@ -72,8 +72,8 @@ export function ExploreView({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-xl font-bold tracking-tight text-ink">{t("Explorer", "Explore")}</h1>
-          <p className="text-sm text-subtle">{t("La bibliothèque de prompts de l'équipe — cherchez, filtrez, copiez, réutilisez.", "The team's prompt library — search, filter, copy, reuse.")}</p>
+          <h1 className="font-display text-xl font-bold tracking-tight text-ink">{t("AxlyApp.explore")}</h1>
+          <p className="text-sm text-subtle">{t("ExploreView.the.team.s.prompt.library.search.filter.copy")}</p>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -83,19 +83,19 @@ export function ExploreView({
               showFilters ? "border-brand text-brand" : "border-line text-subtle hover:text-ink",
             )}
           >
-            <SlidersHorizontal size={14} /> {t("Filtres", "Filters")}
+            <SlidersHorizontal size={14} /> {t("ExploreView.filters")}
           </button>
           <div className="flex overflow-hidden rounded-lg border border-line">
             <button
               onClick={() => setView("grid")}
-              aria-label={t("Vue grille", "Grid view")}
+              aria-label={t("ExploreView.grid.view")}
               className={cn("h-9 w-9 cursor-pointer transition-colors", view === "grid" ? "bg-brand text-white" : "text-subtle hover:text-ink")}
             >
               <LayoutGrid size={15} className="mx-auto" />
             </button>
             <button
               onClick={() => setView("list")}
-              aria-label={t("Vue liste", "List view")}
+              aria-label={t("ExploreView.list.view")}
               className={cn("h-9 w-9 cursor-pointer transition-colors", view === "list" ? "bg-brand text-white" : "text-subtle hover:text-ink")}
             >
               <List size={15} className="mx-auto" />
@@ -110,14 +110,14 @@ export function ExploreView({
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder={t("Cherchez dans les titres, descriptions, contenus, tags, auteurs…", "Search titles, descriptions, content, tags, authors…")}
+          placeholder={t("ExploreView.search.titles.descriptions.content.tags.authors")}
           className="input h-10 pl-10 pr-9"
         />
         {search && (
           <button
             onClick={() => setSearch("")}
             className="absolute right-3 top-1/2 -translate-y-1/2 text-subtle hover:text-ink cursor-pointer"
-            aria-label={t("Effacer la recherche", "Clear search")}
+            aria-label={t("ExploreView.clear.search")}
           >
             <X size={14} />
           </button>
@@ -127,13 +127,13 @@ export function ExploreView({
       {showFilters && (
         <div className="grid gap-3 rounded-xl border border-line bg-panel p-4 anim-fade-up md:grid-cols-2">
           <div>
-            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-subtle">{t("Trier par", "Sort by")}</p>
+            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-subtle">{t("ExploreView.sort.by")}</p>
             <div className="flex flex-wrap gap-1.5">
               {([
-                ["popular", t("Populaires", "popular")],
-                ["newest", t("Plus récents", "newest")],
-                ["rating", t("Mieux notés", "rating")],
-                ["copies", t("Plus copiés", "copies")],
+                ["popular", t("ExploreView.popular")],
+                ["newest", t("ExploreView.newest")],
+                ["rating", t("ExploreView.rating")],
+                ["copies", t("ExploreView.copies")],
               ] as const).map(([s, label]) => (
                 <button
                   key={s}
@@ -149,9 +149,9 @@ export function ExploreView({
             </div>
           </div>
           <div>
-            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-subtle">{t("Modèle", "Model")}</p>
+            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-subtle">{t("ExploreView.model")}</p>
             <select value={model} onChange={(e) => setModel(e.target.value)} className="input h-9">
-              <option value="">{t("Tous les modèles", "All models")}</option>
+              <option value="">{t("ExploreView.all.models")}</option>
               <option value="Any model">{tModel("Any model")}</option>
               {(modelsApi.data?.models ?? []).map((m) => (
                 <option key={m.id} value={m.name}>{m.name}</option>
@@ -164,7 +164,7 @@ export function ExploreView({
       {/* categories */}
       <div className="flex flex-wrap gap-1.5">
         <CategoryPill
-          name={t("Tous", "All")}
+          name={t("BadgeCollection.all")}
           icon={LucideIcons.Sparkles}
           count={categories.reduce((a, c) => a + c.promptCount, 0)}
           active={category === null}
@@ -195,11 +195,11 @@ export function ExploreView({
       ) : results.length === 0 ? (
         <EmptyState
           variant={hasFilters ? "sleep" : "empty"}
-          title={hasFilters ? t("Aucun prompt ne correspond à vos filtres", "No prompts match your filters") : t("La bibliothèque attend son premier prompt", "The library is waiting for its first prompt")}
+          title={hasFilters ? t("ExploreView.no.prompts.match.your.filters") : t("ExploreView.the.library.is.waiting.for.its.first.prompt")}
           hint={
             hasFilters
-              ? t("Essayez d'élargir votre recherche — ou retirez un filtre.", "Try broadening your search — or remove a filter.")
-              : t("Soyez celui ou celle qui lance le hub de connaissances. Votre équipe vous en remerciera.", "Be the one who starts the knowledge hub. Your team will thank you.")
+              ? t("ExploreView.try.broadening.your.search.or.remove.a.filter")
+              : t("ExploreView.be.the.one.who.starts.the.knowledge.hub")
           }
           action={
             hasFilters ? (
@@ -211,7 +211,7 @@ export function ExploreView({
                   setModel("");
                 }}
               >
-                {t("Effacer tous les filtres", "Clear all filters")}
+                {t("ExploreView.clear.all.filters")}
               </Button>
             ) : undefined
           }

@@ -1,4 +1,6 @@
 "use client";
+import { translate } from "@/lib/translations";
+
 
 import { useMemo, useState } from "react";
 import {
@@ -67,24 +69,24 @@ export function StudioView({ categories }: { categories: Category[] }) {
   };
 
   const TABS: Array<{ key: Tab; fr: string; en: string; icon: React.ElementType }> = [
-    { key: "dashboard", fr: "Tableau de bord", en: "Dashboard", icon: BarChart3 },
-    { key: "badges", fr: "Badges", en: "Badges", icon: Award },
-    { key: "editor", fr: "Éditeur", en: "Editor", icon: Pencil },
-    { key: "assignments", fr: "Attributions", en: "Awards", icon: Gift },
-    { key: "challenges", fr: "Défis", en: "Challenges", icon: Flag },
+    { key: "dashboard", fr: translate('fr', "studio.StudioView.dashboard"), en: translate('en', "studio.StudioView.dashboard"), icon: BarChart3 },
+    { key: "badges", fr: translate('fr', "SettingsView.badges"), en: translate('en', "SettingsView.badges"), icon: Award },
+    { key: "editor", fr: translate('fr', "studio.StudioView.editor"), en: translate('en', "studio.StudioView.editor"), icon: Pencil },
+    { key: "assignments", fr: translate('fr', "studio.StudioView.awards"), en: translate('en', "studio.StudioView.awards"), icon: Gift },
+    { key: "challenges", fr: translate('fr', "studio.StudioView.challenges"), en: translate('en', "studio.StudioView.challenges"), icon: Flag },
   ];
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-ink md:text-[28px]">Badge Studio</h1>
+          <h1 className="font-display text-2xl font-bold tracking-tight text-ink md:text-[28px]">{translate(lang, "AxlyApp.badge.studio")}</h1>
           <p className="mt-1 text-[13.5px] text-subtle">
-            {t("Créez, testez et pilotez les badges de la communauté — sans code.", "Create, test and run community badges — no code.")}
+            {t("studio.StudioView.create.test.and.run.community.badges.no.code")}
           </p>
         </div>
         <Button size="sm" onClick={() => openEditor(null)}>
-          <Plus size={14} /> {t("Nouveau badge", "New badge")}
+          <Plus size={14} /> {t("studio.BadgeEditor.new.badge")}
         </Button>
       </div>
 
@@ -182,10 +184,10 @@ function DashboardTab({
     setMsg(null);
     try {
       const r = await apiSend<{ awarded: number; members: number }>("/api/studio/recompute", "POST", {});
-      setMsg(t(`Recalcul terminé : ${r.awarded} nouvelle(s) attribution(s) sur ${r.members} membre(s).`, `Recompute done: ${r.awarded} new award(s) across ${r.members} member(s).`));
+      setMsg(t("studio.StudioView.recompute.done.new.award.s.across.member.s", { awarded: r.awarded, members: r.members }));
       onRecomputed();
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : t("Échec du recalcul.", "Recompute failed."));
+      setMsg(e instanceof Error ? e.message : t("studio.StudioView.recompute.failed"));
     } finally {
       setBusy(false);
     }
@@ -198,13 +200,13 @@ function DashboardTab({
       </div>
     );
   }
-  if (!data) return <ErrorNote>{t("Impossible de charger le tableau de bord.", "Could not load the dashboard.")}</ErrorNote>;
+  if (!data) return <ErrorNote>{t("studio.StudioView.could.not.load.the.dashboard")}</ErrorNote>;
 
   const stats = [
-    { label: t("Badges actifs", "Active badges"), value: data.totals.active, sub: t(`${data.totals.drafts} brouillon(s)`, `${data.totals.drafts} draft(s)`), icon: Award },
-    { label: t("Attributions", "Awards"), value: data.totals.awards, sub: t(`${data.totals.awards30d} sur 30 jours`, `${data.totals.awards30d} in 30 days`), icon: Gift },
-    { label: t("Membres", "Members"), value: data.totals.members, sub: t("hors comptes démo", "excluding demo accounts"), icon: Users },
-    { label: t("Jamais attribués", "Never awarded"), value: data.neverAwarded.length, sub: t("badges actifs", "active badges"), icon: CircleSlash },
+    { label: t("studio.StudioView.active.badges"), value: data.totals.active, sub: t("studio.StudioView.draft.s", { drafts: data.totals.drafts }), icon: Award },
+    { label: t("studio.StudioView.awards"), value: data.totals.awards, sub: t("studio.StudioView.in.30.days", { awards30d: data.totals.awards30d }), icon: Gift },
+    { label: t("AxlyApp.members"), value: data.totals.members, sub: t("studio.StudioView.excluding.demo.accounts"), icon: Users },
+    { label: t("studio.StudioView.never.awarded"), value: data.neverAwarded.length, sub: t("studio.StudioView.active.badges.db41fe"), icon: CircleSlash },
   ];
 
   return (
@@ -224,37 +226,37 @@ function DashboardTab({
 
       <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
         <div className="min-w-0 flex-1">
-          <p className="text-[13.5px] font-semibold text-ink">{t("Recalculer tous les badges", "Recompute all badges")}</p>
+          <p className="text-[13.5px] font-semibold text-ink">{t("studio.StudioView.recompute.all.badges")}</p>
           <p className="text-[12px] text-subtle">
-            {t("Évalue chaque membre sur chaque badge actif. Automatique toutes les 6 h.", "Evaluates every member against every active badge. Runs automatically every 6 h.")}{" "}
-            {data.lastRecompute && t(`Dernier passage : ${fmtDate(data.lastRecompute, lang, true)}.`, `Last run: ${fmtDate(data.lastRecompute, lang, true)}.`)}
+            {t("studio.StudioView.evaluates.every.member.against.every.active.badge.runs")}{" "}
+            {data.lastRecompute && t("studio.StudioView.last.run", { lastRecomputelangtrue: fmtDate(data.lastRecompute, lang, true) })}
           </p>
           {msg && <p className="mt-1 text-[12px] font-medium text-brand">{msg}</p>}
         </div>
         <Button size="sm" variant="outline" onClick={recompute} disabled={busy}>
-          {busy ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} {t("Recalculer", "Recompute")}
+          {busy ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} {t("studio.StudioView.recompute")}
         </Button>
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <BadgeRank title={t("Les plus obtenus", "Most earned")} icon={Trophy} items={data.mostEarned} onOpen={onOpen} empty={t("Aucune attribution.", "No awards yet.")} />
-        <BadgeRank title={t("Les plus rares", "Rarest")} icon={Award} items={data.rarest} onOpen={onOpen} empty={t("—", "—")} />
+        <BadgeRank title={t("studio.StudioView.most.earned")} icon={Trophy} items={data.mostEarned} onOpen={onOpen} empty={t("studio.StudioView.no.awards.yet")} />
+        <BadgeRank title={t("studio.StudioView.rarest")} icon={Award} items={data.rarest} onOpen={onOpen} empty={t("studio.StudioView.message")} />
         <BadgeRank
-          title={t("Jamais attribués", "Never awarded")}
+          title={t("studio.StudioView.never.awarded")}
           icon={CircleSlash}
           items={data.neverAwarded}
           onOpen={onOpen}
-          empty={t("Tous les badges actifs ont trouvé preneur.", "Every active badge has a holder.")}
+          empty={t("studio.StudioView.every.active.badge.has.a.holder")}
         />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="p-4">
           <h3 className="mb-2 flex items-center gap-2 font-display text-[15px] font-semibold text-ink">
-            <Hourglass size={15} className="text-brand" /> {t("Proches de la récompense", "Close to the reward")}
+            <Hourglass size={15} className="text-brand" /> {t("studio.StudioView.close.to.the.reward")}
           </h3>
           {data.close.length === 0 ? (
-            <p className="text-[12.5px] text-subtle">{t("Personne n'est à plus de 60 % d'un badge pour l'instant.", "Nobody is above 60% of a badge yet.")}</p>
+            <p className="text-[12.5px] text-subtle">{t("studio.StudioView.nobody.is.above.60.of.a.badge.yet")}</p>
           ) : (
             <ul className="space-y-2.5">
               {data.close.map((c) => (
@@ -274,9 +276,9 @@ function DashboardTab({
           )}
         </Card>
         <Card className="p-4">
-          <h3 className="mb-2 font-display text-[15px] font-semibold text-ink">{t("Activité récente", "Recent activity")}</h3>
+          <h3 className="mb-2 font-display text-[15px] font-semibold text-ink">{t("studio.StudioView.recent.activity")}</h3>
           {data.history.length === 0 ? (
-            <p className="text-[12.5px] text-subtle">{t("Rien pour l'instant.", "Nothing yet.")}</p>
+            <p className="text-[12.5px] text-subtle">{t("studio.AssignmentsPanel.nothing.yet")}</p>
           ) : (
             <ul className="divide-y divide-line">
               {data.history.map((h) => (
@@ -308,7 +310,7 @@ function BadgeRank({
   onOpen: (id: string) => void;
   empty: string;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   return (
     <Card className="p-4">
       <h3 className="mb-2 flex items-center gap-2 font-display text-[15px] font-semibold text-ink">
@@ -324,7 +326,7 @@ function BadgeRank({
                 <BadgeVisual design={b.design} rarity={b.rarity} size={30} />
                 <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{b.name}</span>
                 <span className="shrink-0 text-[12px] tabular-nums text-subtle">
-                  {b.holders} {t("membre(s)", "member(s)")}
+                  {b.holders} {t("AccountsView.member.s")}
                 </span>
               </button>
             </li>
@@ -376,7 +378,7 @@ function BadgesTab({
       if (n) setNotice(n);
       onChanged();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("Échec.", "Failed."));
+      setError(e instanceof Error ? e.message : t("studio.AssignmentsPanel.failed"));
     } finally {
       setBusy(null);
     }
@@ -385,7 +387,7 @@ function BadgesTab({
   const setStatusOf = (b: StudioBadge, s: BadgeStatus) =>
     run(b, async () => {
       const r = await apiSend<{ awarded: number }>(`/api/studio/badges/${b.id}/status`, "POST", { status: s });
-      return s === "active" ? t(`« ${b.name} » est actif — ${r.awarded ?? 0} membre(s) l'ont reçu.`, `"${b.name}" is active — ${r.awarded ?? 0} member(s) received it.`) : null;
+      return s === "active" ? t("studio.StudioView.is.active.member.s.received.it", { name: b.name, awarded0: r.awarded ?? 0 }) : null;
     });
 
   return (
@@ -394,18 +396,18 @@ function BadgesTab({
         <div className="flex flex-col gap-2 md:flex-row">
           <div className="relative md:flex-1">
             <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-subtle" />
-            <input className={cn(inputCls, "pl-8")} placeholder={t("Rechercher un badge…", "Search a badge…")} value={q} onChange={(e) => setQ(e.target.value)} />
+            <input className={cn(inputCls, "pl-8")} placeholder={t("studio.StudioView.search.a.badge")} value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
-          <select className={cn(selectCls, "md:w-44")} value={status} onChange={(e) => setStatus(e.target.value as BadgeStatus | "")} aria-label={t("Statut", "Status")}>
-            <option value="">{t("Tous les statuts", "All statuses")}</option>
+          <select className={cn(selectCls, "md:w-44")} value={status} onChange={(e) => setStatus(e.target.value as BadgeStatus | "")} aria-label={t("AccountsView.status")}>
+            <option value="">{t("AccountsView.all.statuses")}</option>
             {BADGE_STATUSES.map((s) => (
               <option key={s} value={s}>
-                {lang === "fr" ? { draft: "Brouillon", active: "Actif", suspended: "Suspendu", archived: "Archivé" }[s] : s}
+                {lang === "fr" ? { draft: translate(lang, "PromptEditor.draft"), active: translate(lang, "AccountsView.active.54e81f"), suspended: translate(lang, "AccountsView.suspended.0edb2a"), archived: translate(lang, "studio.ChallengesPanel.archived") }[s] : s}
               </option>
             ))}
           </select>
-          <select className={cn(selectCls, "md:w-44")} value={rarity} onChange={(e) => setRarity(e.target.value as Rarity | "")} aria-label={t("Rareté", "Rarity")}>
-            <option value="">{t("Toutes les raretés", "All rarities")}</option>
+          <select className={cn(selectCls, "md:w-44")} value={rarity} onChange={(e) => setRarity(e.target.value as Rarity | "")} aria-label={t("BadgeCollection.rarity")}>
+            <option value="">{t("studio.StudioView.all.rarities")}</option>
             {RARITIES.map((r) => (
               <option key={r} value={r}>
                 {lang === "fr" ? RARITY_META[r].fr : RARITY_META[r].en}
@@ -424,11 +426,11 @@ function BadgesTab({
       ) : list.length === 0 ? (
         <EmptyState
           variant="curious"
-          title={t("Aucun badge ne correspond", "No badge matches")}
-          hint={t("Modifiez les filtres ou créez un nouveau badge.", "Change the filters or create a new badge.")}
+          title={t("studio.StudioView.no.badge.matches")}
+          hint={t("studio.StudioView.change.the.filters.or.create.a.new.badge")}
           action={
             <Button size="sm" onClick={() => onOpen(null)}>
-              <Plus size={14} /> {t("Nouveau badge", "New badge")}
+              <Plus size={14} /> {t("studio.BadgeEditor.new.badge")}
             </Button>
           }
         />
@@ -452,31 +454,31 @@ function BadgesTab({
                 ))}
               </ul>
               <p className="text-[11.5px] text-subtle">
-                <span className="font-semibold tabular-nums text-ink">{b.holders}</span> {t("détenteur(s)", "holder(s)")} · v{b.ruleVersion}
-                {b.lastAwardedAt && <> · {t("dernier", "last")} {fmtDate(b.lastAwardedAt, lang)}</>}
+                <span className="font-semibold tabular-nums text-ink">{b.holders}</span> {t("studio.BadgeEditor.holder.s")} {" "}{translate(lang, "components.axly.studio.AssignmentsPanel.v")}{b.ruleVersion}
+                {b.lastAwardedAt && <> · {t("studio.StudioView.last")} {fmtDate(b.lastAwardedAt, lang)}</>}
               </p>
               <div className="mt-auto flex flex-wrap gap-1 border-t border-line pt-2">
                 <Button variant="ghost" size="sm" onClick={() => onOpen(b.id)}>
-                  <Pencil size={13} /> {t("Modifier", "Edit")}
+                  <Pencil size={13} /> {t("common.edit")}
                 </Button>
                 {(b.status === "draft" || b.status === "suspended") && (
                   <Button variant="ghost" size="sm" disabled={busy === b.id} onClick={() => setStatusOf(b, "active")} className="text-[#16A34A] hover:text-[#16A34A]">
-                    <Play size={13} /> {t("Activer", "Activate")}
+                    <Play size={13} /> {t("studio.StudioView.activate")}
                   </Button>
                 )}
                 {b.status === "active" && (
                   <Button variant="ghost" size="sm" disabled={busy === b.id} onClick={() => setStatusOf(b, "suspended")}>
-                    <Pause size={13} /> {t("Suspendre", "Suspend")}
+                    <Pause size={13} /> {t("studio.StudioView.suspend")}
                   </Button>
                 )}
                 {b.status !== "archived" && b.status !== "draft" && (
                   <Button variant="ghost" size="sm" disabled={busy === b.id} onClick={() => setStatusOf(b, "archived")}>
-                    <Archive size={13} /> {t("Archiver", "Archive")}
+                    <Archive size={13} /> {t("MyPromptsView.archive")}
                   </Button>
                 )}
                 {b.status === "archived" && (
                   <Button variant="ghost" size="sm" disabled={busy === b.id} onClick={() => setStatusOf(b, "suspended")}>
-                    <Pause size={13} /> {t("Désarchiver", "Unarchive")}
+                    <Pause size={13} /> {t("studio.StudioView.unarchive")}
                   </Button>
                 )}
                 <Button
@@ -486,15 +488,15 @@ function BadgesTab({
                   onClick={() =>
                     run(b, async () => {
                       await apiSend(`/api/studio/badges/${b.id}/duplicate`, "POST");
-                      return t(`Copie de « ${b.name} » créée en brouillon.`, `Copy of "${b.name}" created as a draft.`);
+                      return t("studio.StudioView.copy.of.created.as.a.draft", { name: b.name });
                     })
                   }
                 >
-                  <Copy size={13} /> {t("Dupliquer", "Duplicate")}
+                  <Copy size={13} /> {t("studio.StudioView.duplicate")}
                 </Button>
                 {b.status !== "draft" && (
                   <Button variant="ghost" size="sm" onClick={() => onAssign(b.id)}>
-                    <Gift size={13} /> {t("Attributions", "Awards")}
+                    <Gift size={13} /> {t("studio.StudioView.awards")}
                   </Button>
                 )}
                 {b.status === "draft" && b.awards === 0 && (
@@ -504,14 +506,14 @@ function BadgesTab({
                     disabled={busy === b.id}
                     className="hover:text-[#DC2626]"
                     onClick={() => {
-                      if (!window.confirm(t(`Supprimer le brouillon « ${b.name} » ?`, `Delete draft "${b.name}"?`))) return;
+                      if (!window.confirm(t("studio.StudioView.delete.draft", { name: b.name }))) return;
                       run(b, async () => {
                         await apiSend(`/api/studio/badges/${b.id}`, "DELETE");
                         return null;
                       });
                     }}
                   >
-                    <Trash2 size={13} /> {t("Supprimer", "Delete")}
+                    <Trash2 size={13} /> {t("common.delete")}
                   </Button>
                 )}
               </div>
@@ -523,10 +525,7 @@ function BadgesTab({
         <div className="flex items-center gap-3 rounded-2xl border border-dashed border-line p-4">
           <AxlyMascot variant="spark" size={44} />
           <p className="text-[12.5px] text-subtle">
-            {t(
-              "Astuce : créez en brouillon, testez avec « Simuler », puis activez. L'activation attribue immédiatement le badge aux membres déjà éligibles.",
-              "Tip: create as a draft, test with Simulate, then activate. Activation immediately awards the badge to members who already qualify.",
-            )}
+            {t("studio.StudioView.tip.create.as.a.draft.test.with.simulate")}
           </p>
         </div>
       )}

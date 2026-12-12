@@ -66,25 +66,25 @@ export async function POST(req: Request) {
   await ensureSeeded();
   await ensureAiModels();
   const user = await getCurrentUser(req);
-  if (!user) return NextResponse.json({ error: errText(req, "Connexion requise.", "Sign in required.") }, { status: 401 });
+  if (!user) return NextResponse.json({ error: errText(req, "ai.models.sign.in.required") }, { status: 401 });
   const canReview = roleAtLeast(await getRole(req), "Modérateur");
 
   let body: { name?: string };
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: errText(req, "Requête invalide.", "Invalid request.") }, { status: 400 });
+    return NextResponse.json({ error: errText(req, "ai.models.invalid.request") }, { status: 400 });
   }
 
   const name = (body.name ?? "").trim().replace(/\s+/g, " ");
   if (name.length < 2) {
-    return NextResponse.json({ error: errText(req, "Le nom est obligatoire (2 caractères minimum).", "Name is required (2 characters minimum).") }, { status: 400 });
+    return NextResponse.json({ error: errText(req, "ai.models.name.is.required.2.characters.minimum") }, { status: 400 });
   }
   if (name.length > 60) {
-    return NextResponse.json({ error: errText(req, "Le nom est trop long (60 caractères max).", "Name is too long (60 characters max).") }, { status: 400 });
+    return NextResponse.json({ error: errText(req, "ai.models.name.is.too.long.60.characters.max") }, { status: 400 });
   }
   if (isReservedModel(name)) {
-    return NextResponse.json({ error: errText(req, "« Tous modèles » existe déjà par défaut.", "\"Any model\" already exists by default.") }, { status: 409 });
+    return NextResponse.json({ error: errText(req, "ai.models.any.model.already.exists.by.default") }, { status: 409 });
   }
   const slug = slugifyModel(name);
 
@@ -96,8 +96,8 @@ export async function POST(req: Request) {
   if (existing) {
     const msg =
       existing.status === "pending"
-        ? errText(req, `« ${existing.name} » a déjà été proposé et attend sa validation.`, `"${existing.name}" has already been proposed and is awaiting validation.`)
-        : errText(req, `Le modèle « ${existing.name} » existe déjà — choisissez-le dans la liste.`, `The model "${existing.name}" already exists — pick it from the list.`);
+        ? errText(req, "ai.models.has.already.been.proposed.and.is.awaiting.validation", { name: existing.name })
+        : errText(req, "ai.models.the.model.already.exists.pick.it.from.the", { name: existing.name });
     return NextResponse.json({ error: msg }, { status: 409 });
   }
 
@@ -109,11 +109,7 @@ export async function POST(req: Request) {
     if ((mine?.n ?? 0) >= MAX_PENDING_PER_USER) {
       return NextResponse.json(
         {
-          error: errText(
-            req,
-            `Vous avez déjà ${MAX_PENDING_PER_USER} propositions en attente. Patientez le temps qu'elles soient examinées.`,
-            `You already have ${MAX_PENDING_PER_USER} proposals waiting. Hang on while they are reviewed.`,
-          ),
+          error: errText(req, "ai.models.you.already.have.proposals.waiting.hang.on.while", { MAX_PENDING_PER_USER: MAX_PENDING_PER_USER }),
         },
         { status: 429 },
       );

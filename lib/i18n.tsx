@@ -1,4 +1,6 @@
 "use client";
+import { translate, type MessageKey, type MessageParams } from "@/lib/translations";
+
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { DEFAULT_LANG, LANG_COOKIE, LANG_STORAGE, resolveLanguage, type Lang } from '@/lib/language';
@@ -14,12 +16,9 @@ export function getLang(): Lang {
   return currentLang;
 }
 
-/**
- * Inline translation helper: t("français", "english").
- * English is the default; an explicit French preference is preserved.
- */
-export function t(fr: string, en: string): string {
-  return getLang() === "en" ? en : fr;
+/** Translate a catalog key using the current browser language. */
+export function t(key: MessageKey, params?: MessageParams): string {
+  return translate(getLang(), key, params);
 }
 
 // ---------------------------------------------------------------------------
@@ -28,17 +27,17 @@ export function t(fr: string, en: string): string {
 interface I18nCtx {
   lang: Lang;
   setLang: (l: Lang) => void;
-  t: (fr: string, en: string) => string;
+  t: (key: MessageKey, params?: MessageParams) => string;
 }
 
 const Ctx = createContext<I18nCtx>({
   lang: DEFAULT_LANG,
   setLang: () => undefined,
-  t: (_fr, en) => en,
+  t: (key, params) => translate(DEFAULT_LANG, key, params),
 });
 
-export function LangProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Lang>(DEFAULT_LANG);
+export function LangProvider({ children, initialLang = DEFAULT_LANG }: { children: ReactNode; initialLang?: Lang }) {
+  const [lang, setLangState] = useState<Lang>(initialLang);
 
   useEffect(() => {
     let saved: string | null = null;
@@ -54,12 +53,12 @@ export function LangProvider({ children }: { children: ReactNode }) {
   const setLang = useCallback((l: Lang) => {
     currentLang = l;
     setLangState(l);
-    localStorage.setItem(LANG_STORAGE, l);
+    try { localStorage.setItem(LANG_STORAGE, l); } catch { /* Cookie preference remains available. */ }
     document.documentElement.lang = l === "en" ? "en" : "fr";
     document.cookie = `${LANG_COOKIE}=${l};path=/;max-age=31536000;samesite=lax`;
   }, []);
 
-  const tr = useCallback((fr: string, en: string) => (lang === "en" ? en : fr), [lang]);
+  const tr = useCallback((key: MessageKey, params?: MessageParams) => translate(lang, key, params), [lang]);
 
   return <Ctx.Provider value={{ lang, setLang, t: tr }}>{children}</Ctx.Provider>;
 }
@@ -74,28 +73,17 @@ export function useI18n(): I18nCtx {
 export function timeAgoTranslated(iso: string, lang: Lang = getLang()): string {
   const normalized = dateToIso(iso);
   if (!normalized) return '—';
-  const diff = Math.max(0, Date.now() - new Date(normalized).getTime());
-  const mins = Math.floor(diff / 60000);
-  if (lang === "en") {
-    if (mins < 1) return "just now";
-    if (mins < 60) return `${mins}m ago`;
-    const hours = Math.floor(mins / 60);
-    if (hours < 24) return `${hours}h ago`;
-    const days = Math.floor(hours / 24);
-    if (days < 30) return `${days}d ago`;
-    const months = Math.floor(days / 30);
-    if (months < 12) return `${months}mo ago`;
-    return `${Math.floor(months / 12)}y ago`;
-  }
-  if (mins < 1) return "à l'instant";
-  if (mins < 60) return `il y a ${mins} min`;
+  const mins = Math.floor(Math.max(0, Date.now() - new Date(normalized).getTime()) / 60000);
+  if (mins < 1) return translate(lang, "time.just.now");
+  if (mins < 60) return translate(lang, "time.minutes", { count: mins });
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `il y a ${hours} h`;
+  if (hours < 24) return translate(lang, "time.hours", { count: hours });
   const days = Math.floor(hours / 24);
-  if (days < 30) return `il y a ${days} j`;
+  if (days < 30) return translate(lang, "time.days", { count: days });
   const months = Math.floor(days / 30);
-  if (months < 12) return `il y a ${months} mois`;
-  return `il y a ${Math.floor(months / 12)} an${Math.floor(months / 12) > 1 ? "s" : ""}`;
+  if (months < 12) return translate(lang, "time.months", { count: months });
+  const years = Math.floor(months / 12);
+  return translate(lang, years === 1 ? "time.years.one" : "time.years.other", { count: years });
 }
 
 // ---------------------------------------------------------------------------
@@ -103,21 +91,21 @@ export function timeAgoTranslated(iso: string, lang: Lang = getLang()): string {
 // details (seeded + live data alike); we map them to the active language.
 // ---------------------------------------------------------------------------
 const ACTIVITY_MAP: Record<string, { fr: string; en: string }> = {
-  "published a new prompt": { fr: "a publié un nouveau prompt", en: "published a new prompt" },
-  "published via MCP after confirmation": { fr: "a publié un prompt via un assistant, après confirmation", en: "published via MCP after confirmation" },
-  "copied this prompt": { fr: "a copié ce prompt", en: "copied this prompt" },
-  "saved a prompt to favorites": { fr: "a ajouté un prompt à ses favoris", en: "saved a prompt to favorites" },
-  "commented on a prompt": { fr: "a commenté un prompt", en: "commented on a prompt" },
-  "replied to a comment": { fr: "a répondu à un commentaire", en: "replied to a comment" },
-  "reached the Top 3": { fr: "est entré dans le Top 3", en: "reached the Top 3" },
-  "created a shared collection": { fr: "a créé une collection partagée", en: "created a shared collection" },
-  "created a private collection": { fr: "a créé une collection privée", en: "created a private collection" },
+  "published a new prompt": { fr: translate('fr', "i18n.published.a.new.prompt"), en: translate('en', "i18n.published.a.new.prompt") },
+  "published via MCP after confirmation": { fr: translate('fr', "i18n.published.via.mcp.after.confirmation"), en: translate('en', "i18n.published.via.mcp.after.confirmation") },
+  "copied this prompt": { fr: translate('fr', "i18n.copied.this.prompt"), en: translate('en', "i18n.copied.this.prompt") },
+  "saved a prompt to favorites": { fr: translate('fr', "i18n.saved.a.prompt.to.favorites"), en: translate('en', "i18n.saved.a.prompt.to.favorites") },
+  "commented on a prompt": { fr: translate('fr', "i18n.commented.on.a.prompt"), en: translate('en', "i18n.commented.on.a.prompt") },
+  "replied to a comment": { fr: translate('fr', "i18n.replied.to.a.comment"), en: translate('en', "i18n.replied.to.a.comment") },
+  "reached the Top 3": { fr: translate('fr', "i18n.reached.the.top.3"), en: translate('en', "i18n.reached.the.top.3") },
+  "created a shared collection": { fr: translate('fr', "i18n.created.a.shared.collection"), en: translate('en', "i18n.created.a.shared.collection") },
+  "created a private collection": { fr: translate('fr', "i18n.created.a.private.collection"), en: translate('en', "i18n.created.a.private.collection") },
 };
 
 export function tActivity(detail: string, lang: Lang = getLang()): string {
   const rated = detail.match(/^rated it (\d)\/5$/);
   if (rated) {
-    return lang === "en" ? detail : `a noté ${rated[1]}/5`;
+    return translate(lang, "activity.rated.it.5", { rating: rated[1] });
   }
   const entry = ACTIVITY_MAP[detail];
   if (entry) return lang === "en" ? entry.en : entry.fr;
@@ -128,9 +116,9 @@ export function tActivity(detail: string, lang: Lang = getLang()): string {
 // Canonical enum values (stored in DB) → localized display
 // ---------------------------------------------------------------------------
 const DIFFICULTY_MAP: Record<string, string> = {
-  Beginner: "Débutant",
-  Intermediate: "Intermédiaire",
-  Advanced: "Avancé",
+  Beginner: translate('fr', "difficulty.beginner"),
+  Intermediate: translate('fr', "difficulty.intermediate"),
+  Advanced: translate('fr', "difficulty.advanced"),
 };
 
 export function tDifficulty(value: string, lang: Lang = getLang()): string {
@@ -140,15 +128,15 @@ export function tDifficulty(value: string, lang: Lang = getLang()): string {
 
 export function tModel(value: string, lang: Lang = getLang()): string {
   if (lang === "en") return value;
-  return value === "Any model" ? "Tous modèles" : value;
+  return value === "Any model" ? translate(lang, "models.any.model") : value;
 }
 
 export function tWorkspaceRole(value: string, lang: Lang = getLang()): string {
   const labels: Record<string, [string, string]> = {
-    owner: ['Propriétaire de l’organisation', 'Organization Owner'],
-    admin: ['Administrateur de l’organisation', 'Organization Admin'],
-    manager: ['Responsable d’équipe', 'Team Manager'],
-    contributor: ['Contributeur', 'Contributor'], viewer: ['Lecteur', 'Viewer'],
+    owner: [translate('fr', "lib.i18n.organization.owner"), translate('en', "lib.i18n.organization.owner")],
+    admin: [translate('fr', "lib.i18n.organization.admin"), translate('en', "lib.i18n.organization.admin")],
+    manager: [translate('fr', "lib.i18n.team.manager"), translate('en', "lib.i18n.team.manager")],
+    contributor: [translate('fr', "lib.i18n.contributor"), translate('en', "lib.i18n.contributor")], viewer: [translate('fr', "lib.i18n.viewer"), translate('en', "lib.i18n.viewer")],
   };
   return labels[value]?.[lang === 'en' ? 1 : 0] ?? value;
 }
@@ -162,29 +150,29 @@ export function tVersionNote(value: string, lang: Lang = getLang()): string {
 
 export function tWorkspaceAuditAction(value: string, lang: Lang = getLang()): string {
   const labels: Record<string, [string, string]> = {
-    'workspace.created': ['Espace de travail créé', 'Workspace created'], invite: ['Collaborateur invité', 'Member invited'],
-    'revoke-invitation': ['Invitation révoquée', 'Invitation revoked'], member: ['Accès d’un membre modifié', 'Member access updated'],
-    leave: ['Départ de l’organisation', 'Organization left'], team: ['Équipe créée', 'Team created'],
-    'team-members': ['Membres d’une équipe modifiés', 'Team members updated'], settings: ['Paramètres modifiés', 'Settings updated'],
-    'invitation.accepted': ['Invitation acceptée', 'Invitation accepted'],
-    'billing.checkout_closed': ['Session de paiement fermée', 'Checkout closed'],
-    'billing.checkout_requested': ['Session de paiement demandée', 'Checkout requested'],
-    'subscription.confirmed': ['Abonnement confirmé', 'Subscription confirmed'],
-    'community.prompt_imported': ['Prompt public ajouté à la bibliothèque interne', 'Public prompt imported'],
-    'community.publication_approved': ['Publication vers Community approuvée', 'Community publication approved'],
-    'mcp.create_prompt': ['Brouillon créé via un assistant', 'Draft created through an assistant'],
-    'mcp.update_prompt': ['Prompt modifié via un assistant', 'Prompt updated through an assistant'],
-    'mcp.publish_prompt': ['Prompt publié via un assistant', 'Prompt published through an assistant'],
+    'workspace.created': [translate('fr', "lib.i18n.workspace.created"), translate('en', "lib.i18n.workspace.created")], invite: [translate('fr', "lib.i18n.member.invited"), translate('en', "lib.i18n.member.invited")],
+    'revoke-invitation': [translate('fr', "lib.i18n.invitation.revoked"), translate('en', "lib.i18n.invitation.revoked")], member: [translate('fr', "lib.i18n.member.access.updated"), translate('en', "lib.i18n.member.access.updated")],
+    leave: [translate('fr', "lib.i18n.organization.left"), translate('en', "lib.i18n.organization.left")], team: [translate('fr', "lib.i18n.team.created"), translate('en', "lib.i18n.team.created")],
+    'team-members': [translate('fr', "lib.i18n.team.members.updated"), translate('en', "lib.i18n.team.members.updated")], settings: [translate('fr', "lib.i18n.settings.updated"), translate('en', "lib.i18n.settings.updated")],
+    'invitation.accepted': [translate('fr', "lib.i18n.invitation.accepted"), translate('en', "lib.i18n.invitation.accepted")],
+    'billing.checkout_closed': [translate('fr', "lib.i18n.checkout.closed"), translate('en', "lib.i18n.checkout.closed")],
+    'billing.checkout_requested': [translate('fr', "lib.i18n.checkout.requested"), translate('en', "lib.i18n.checkout.requested")],
+    'subscription.confirmed': [translate('fr', "lib.i18n.subscription.confirmed"), translate('en', "lib.i18n.subscription.confirmed")],
+    'community.prompt_imported': [translate('fr', "lib.i18n.public.prompt.imported"), translate('en', "lib.i18n.public.prompt.imported")],
+    'community.publication_approved': [translate('fr', "lib.i18n.community.publication.approved"), translate('en', "lib.i18n.community.publication.approved")],
+    'mcp.create_prompt': [translate('fr', "lib.i18n.draft.created.through.an.assistant"), translate('en', "lib.i18n.draft.created.through.an.assistant")],
+    'mcp.update_prompt': [translate('fr', "lib.i18n.prompt.updated.through.an.assistant"), translate('en', "lib.i18n.prompt.updated.through.an.assistant")],
+    'mcp.publish_prompt': [translate('fr', "lib.i18n.prompt.published.through.an.assistant"), translate('en', "lib.i18n.prompt.published.through.an.assistant")],
   };
   return labels[value]?.[lang === 'en' ? 1 : 0] ?? value;
 }
 
 export function tSubscriptionStatus(value: string, lang: Lang = getLang()): string {
   const labels: Record<string, [string, string]> = {
-    configuration_pending: ['Configuration en attente', 'Configuration pending'], active: ['Actif', 'Active'],
-    trialing: ['Essai en cours', 'Trial in progress'], past_due: ['Paiement à régulariser', 'Payment overdue'],
-    canceled: ['Résilié', 'Canceled'], unpaid: ['Non réglé', 'Unpaid'], incomplete: ['Paiement à terminer', 'Incomplete payment'],
-    incomplete_expired: ['Paiement expiré', 'Payment expired'], paused: ['Suspendu', 'Paused'],
+    configuration_pending: [translate('fr', "lib.i18n.configuration.pending"), translate('en', "lib.i18n.configuration.pending")], active: [translate('fr', "AccountsView.active.54e81f"), translate('en', "AccountsView.active.54e81f")],
+    trialing: [translate('fr', "lib.i18n.trial.in.progress"), translate('en', "lib.i18n.trial.in.progress")], past_due: [translate('fr', "lib.i18n.payment.overdue"), translate('en', "lib.i18n.payment.overdue")],
+    canceled: [translate('fr', "lib.i18n.canceled"), translate('en', "lib.i18n.canceled")], unpaid: [translate('fr', "lib.i18n.unpaid"), translate('en', "lib.i18n.unpaid")], incomplete: [translate('fr', "lib.i18n.incomplete.payment"), translate('en', "lib.i18n.incomplete.payment")],
+    incomplete_expired: [translate('fr', "lib.i18n.payment.expired"), translate('en', "lib.i18n.payment.expired")], paused: [translate('fr', "lib.i18n.paused"), translate('en', "lib.i18n.paused")],
   };
   return labels[value]?.[lang === 'en' ? 1 : 0] ?? value;
 }
@@ -193,11 +181,11 @@ export function tSubscriptionStatus(value: string, lang: Lang = getLang()): stri
 // Badge localization (canonical labels live in lib/types.ts BADGES)
 // ---------------------------------------------------------------------------
 const BADGE_FR: Record<string, { label: string; description: string }> = {
-  first_prompt: { label: "Premier Prompt", description: "A publié un premier prompt dans le hub" },
-  top_contributor: { label: "Contributeur d'élite", description: "A publié 5 prompts ou plus" },
-  community_favorite: { label: "Favori de la communauté", description: "A reçu 10 avis ou plus" },
-  top3_winner: { label: "Vainqueur du Top 3", description: "Un de ses prompts a atteint le Top 3" },
-  knowledge_builder: { label: "Bâtisseur de savoir", description: "A écrit 5 commentaires et avis ou plus" },
+  first_prompt: { label: translate('fr', "badges.first.prompt"), description: translate('fr', "badges.published.a.first.prompt.to.the.hub") },
+  top_contributor: { label: translate('fr', "badges.top.contributor"), description: translate('fr', "badges.published.5.or.more.prompts") },
+  community_favorite: { label: translate('fr', "badges.community.favorite"), description: translate('fr', "badges.received.10.or.more.reviews") },
+  top3_winner: { label: translate('fr', "mail.top.3.winner"), description: translate('fr', "badges.one.of.their.prompts.reached.the.top.3") },
+  knowledge_builder: { label: translate('fr', "badges.knowledge.builder"), description: translate('fr', "badges.wrote.5.or.more.comments.and.reviews") },
 };
 
 export function tBadge(badgeKey: string, lang: Lang = getLang()): { label: string; description: string } | null {

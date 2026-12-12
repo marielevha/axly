@@ -24,7 +24,7 @@ export async function GET(req: Request, { params }: Params) {
   if (accessDenied) return accessDenied;
   const user = await getCurrentUser(req);
   const prompt = await getPromptById(id, user?.email ?? null);
-  if (!prompt) return NextResponse.json({ error: errText(req, "Prompt introuvable.", "Prompt not found.") }, { status: 404 });
+  if (!prompt) return NextResponse.json({ error: errText(req, "prompts.id.copy.prompt.not.found") }, { status: 404 });
 
   // record a view (real usage signal)
   await db.insert(promptViews).values({ promptId: id, userEmail: user?.email ?? null });
@@ -74,12 +74,12 @@ export async function PATCH(req: Request, { params }: Params) {
   const accessDenied = await promptAccessResponse(req, id);
   if (accessDenied) return accessDenied;
   const user = await getCurrentUser(req);
-  if (!user) return NextResponse.json({ error: errText(req, "Connexion requise.", "Sign in required.") }, { status: 401 });
+  if (!user) return NextResponse.json({ error: errText(req, "ai.models.sign.in.required") }, { status: 401 });
 
   const [existing] = await db.select().from(prompts).where(_liveAnd(_liveContent('prompts'), eq(prompts.id, id))).limit(1);
-  if (!existing) return NextResponse.json({ error: errText(req, "Prompt introuvable.", "Prompt not found.") }, { status: 404 });
+  if (!existing) return NextResponse.json({ error: errText(req, "prompts.id.copy.prompt.not.found") }, { status: 404 });
   if (existing.authorEmail !== user.email && !roleAtLeast(await getRole(req), "Modérateur")) {
-    return NextResponse.json({ error: errText(req, "Seul l'auteur ou un modérateur peut modifier ce prompt.", "Only the author or a moderator can edit this prompt.") }, { status: 403 });
+    return NextResponse.json({ error: errText(req, "prompts.id.only.the.author.or.a.moderator.can.edit") }, { status: 403 });
   }
 
   const b = (await req.json()) as PatchBody;
@@ -87,13 +87,13 @@ export async function PATCH(req: Request, { params }: Params) {
 
   if (b.title !== undefined) {
     const t = b.title.trim();
-    if (!t) return NextResponse.json({ error: errText(req, "Le titre ne peut pas être vide.", "Title cannot be empty.") }, { status: 400 });
+    if (!t) return NextResponse.json({ error: errText(req, "prompts.id.title.cannot.be.empty") }, { status: 400 });
     updates.title = t;
   }
   if (b.description !== undefined) updates.description = b.description.trim();
   if (b.body !== undefined) {
     const body = b.body.trim();
-    if (!body) return NextResponse.json({ error: errText(req, "Le contenu du prompt ne peut pas être vide.", "Prompt content cannot be empty.") }, { status: 400 });
+    if (!body) return NextResponse.json({ error: errText(req, "prompts.id.prompt.content.cannot.be.empty") }, { status: 400 });
     updates.body = body;
     updates.variables = extractVariables(body);
   }
@@ -134,7 +134,7 @@ export async function PATCH(req: Request, { params }: Params) {
   if (b.status !== undefined) {
     const status = b.status;
     if (!["draft", "published", "archived"].includes(status)) {
-      return NextResponse.json({ error: errText(req, "Statut invalide.", "Invalid status.") }, { status: 400 });
+      return NextResponse.json({ error: errText(req, "prompts.id.invalid.status") }, { status: 400 });
     }
     if (status === "published" && existing.status !== "published") { const unverified = await requireVerifiedEmail(req, user.email, "prompt.publish"); if (unverified) return unverified; }
     updates.status = status;
@@ -147,7 +147,7 @@ export async function PATCH(req: Request, { params }: Params) {
   const bodyChanged = b.body !== undefined && b.body.trim() !== existing.body;
 
   const changed = await db.update(prompts).set(updates).where(_liveAnd(_liveContent('prompts'), eq(prompts.id, id))).returning({ id: prompts.id });
-  if (!changed.length) return NextResponse.json({ error: errText(req, 'Prompt introuvable.', 'Prompt not found.') }, { status: 404 });
+  if (!changed.length) return NextResponse.json({ error: errText(req, "prompts.id.copy.prompt.not.found") }, { status: 404 });
 
   // new version when the body changed
   if (bodyChanged) {
@@ -176,11 +176,11 @@ export async function DELETE(req: Request, { params }: Params) {
   const accessDenied = await promptAccessResponse(req, id);
   if (accessDenied) return accessDenied;
   const user = await getCurrentUser(req);
-  if (!user) return NextResponse.json({ error: errText(req, "Connexion requise.", "Sign in required.") }, { status: 401 });
+  if (!user) return NextResponse.json({ error: errText(req, "ai.models.sign.in.required") }, { status: 401 });
   const [existing] = await db.select().from(prompts).where(_liveAnd(_liveContent('prompts'), eq(prompts.id, id))).limit(1);
-  if (!existing) return NextResponse.json({ error: errText(req, "Prompt introuvable.", "Prompt not found.") }, { status: 404 });
+  if (!existing) return NextResponse.json({ error: errText(req, "prompts.id.copy.prompt.not.found") }, { status: 404 });
   if (existing.authorEmail !== user.email && !roleAtLeast(await getRole(req), "Modérateur")) {
-    return NextResponse.json({ error: errText(req, "Seul l'auteur ou un modérateur peut supprimer ce prompt.", "Only the author or a moderator can delete this prompt.") }, { status: 403 });
+    return NextResponse.json({ error: errText(req, "prompts.id.only.the.author.or.a.moderator.can.delete") }, { status: 403 });
   }
   return NextResponse.json(await moveToTrash(req, id, 'prompt'));
 }

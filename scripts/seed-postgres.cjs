@@ -13,6 +13,7 @@ function load(file) {
   const requireSource = name => {
     let target = name.startsWith('@/') ? path.join(root, name.slice(2)) : name.startsWith('.') ? path.resolve(path.dirname(file), name) : null;
     if (target && fs.existsSync(target + '.ts')) return load(target + '.ts');
+    if (target && fs.existsSync(path.join(target, 'index.ts'))) return load(path.join(target, 'index.ts'));
     return localRequire(name);
   };
   const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;

@@ -1,4 +1,6 @@
 "use client";
+import { translate } from "@/lib/translations";
+
 import { scopedFetch } from '@/lib/workspace-client';
 
 
@@ -183,14 +185,14 @@ export function BadgeEditor({
       .then((d: { badge?: StudioBadge; versions?: Version[]; error?: string }) => {
         if (cancelled) return;
         if (!d.badge) {
-          setError(d.error ?? t("Badge introuvable.", "Badge not found."));
+          setError(d.error ?? t("studio.BadgeEditor.badge.not.found"));
           return;
         }
         setOriginal(d.badge);
         setForm(fromBadge(d.badge));
         setVersions(d.versions ?? []);
       })
-      .catch(() => !cancelled && setError(t("Chargement impossible.", "Could not load.")))
+      .catch(() => !cancelled && setError(t("studio.BadgeEditor.could.not.load")))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
@@ -224,11 +226,11 @@ export function BadgeEditor({
   const onFile = (file: File | undefined) => {
     if (!file) return;
     if (!["image/png", "image/svg+xml"].includes(file.type)) {
-      setError(t("Seuls les fichiers PNG ou SVG sont acceptés.", "Only PNG or SVG files are accepted."));
+      setError(t("studio.BadgeEditor.only.png.or.svg.files.are.accepted"));
       return;
     }
     if (file.size > MAX_IMAGE) {
-      setError(t("L'image dépasse 500 Ko.", "The image exceeds 500 KB."));
+      setError(t("studio.BadgeEditor.the.image.exceeds.500.kb"));
       return;
     }
     const reader = new FileReader();
@@ -253,11 +255,11 @@ export function BadgeEditor({
     setError(null);
     setSavedMsg(null);
     if (form.name.trim().length < 2) {
-      setError(t("Le nom doit contenir au moins 2 caractères.", "The name needs at least 2 characters."));
+      setError(t("studio.BadgeEditor.the.name.needs.at.least.2.characters"));
       return;
     }
     if (form.design.iconType === "image" && !previewDesign.imageUrl) {
-      setError(t("Ajoutez une image PNG ou SVG, ou choisissez une icône.", "Upload a PNG or SVG image, or pick an icon."));
+      setError(t("studio.BadgeEditor.upload.a.png.or.svg.image.or.pick"));
       return;
     }
     if (isActive && ruleChanged && !applyMode) {
@@ -278,8 +280,8 @@ export function BadgeEditor({
         setNote("");
         setSavedMsg(
           res.recompute
-            ? t(`Enregistré. Recalcul effectué : ${res.recompute.awarded} nouvelle(s) attribution(s).`, `Saved. Recomputed: ${res.recompute.awarded} new award(s).`)
-            : t("Modifications enregistrées.", "Changes saved."),
+            ? t("studio.BadgeEditor.saved.recomputed.new.award.s", { awarded: res.recompute.awarded })
+            : t("studio.BadgeEditor.changes.saved"),
         );
         scopedFetch(`/api/studio/badges/${original.id}`, { cache: "no-store" })
           .then((r) => r.json())
@@ -288,12 +290,12 @@ export function BadgeEditor({
         onSaved(res.badge);
       } else {
         const res = await apiSend<{ badge: StudioBadge }>("/api/studio/badges", "POST", payload());
-        setSavedMsg(t("Brouillon créé. Activez-le quand il est prêt.", "Draft created. Activate it when ready."));
+        setSavedMsg(t("studio.BadgeEditor.draft.created.activate.it.when.ready"));
         onSaved(res.badge);
       }
       setAskApply(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("Échec de l'enregistrement.", "Save failed."));
+      setError(e instanceof Error ? e.message : t("studio.BadgeEditor.save.failed"));
     } finally {
       setSaving(false);
     }
@@ -312,7 +314,7 @@ export function BadgeEditor({
       });
       setSim(res);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("Simulation impossible.", "Simulation failed."));
+      setError(e instanceof Error ? e.message : t("studio.BadgeEditor.simulation.failed"));
     } finally {
       setSimLoading(false);
     }
@@ -326,26 +328,26 @@ export function BadgeEditor({
     );
   }
 
-  const displayName = (lang === "en" && form.nameEn) || form.name || t("Nouveau badge", "New badge");
+  const displayName = (lang === "en" && form.nameEn) || form.name || t("studio.BadgeEditor.new.badge");
   const displayDesc = (lang === "en" && form.descriptionEn) || form.description;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="ghost" size="sm" onClick={onBack}>
-          <ArrowLeft size={14} /> {t("Retour aux badges", "Back to badges")}
+          <ArrowLeft size={14} /> {t("studio.BadgeEditor.back.to.badges")}
         </Button>
         {original && <StatusPill status={original.status} lang={lang} />}
         {original && (
           <span className="text-[12px] text-subtle">
-            {t("Règle v", "Rule v")}
-            {original.ruleVersion} · {original.holders} {t("détenteur(s)", "holder(s)")}
+            {t("studio.BadgeEditor.rule.v")}
+            {original.ruleVersion} · {original.holders} {t("studio.BadgeEditor.holder.s")}
           </span>
         )}
         <div className="ml-auto flex gap-2">
           <Button size="sm" onClick={() => save()} disabled={saving}>
             {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-            {original ? t("Enregistrer", "Save") : t("Créer le brouillon", "Create draft")}
+            {original ? t("common.save") : t("studio.BadgeEditor.create.draft")}
           </Button>
         </div>
       </div>
@@ -361,27 +363,27 @@ export function BadgeEditor({
         <div className="min-w-0 space-y-4">
           {/* Identity */}
           <Card className="space-y-3 p-4">
-            <h3 className="font-display text-[15px] font-semibold text-ink">{t("Identité", "Identity")}</h3>
+            <h3 className="font-display text-[15px] font-semibold text-ink">{t("studio.BadgeEditor.identity")}</h3>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label={t("Nom (FR) *", "Name (FR) *")}>
-                <input className={inputCls} maxLength={60} value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="Ex. Mentor de la semaine" />
+              <Field label={t("studio.BadgeEditor.name.fr")}>
+                <input className={inputCls} maxLength={60} value={form.name} onChange={(e) => set("name", e.target.value)} placeholder={translate(lang, "components.axly.studio.BadgeEditor.e.g.mentor.of.the.week")} />
               </Field>
-              <Field label={t("Nom (EN)", "Name (EN)")} hint={t("Facultatif — le nom FR est utilisé sinon.", "Optional — falls back to the French name.")}>
-                <input className={inputCls} maxLength={60} value={form.nameEn} onChange={(e) => set("nameEn", e.target.value)} placeholder="e.g. Mentor of the week" />
+              <Field label={t("studio.BadgeEditor.name.en")} hint={t("studio.BadgeEditor.optional.falls.back.to.the.french.name")}>
+                <input className={inputCls} maxLength={60} value={form.nameEn} onChange={(e) => set("nameEn", e.target.value)} placeholder={translate(lang, "components.axly.studio.BadgeEditor.e.g.mentor.of.the.week.40cf38")} />
               </Field>
-              <Field label={t("Description (FR)", "Description (FR)")}>
+              <Field label={t("studio.BadgeEditor.description.fr")}>
                 <textarea className={textareaCls} rows={2} maxLength={240} value={form.description} onChange={(e) => set("description", e.target.value)} />
               </Field>
-              <Field label={t("Description (EN)", "Description (EN)")}>
+              <Field label={t("studio.BadgeEditor.description.en")}>
                 <textarea className={textareaCls} rows={2} maxLength={240} value={form.descriptionEn} onChange={(e) => set("descriptionEn", e.target.value)} />
               </Field>
-              <Field label={t("Message de félicitations (FR)", "Congratulation message (FR)")} hint={t("Affiché dans la notification et l'e-mail.", "Shown in the notification and email.")}>
+              <Field label={t("studio.BadgeEditor.congratulation.message.fr")} hint={t("studio.BadgeEditor.shown.in.the.notification.and.email")}>
                 <textarea className={textareaCls} rows={2} maxLength={500} value={form.message} onChange={(e) => set("message", e.target.value)} />
               </Field>
-              <Field label={t("Message de félicitations (EN)", "Congratulation message (EN)")}>
+              <Field label={t("studio.BadgeEditor.congratulation.message.en")}>
                 <textarea className={textareaCls} rows={2} maxLength={500} value={form.messageEn} onChange={(e) => set("messageEn", e.target.value)} />
               </Field>
-              <Field label={t("Rareté", "Rarity")}>
+              <Field label={t("BadgeCollection.rarity")}>
                 <select className={selectCls} value={form.rarity} onChange={(e) => set("rarity", e.target.value as Rarity)}>
                   {RARITIES.map((r) => (
                     <option key={r} value={r}>
@@ -390,7 +392,7 @@ export function BadgeEditor({
                   ))}
                 </select>
               </Field>
-              <Field label={t("Catégorie", "Category")}>
+              <Field label={t("BadgeCollection.category")}>
                 <select className={selectCls} value={form.category} onChange={(e) => set("category", e.target.value as BadgeCategory)}>
                   {BADGE_CATEGORIES.map((c) => (
                     <option key={c} value={c}>
@@ -404,9 +406,9 @@ export function BadgeEditor({
 
           {/* Design */}
           <Card className="space-y-3 p-4">
-            <h3 className="font-display text-[15px] font-semibold text-ink">{t("Design", "Design")}</h3>
+            <h3 className="font-display text-[15px] font-semibold text-ink">{t("studio.BadgeEditor.design")}</h3>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label={t("Forme", "Shape")}>
+              <Field label={t("studio.BadgeEditor.shape")}>
                 <div className="flex flex-wrap gap-2">
                   {SHAPES.map((s) => (
                     <button
@@ -425,7 +427,7 @@ export function BadgeEditor({
                   ))}
                 </div>
               </Field>
-              <Field label={t("Style", "Style")}>
+              <Field label={t("studio.BadgeEditor.style")}>
                 <div className="inline-flex rounded-full border border-line bg-page p-0.5">
                   {BADGE_STYLES.map((s) => (
                     <button
@@ -437,20 +439,20 @@ export function BadgeEditor({
                         form.design.style === s ? "bg-brand text-white" : "text-subtle hover:text-ink",
                       )}
                     >
-                      {s === "solid" ? t("Plein", "Solid") : s === "soft" ? t("Doux", "Soft") : t("Contour", "Outline")}
+                      {s === "solid" ? t("studio.BadgeEditor.solid") : s === "soft" ? t("studio.BadgeEditor.soft") : t("studio.BadgeEditor.outline")}
                     </button>
                   ))}
                 </div>
               </Field>
-              <Field label={t("Couleur principale", "Primary colour")}>
+              <Field label={t("studio.BadgeEditor.primary.colour")}>
                 <div className="flex items-center gap-2">
-                  <input type="color" value={form.design.primaryColor} onChange={(e) => setDesign({ primaryColor: e.target.value.toUpperCase() })} className="h-9 w-12 cursor-pointer rounded-md border border-line bg-panel p-0.5" aria-label={t("Couleur principale", "Primary colour")} />
+                  <input type="color" value={form.design.primaryColor} onChange={(e) => setDesign({ primaryColor: e.target.value.toUpperCase() })} className="h-9 w-12 cursor-pointer rounded-md border border-line bg-panel p-0.5" aria-label={t("studio.BadgeEditor.primary.colour")} />
                   <input className={cn(inputCls, "font-mono uppercase")} value={form.design.primaryColor} maxLength={7} onChange={(e) => setDesign({ primaryColor: e.target.value })} />
                 </div>
               </Field>
-              <Field label={t("Couleur secondaire", "Secondary colour")}>
+              <Field label={t("studio.BadgeEditor.secondary.colour")}>
                 <div className="flex items-center gap-2">
-                  <input type="color" value={form.design.secondaryColor} onChange={(e) => setDesign({ secondaryColor: e.target.value.toUpperCase() })} className="h-9 w-12 cursor-pointer rounded-md border border-line bg-panel p-0.5" aria-label={t("Couleur secondaire", "Secondary colour")} />
+                  <input type="color" value={form.design.secondaryColor} onChange={(e) => setDesign({ secondaryColor: e.target.value.toUpperCase() })} className="h-9 w-12 cursor-pointer rounded-md border border-line bg-panel p-0.5" aria-label={t("studio.BadgeEditor.secondary.colour")} />
                   <input className={cn(inputCls, "font-mono uppercase")} value={form.design.secondaryColor} maxLength={7} onChange={(e) => setDesign({ secondaryColor: e.target.value })} />
                 </div>
               </Field>
@@ -468,7 +470,7 @@ export function BadgeEditor({
                       form.design.iconType === k ? "bg-brand text-white" : "text-subtle hover:text-ink",
                     )}
                   >
-                    {k === "icon" ? t("Icône", "Icon") : k === "emoji" ? "Emoji" : t("Image", "Image")}
+                    {k === "icon" ? t("studio.BadgeEditor.icon") : k === "emoji" ? translate(lang, "components.axly.studio.BadgeEditor.emoji") : t("studio.BadgeEditor.image")}
                   </button>
                 ))}
               </div>
@@ -506,39 +508,39 @@ export function BadgeEditor({
                       {em}
                     </button>
                   ))}
-                  <input className={cn(inputCls, "w-24")} value={form.design.iconValue} onChange={(e) => setDesign({ iconValue: e.target.value })} aria-label="Emoji" />
+                  <input className={cn(inputCls, "w-24")} value={form.design.iconValue} onChange={(e) => setDesign({ iconValue: e.target.value })} aria-label={translate(lang, "components.axly.studio.BadgeEditor.emoji")} />
                 </div>
               )}
               {form.design.iconType === "image" && (
                 <div className="flex flex-wrap items-center gap-2">
                   <input ref={fileRef} type="file" accept="image/png,image/svg+xml" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
                   <Button variant="outline" size="sm" type="button" onClick={() => fileRef.current?.click()}>
-                    <Upload size={14} /> {t("Importer PNG / SVG", "Upload PNG / SVG")}
+                    <Upload size={14} /> {t("studio.BadgeEditor.upload.png.svg")}
                   </Button>
                   {previewDesign.imageUrl && (
                     <Button variant="ghost" size="sm" type="button" onClick={() => setImageData(null)}>
-                      <X size={14} /> {t("Retirer l'image", "Remove image")}
+                      <X size={14} /> {t("studio.BadgeEditor.remove.image")}
                     </Button>
                   )}
-                  <span className="text-[11px] text-subtle">{t("500 Ko maximum. Les SVG contenant du script sont refusés.", "500 KB max. SVGs with scripts are rejected.")}</span>
+                  <span className="text-[11px] text-subtle">{t("studio.BadgeEditor.500.kb.max.svgs.with.scripts.are.rejected")}</span>
                 </div>
               )}
             </div>
             <Toggle
               checked={form.design.showMascot}
               onChange={(v) => setDesign({ showMascot: v })}
-              label={t("Afficher la mascotte Axly", "Show the Axly mascot")}
-              hint={t("Un petit Axly fier accompagne le badge.", "A proud little Axly sits on the badge.")}
+              label={t("studio.BadgeEditor.show.the.axly.mascot")}
+              hint={t("studio.BadgeEditor.a.proud.little.axly.sits.on.the.badge")}
             />
           </Card>
 
           {/* Rules */}
           <Card className="space-y-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-display text-[15px] font-semibold text-ink">{t("Conditions d'obtention", "Earning conditions")}</h3>
+              <h3 className="font-display text-[15px] font-semibold text-ink">{t("studio.BadgeEditor.earning.conditions")}</h3>
               {isActive && ruleChanged && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-[#F59E0B]/15 px-2 py-0.5 text-[11px] font-semibold text-[#B45309]">
-                  <AlertTriangle size={12} /> {t("Règle modifiée — non enregistrée", "Rule changed — unsaved")}
+                  <AlertTriangle size={12} /> {t("studio.BadgeEditor.rule.changed.unsaved")}
                 </span>
               )}
             </div>
@@ -556,29 +558,29 @@ export function BadgeEditor({
 
           {/* Settings */}
           <Card className="space-y-3 p-4">
-            <h3 className="font-display text-[15px] font-semibold text-ink">{t("Disponibilité", "Availability")}</h3>
+            <h3 className="font-display text-[15px] font-semibold text-ink">{t("studio.BadgeEditor.availability")}</h3>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label={t("Début (facultatif)", "Start (optional)")}>
+              <Field label={t("studio.BadgeEditor.start.optional")}>
                 <input type="datetime-local" className={inputCls} value={form.startsAt} onChange={(e) => set("startsAt", e.target.value)} />
               </Field>
-              <Field label={t("Fin (facultatif)", "End (optional)")}>
+              <Field label={t("studio.BadgeEditor.end.optional")}>
                 <input type="datetime-local" className={inputCls} value={form.endsAt} onChange={(e) => set("endsAt", e.target.value)} />
               </Field>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
-              <Toggle checked={form.visibleOnProfile} onChange={(v) => set("visibleOnProfile", v)} label={t("Visible sur le profil", "Visible on profile")} hint={t("Affiché sur la carte du membre dans la communauté.", "Shown on the member card in Community.")} />
-              <Toggle checked={form.temporary} onChange={(v) => set("temporary", v)} label={t("Badge temporaire", "Temporary badge")} hint={t("Retiré automatiquement quand les conditions ne sont plus remplies.", "Removed automatically when conditions are no longer met.")} />
+              <Toggle checked={form.visibleOnProfile} onChange={(v) => set("visibleOnProfile", v)} label={t("studio.BadgeEditor.visible.on.profile")} hint={t("studio.BadgeEditor.shown.on.the.member.card.in.community")} />
+              <Toggle checked={form.temporary} onChange={(v) => set("temporary", v)} label={t("studio.BadgeEditor.temporary.badge")} hint={t("studio.BadgeEditor.removed.automatically.when.conditions.are.no.longer.met")} />
               <Toggle
                 checked={form.repeatable}
                 onChange={(v) => setForm((f) => ({ ...f, repeatable: v, repeatPeriod: v ? (f.repeatPeriod === "none" ? "monthly" : f.repeatPeriod) : "none" }))}
-                label={t("Peut être gagné plusieurs fois", "Can be earned several times")}
-                hint={t("Une fois par période, sur l'activité de la période.", "Once per period, based on that period's activity.")}
+                label={t("studio.BadgeEditor.can.be.earned.several.times")}
+                hint={t("studio.BadgeEditor.once.per.period.based.on.that.period.s")}
               />
               {form.repeatable && (
-                <Field label={t("Période", "Period")}>
+                <Field label={t("studio.BadgeEditor.period")}>
                   <select className={selectCls} value={form.repeatPeriod} onChange={(e) => set("repeatPeriod", e.target.value as "weekly" | "monthly")}>
-                    <option value="weekly">{t("Chaque semaine", "Every week")}</option>
-                    <option value="monthly">{t("Chaque mois", "Every month")}</option>
+                    <option value="weekly">{t("BadgeCollection.every.week")}</option>
+                    <option value="monthly">{t("BadgeCollection.every.month")}</option>
                   </select>
                 </Field>
               )}
@@ -589,7 +591,7 @@ export function BadgeEditor({
           {original && versions.length > 0 && (
             <Card className="space-y-2 p-4">
               <h3 className="flex items-center gap-2 font-display text-[15px] font-semibold text-ink">
-                <History size={15} /> {t("Historique des versions", "Version history")}
+                <History size={15} /> {t("studio.BadgeEditor.version.history")}
               </h3>
               <ul className="divide-y divide-line">
                 {versions.map((v) => (
@@ -597,7 +599,7 @@ export function BadgeEditor({
                     <span className="rounded-full bg-[var(--axly-elevated)] px-2 py-0.5 font-mono text-[11px] font-semibold text-ink">v{v.version}</span>
                     <span className="text-ink">{v.note || "—"}</span>
                     {v.applyMode === "recompute" && (
-                      <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10.5px] font-semibold text-brand">{t("recalculé", "recomputed")}</span>
+                      <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10.5px] font-semibold text-brand">{t("studio.BadgeEditor.recomputed")}</span>
                     )}
                     <span className="ml-auto text-subtle">
                       {v.changedBy} · {fmtDate(v.createdAt, lang, true)}
@@ -607,7 +609,7 @@ export function BadgeEditor({
                       className="cursor-pointer text-[11.5px] font-semibold text-brand hover:underline"
                       onClick={() => set("tree", v.tree)}
                     >
-                      {t("Reprendre cette règle", "Use this rule")}
+                      {t("studio.BadgeEditor.use.this.rule")}
                     </button>
                   </li>
                 ))}
@@ -619,7 +621,7 @@ export function BadgeEditor({
         {/* Sticky preview + test */}
         <div className="space-y-4 lg:sticky lg:top-4 lg:self-start">
           <Card className="p-4">
-            <p className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-subtle">{t("Aperçu en direct", "Live preview")}</p>
+            <p className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-subtle">{t("PromptEditor.live.preview")}</p>
             <div className="flex flex-col items-center gap-2 rounded-xl bg-page py-5 text-center">
               <BadgeVisual design={previewDesign} rarity={form.rarity} size={96} />
               <p className="font-display text-[15px] font-semibold text-ink">{displayName}</p>
@@ -632,7 +634,7 @@ export function BadgeEditor({
               <BadgeVisual design={previewDesign} rarity={form.rarity} size={40} locked />
             </div>
             <div className="mt-3 border-t border-line pt-3">
-              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-subtle">{t("En clair", "In plain words")}</p>
+              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-subtle">{t("studio.BadgeEditor.in.plain.words")}</p>
               <ul className="space-y-1 text-[12.5px] leading-snug text-ink">
                 {criteria.map((c, i) => (
                   <li key={i}>• {c}</li>
@@ -644,17 +646,17 @@ export function BadgeEditor({
           <Card className="space-y-3 p-4">
             <div className="flex items-center justify-between gap-2">
               <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink">
-                <FlaskConical size={15} className="text-brand" /> {t("Tester les critères", "Test the criteria")}
+                <FlaskConical size={15} className="text-brand" /> {t("studio.BadgeEditor.test.the.criteria")}
               </p>
               <Button size="sm" variant="outline" onClick={() => simulate(false)} disabled={simLoading}>
                 {simLoading ? <Loader2 size={13} className="animate-spin" /> : null}
-                {t("Simuler", "Simulate")}
+                {t("studio.BadgeEditor.simulate")}
               </Button>
             </div>
-            <p className="text-[11px] text-subtle">{t("La simulation n'attribue aucun badge.", "Simulations never award badges.")}</p>
+            <p className="text-[11px] text-subtle">{t("studio.BadgeEditor.simulations.never.award.badges")}</p>
             <div className="flex gap-2">
-              <input className={inputCls} placeholder={t("E-mail d'un membre", "Member email")} value={simEmail} onChange={(e) => setSimEmail(e.target.value)} />
-              <Button size="sm" variant="ghost" onClick={() => simulate(true)} disabled={simLoading || !simEmail.trim()} aria-label={t("Tester ce membre", "Test this member")}>
+              <input className={inputCls} placeholder={t("studio.BadgeEditor.member.email")} value={simEmail} onChange={(e) => setSimEmail(e.target.value)} />
+              <Button size="sm" variant="ghost" onClick={() => simulate(true)} disabled={simLoading || !simEmail.trim()} aria-label={t("studio.BadgeEditor.test.this.member")}>
                 <Search size={14} />
               </Button>
             </div>
@@ -666,7 +668,7 @@ export function BadgeEditor({
                     {sim.eligible}
                     <span className="text-[14px] font-medium text-subtle"> / {sim.total}</span>
                   </p>
-                  <p className="text-[11.5px] text-subtle">{t("membres l'obtiendraient aujourd'hui", "members would earn it today")}</p>
+                  <p className="text-[11.5px] text-subtle">{t("studio.BadgeEditor.members.would.earn.it.today")}</p>
                 </div>
                 {sim.issues.length > 0 && (
                   <ul className="space-y-1 text-[11.5px] text-[#B45309]">
@@ -679,7 +681,7 @@ export function BadgeEditor({
                   <div className="rounded-lg border border-line p-2.5">
                     <p className="flex items-center gap-1.5 font-semibold text-ink">
                       {sim.user.met ? <CheckCircle2 size={14} className="text-[#16A34A]" /> : <X size={14} className="text-[#DC2626]" />}
-                      {sim.user.name} — {sim.user.met ? t("éligible", "eligible") : `${Math.round(sim.user.progress * 100)} %`}
+                      {sim.user.name} {" "}{translate(lang, "studio.StudioView.message")}{" "}{sim.user.met ? t("studio.BadgeEditor.eligible") : `${Math.round(sim.user.progress * 100)} %`}
                     </p>
                     <ul className="mt-1 space-y-0.5 text-[11.5px] text-subtle">
                       {sim.user.values.map((v, i) => (
@@ -693,13 +695,13 @@ export function BadgeEditor({
                 )}
                 {sim.sample.length > 0 && (
                   <div>
-                    <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-subtle">{t("Exemples d'éligibles", "Eligible examples")}</p>
+                    <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-subtle">{t("studio.BadgeEditor.eligible.examples")}</p>
                     <p className="text-ink">{sim.sample.map((s) => s.name).join(", ")}</p>
                   </div>
                 )}
                 {sim.close.length > 0 && (
                   <div>
-                    <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-subtle">{t("Presque éligibles", "Almost eligible")}</p>
+                    <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-subtle">{t("studio.BadgeEditor.almost.eligible")}</p>
                     <ul className="space-y-1">
                       {sim.close.map((c) => (
                         <li key={c.email} className="flex justify-between gap-2">
@@ -718,15 +720,12 @@ export function BadgeEditor({
 
       <Modal open={askApply} onClose={() => setAskApply(false)}>
         <div className="space-y-4 p-5">
-          <h3 className="font-display text-lg font-semibold text-ink">{t("Appliquer la nouvelle règle", "Apply the new rule")}</h3>
+          <h3 className="font-display text-lg font-semibold text-ink">{t("studio.BadgeEditor.apply.the.new.rule")}</h3>
           <p className="text-[13px] text-subtle">
-            {t(
-              `Ce badge est actif et détenu par ${original?.holders ?? 0} membre(s). Comment appliquer la règle modifiée ?`,
-              `This badge is active and held by ${original?.holders ?? 0} member(s). How should the changed rule apply?`,
-            )}
+            {t("studio.BadgeEditor.this.badge.is.active.and.held.by.member", { holders0: original?.holders ?? 0 })}
           </p>
-          <Field label={t("Note de version (facultatif)", "Version note (optional)")}>
-            <input className={inputCls} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("Ex. Seuil relevé à 10", "e.g. Threshold raised to 10")} />
+          <Field label={t("studio.BadgeEditor.version.note.optional")}>
+            <input className={inputCls} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("studio.BadgeEditor.e.g.threshold.raised.to.10")} />
           </Field>
           <div className="grid gap-2">
             <button
@@ -735,8 +734,8 @@ export function BadgeEditor({
               onClick={() => save("future")}
               className="cursor-pointer rounded-xl border border-line p-3 text-left transition-colors hover:border-brand"
             >
-              <span className="block text-[13.5px] font-semibold text-ink">{t("Seulement pour l'avenir", "Future only")}</span>
-              <span className="block text-[12px] text-subtle">{t("Les badges déjà attribués sont conservés.", "Badges already awarded are kept.")}</span>
+              <span className="block text-[13.5px] font-semibold text-ink">{t("studio.BadgeEditor.future.only")}</span>
+              <span className="block text-[12px] text-subtle">{t("studio.BadgeEditor.badges.already.awarded.are.kept")}</span>
             </button>
             <button
               type="button"
@@ -744,18 +743,15 @@ export function BadgeEditor({
               onClick={() => save("recompute")}
               className="cursor-pointer rounded-xl border border-line p-3 text-left transition-colors hover:border-brand"
             >
-              <span className="block text-[13.5px] font-semibold text-ink">{t("Recalculer pour tout le monde", "Recompute for everyone")}</span>
+              <span className="block text-[13.5px] font-semibold text-ink">{t("studio.BadgeEditor.recompute.for.everyone")}</span>
               <span className="block text-[12px] text-subtle">
-                {t(
-                  "Les nouveaux éligibles le reçoivent ; les attributions automatiques qui ne remplissent plus la règle sont retirées. Les attributions manuelles ne sont jamais touchées.",
-                  "Newly eligible members receive it; automatic awards that no longer qualify are revoked. Manual awards are never touched.",
-                )}
+                {t("studio.BadgeEditor.newly.eligible.members.receive.it.automatic.awards.that")}
               </span>
             </button>
           </div>
           <div className="flex justify-end">
             <Button variant="ghost" size="sm" onClick={() => setAskApply(false)}>
-              {t("Annuler", "Cancel")}
+              {t("common.cancel")}
             </Button>
           </div>
         </div>

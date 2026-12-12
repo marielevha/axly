@@ -1,3 +1,5 @@
+
+import { translate } from "@/lib/translations";
 import { oauthUser, oauthOrigin, OAuthError } from '@/lib/mcp-oauth';
 import { previewAction, decideAction } from '@/lib/mcp-actions';
 import { McpToolError } from '@/lib/mcp-tool-types';
@@ -23,7 +25,7 @@ async function handle(req: Request, context: Context) {
     const text = Buffer.concat(parts).toString('utf8');
     let body; try { body = JSON.parse(text); } catch { return Response.json({ error: 'Requête invalide.' }, { status: 400, headers }); }
     return Response.json(await decideAction(id, user.sub, String(body?.decision)), { headers });
-  } catch (e) { return Response.json({ error: e instanceof McpToolError ? mcpText(e.message, lang) : e instanceof OAuthError ? oauthDescription(e.code, lang) : lang === 'fr' ? 'Opération indisponible. Vérifiez le résultat dans Axly avant toute nouvelle action.' : 'Operation unavailable. Check the result in Axly before preparing another action.' }, { status: e instanceof OAuthError ? e.status : e instanceof McpToolError ? 409 : 503, headers }); }
+  } catch (e) { return Response.json({ error: e instanceof McpToolError ? mcpText(e.message, lang) : e instanceof OAuthError ? oauthDescription(e.code, lang) : translate(lang, "mcp.actions.id.operation.unavailable.check.the.result.in.axly.before") }, { status: e instanceof OAuthError ? e.status : e instanceof McpToolError ? 409 : 503, headers }); }
 }
 export const GET = handle;
 export const POST = handle;

@@ -1,3 +1,5 @@
+
+import { translate } from "@/lib/translations";
 import { db } from "@/lib/db";
 import { sql } from "drizzle-orm";
 import { toIso } from "@/lib/studio";
@@ -38,12 +40,12 @@ export async function listStudioChallenges(): Promise<StudioChallenge[]> {
 
 export function parseChallenge(b: Record<string, unknown>, lang: "fr" | "en") {
   const title = typeof b.title === "string" ? b.title.trim().slice(0, 80) : "";
-  if (title.length < 3) return { error: lang === "fr" ? "Le thème du défi doit faire au moins 3 caractères." : "The challenge theme must be at least 3 characters." };
+  if (title.length < 3) return { error: translate(lang, "challenges.the.challenge.theme.must.be.at.least.3") };
   const startsAt = new Date(String(b.startsAt ?? ""));
   const endsAt = new Date(String(b.endsAt ?? ""));
   if (Number.isNaN(startsAt.getTime()) || Number.isNaN(endsAt.getTime()))
-    return { error: lang === "fr" ? "Indiquez une date de début et de fin." : "Set a start and end date." };
-  if (endsAt <= startsAt) return { error: lang === "fr" ? "La fin doit être après le début." : "The end must be after the start." };
+    return { error: translate(lang, "challenges.set.a.start.and.end.date") };
+  if (endsAt <= startsAt) return { error: translate(lang, "challenges.the.end.must.be.after.the.start") };
   const categoryId = typeof b.categoryId === "string" && /^[0-9a-f-]{36}$/i.test(b.categoryId) ? b.categoryId : null;
   return {
     value: {
@@ -70,21 +72,19 @@ export async function resolveChallenge(
 ): Promise<{ id: string | null } | { error: string }> {
   if (!challengeId) return { id: null };
   if (typeof challengeId !== "string" || !/^[0-9a-f-]{36}$/i.test(challengeId))
-    return { error: lang === "fr" ? "Défi invalide." : "Invalid challenge." };
+    return { error: translate(lang, "challenges.invalid.challenge") };
   const res = await db.execute<{ category_id: string | null; ongoing: boolean; title: string }>(sql`
     SELECT category_id, (status = 'active' AND starts_at <= now() AND ends_at >= now()) AS ongoing, title
     FROM challenges WHERE id = ${challengeId}::uuid
   `);
   const ch = res.rows[0];
-  if (!ch) return { error: lang === "fr" ? "Ce défi n'existe plus." : "This challenge no longer exists." };
+  if (!ch) return { error: translate(lang, "challenges.this.challenge.no.longer.exists") };
   if (!ch.ongoing && challengeId !== keepId)
-    return { error: lang === "fr" ? "Ce défi n'est pas en cours." : "This challenge is not running." };
+    return { error: translate(lang, "challenges.this.challenge.is.not.running") };
   if (ch.category_id && ch.category_id !== categoryId)
     return {
       error:
-        lang === "fr"
-          ? `Le défi « ${ch.title} » est réservé à une catégorie précise : choisissez-la pour participer.`
-          : `The "${ch.title}" challenge is limited to one category: pick it to take part.`,
+        translate(lang, "challenges.the.challenge.is.limited.to.one.category.pick", { title: ch.title }),
     };
   return { id: challengeId };
 }

@@ -11,8 +11,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   const b = (await req.json().catch(() => ({}))) as { reason?: string };
   const reason = (b.reason ?? "").trim().slice(0, 300);
-  if (reason.length < 5) return bad(auth.lang, "Une justification (5 caractères minimum) est obligatoire.", "A justification (5+ characters) is required.");
+  if (reason.length < 5) return bad(auth.lang, "app.api.studio.assignments.route.a.justification.5.characters.is.required");
   const ok = await revokeAssignment({ assignmentId: id, actor: auth.user.email, reason });
-  if (!ok) return bad(auth.lang, "Attribution introuvable.", "Award not found.", 404);
+  if (!ok) return bad(auth.lang, "app.api.studio.assignments.id.revoke.route.award.not.found", 404);
   return NextResponse.json({ ok: true });
 }

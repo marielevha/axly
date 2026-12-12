@@ -12,7 +12,7 @@ export async function GET(req: Request) {
   const prompt = await getRandomPrompt(user?.email ?? null);
   if (!prompt) {
     return NextResponse.json(
-      { error: errText(req, "Aucune pépite à dénicher pour l'instant.", "No gems to unearth yet.") },
+      { error: errText(req, "prompts.random.no.gems.to.unearth.yet") },
       { status: 404 },
     );
   }

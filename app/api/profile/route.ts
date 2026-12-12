@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export async function PATCH(req: Request) {
   const user = await getCurrentUser(req);
-  if (!user) return NextResponse.json({ error: errText(req, "Connexion requise.", "Sign in required.") }, { status: 401 });
+  if (!user) return NextResponse.json({ error: errText(req, "ai.models.sign.in.required") }, { status: 401 });
   await ensureProfile(user);
   const b = (await req.json()) as { name?: string; team?: string; title?: string };
   const updates: Record<string, unknown> = {};

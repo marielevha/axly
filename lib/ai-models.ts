@@ -1,3 +1,5 @@
+
+import { translate } from "@/lib/translations";
 import { scopeKey } from '@/lib/workspace-context';
 import { db } from "@/lib/db";
 import { aiModels } from "@/db/schema";
@@ -71,8 +73,8 @@ export async function checkModelUsable(
     sql`SELECT status, proposed_by_email FROM ai_models WHERE name = ${name}`,
   );
   const m = res.rows[0];
-  if (!m) return lang === "fr" ? "Ce modèle n'existe pas." : "This model does not exist.";
+  if (!m) return translate(lang, "ai.models.this.model.does.not.exist");
   if (m.status === "approved") return null;
   if (m.proposed_by_email && m.proposed_by_email === userEmail) return null;
-  return lang === "fr" ? "Ce modèle est en attente de validation." : "This model is awaiting validation.";
+  return translate(lang, "ai.models.this.model.is.awaiting.validation");
 }

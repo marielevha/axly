@@ -1,4 +1,6 @@
 "use client";
+import { translate } from "@/lib/translations";
+
 
 import { useState } from "react";
 import { Archive, ArchiveRestore, CalendarRange, Loader2, Pencil, Plus, Trash2, Users } from "lucide-react";
@@ -41,10 +43,10 @@ export function ChallengesPanel({
   const [error, setError] = useState<string | null>(null);
 
   const phaseLabel = (p: ReturnType<typeof phase>) =>
-    p === "ongoing" ? t("En cours", "Ongoing") : p === "upcoming" ? t("À venir", "Upcoming") : p === "ended" ? t("Terminé", "Ended") : t("Archivé", "Archived");
+    p === "ongoing" ? t("studio.ChallengesPanel.ongoing") : p === "upcoming" ? t("studio.ChallengesPanel.upcoming") : p === "ended" ? t("studio.ChallengesPanel.ended") : t("studio.ChallengesPanel.archived");
 
   const act = async (c: StudioChallenge, kind: "archive" | "restore" | "delete") => {
-    if (kind === "delete" && !window.confirm(t(`Supprimer le défi « ${c.title} » ?`, `Delete challenge "${c.title}"?`))) return;
+    if (kind === "delete" && !window.confirm(t("studio.ChallengesPanel.delete.challenge", { title: c.title }))) return;
     setBusyId(c.id);
     setError(null);
     try {
@@ -52,7 +54,7 @@ export function ChallengesPanel({
       else await apiSend(`/api/studio/challenges/${c.id}`, "PATCH", { status: kind === "archive" ? "archived" : "active" });
       onChanged();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("Échec.", "Failed."));
+      setError(e instanceof Error ? e.message : t("studio.AssignmentsPanel.failed"));
     } finally {
       setBusyId(null);
     }
@@ -62,13 +64,10 @@ export function ChallengesPanel({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="max-w-xl text-[13px] text-subtle">
-          {t(
-            "Un défi est un thème limité dans le temps. Les auteurs y rattachent leurs prompts depuis l'éditeur ; les badges peuvent ensuite récompenser la participation.",
-            "A challenge is a time-boxed theme. Authors attach prompts from the editor; badges can then reward participation.",
-          )}
+          {t("studio.ChallengesPanel.a.challenge.is.a.time.boxed.theme.authors")}
         </p>
         <Button size="sm" onClick={() => setEditing("new")}>
-          <Plus size={14} /> {t("Nouveau défi", "New challenge")}
+          <Plus size={14} /> {t("studio.ChallengesPanel.new.challenge")}
         </Button>
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}
@@ -80,11 +79,11 @@ export function ChallengesPanel({
       ) : challenges.length === 0 ? (
         <EmptyState
           variant="spark"
-          title={t("Aucun défi pour l'instant", "No challenge yet")}
-          hint={t("Lancez un premier thème pour animer la communauté.", "Launch a first theme to energise the community.")}
+          title={t("studio.ChallengesPanel.no.challenge.yet")}
+          hint={t("studio.ChallengesPanel.launch.a.first.theme.to.energise.the.community")}
           action={
             <Button size="sm" onClick={() => setEditing("new")}>
-              <Plus size={14} /> {t("Créer un défi", "Create a challenge")}
+              <Plus size={14} /> {t("studio.ChallengesPanel.create.a.challenge")}
             </Button>
           }
         />
@@ -106,26 +105,25 @@ export function ChallengesPanel({
                     <CalendarRange size={13} /> {fmtDate(c.startsAt, lang)} → {fmtDate(c.endsAt, lang)}
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <Users size={13} /> {c.participants} {t("participant(s)", "participant(s)")} · {c.prompts} prompt(s)
-                  </span>
+                    <Users size={13} /> {c.participants} {t("studio.ChallengesPanel.participant.s")} · {c.prompts} {translate(lang, "components.axly.studio.ChallengesPanel.prompt.s")}</span>
                   {c.categoryName && <span className="rounded-full bg-[var(--axly-elevated)] px-2 text-ink">{c.categoryName}</span>}
                 </div>
                 <div className="mt-auto flex flex-wrap gap-1 pt-1">
                   <Button variant="ghost" size="sm" onClick={() => setEditing(c)}>
-                    <Pencil size={13} /> {t("Modifier", "Edit")}
+                    <Pencil size={13} /> {t("common.edit")}
                   </Button>
                   {c.status === "archived" ? (
                     <Button variant="ghost" size="sm" disabled={busyId === c.id} onClick={() => act(c, "restore")}>
-                      <ArchiveRestore size={13} /> {t("Réactiver", "Restore")}
+                      <ArchiveRestore size={13} /> {t("studio.ChallengesPanel.restore")}
                     </Button>
                   ) : (
                     <Button variant="ghost" size="sm" disabled={busyId === c.id} onClick={() => act(c, "archive")}>
-                      <Archive size={13} /> {t("Archiver", "Archive")}
+                      <Archive size={13} /> {t("MyPromptsView.archive")}
                     </Button>
                   )}
                   {c.prompts === 0 && (
                     <Button variant="ghost" size="sm" disabled={busyId === c.id} onClick={() => act(c, "delete")} className="hover:text-[#DC2626]">
-                      <Trash2 size={13} /> {t("Supprimer", "Delete")}
+                      <Trash2 size={13} /> {t("common.delete")}
                     </Button>
                   )}
                 </div>
@@ -159,7 +157,7 @@ function ChallengeModal({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const existing = value && value !== "new" ? value : null;
   const key = value === "new" ? "new" : existing?.id ?? "none";
   return value ? <ChallengeForm key={key} existing={existing} categories={categories} onClose={onClose} onSaved={onSaved} t={t} /> : null;
@@ -176,7 +174,7 @@ function ChallengeForm({
   categories: Option[];
   onClose: () => void;
   onSaved: () => void;
-  t: (fr: string, en: string) => string;
+  t: ReturnType<typeof useI18n>['t'];
 }) {
   const now = new Date();
   const inTwoWeeks = new Date(now.getTime() + 14 * 86400000);
@@ -197,7 +195,7 @@ function ChallengeForm({
       else await apiSend("/api/studio/challenges", "POST", body);
       onSaved();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("Échec.", "Failed."));
+      setError(e instanceof Error ? e.message : t("studio.AssignmentsPanel.failed"));
     } finally {
       setBusy(false);
     }
@@ -206,16 +204,16 @@ function ChallengeForm({
   return (
     <Modal open onClose={onClose}>
       <div className="space-y-3 p-5">
-        <h3 className="font-display text-lg font-semibold text-ink">{existing ? t("Modifier le défi", "Edit challenge") : t("Nouveau défi", "New challenge")}</h3>
-        <Field label={t("Thème *", "Theme *")}>
-          <input className={inputCls} maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("Ex. Semaine du prompt RH", "e.g. HR prompt week")} autoFocus />
+        <h3 className="font-display text-lg font-semibold text-ink">{existing ? t("studio.ChallengesPanel.edit.challenge") : t("studio.ChallengesPanel.new.challenge")}</h3>
+        <Field label={t("studio.ChallengesPanel.theme")}>
+          <input className={inputCls} maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("studio.ChallengesPanel.e.g.hr.prompt.week")} autoFocus />
         </Field>
-        <Field label={t("Description", "Description")}>
+        <Field label={t("common.description")}>
           <textarea className={textareaCls} rows={3} maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} />
         </Field>
-        <Field label={t("Catégorie", "Category")} hint={t("Si elle est définie, seuls les prompts de cette catégorie peuvent participer.", "If set, only prompts in that category can join.")}>
+        <Field label={t("BadgeCollection.category")} hint={t("studio.ChallengesPanel.if.set.only.prompts.in.that.category.can")}>
           <select className={selectCls} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-            <option value="">{t("Toutes les catégories", "All categories")}</option>
+            <option value="">{t("LeaderboardView.all.categories")}</option>
             {categories.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.label}
@@ -224,20 +222,20 @@ function ChallengeForm({
           </select>
         </Field>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={t("Début *", "Start *")}>
+          <Field label={t("studio.ChallengesPanel.start")}>
             <input type="datetime-local" className={inputCls} value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
           </Field>
-          <Field label={t("Fin *", "End *")}>
+          <Field label={t("studio.ChallengesPanel.end")}>
             <input type="datetime-local" className={inputCls} value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
           </Field>
         </div>
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" size="sm" onClick={onClose}>
-            {t("Annuler", "Cancel")}
+            {t("common.cancel")}
           </Button>
           <Button size="sm" onClick={submit} disabled={busy}>
-            {busy && <Loader2 size={13} className="animate-spin" />} {existing ? t("Enregistrer", "Save") : t("Créer", "Create")}
+            {busy && <Loader2 size={13} className="animate-spin" />} {existing ? t("common.save") : t("common.create")}
           </Button>
         </div>
       </div>

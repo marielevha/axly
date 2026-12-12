@@ -1,3 +1,4 @@
+import { translate, type MessageKey, type MessageParams } from "@/lib/translations";
 import { and as _liveAnd } from 'drizzle-orm';
 import { liveContent as _liveContent } from '@/lib/live-content';
 import { getSessionFromRequest, type SessionPayload } from "@/lib/auth/session";
@@ -47,8 +48,8 @@ export function getRequestLang(req: Request): "fr" | "en" {
 }
 
 /** Bilingual API error message, resolved server-side from the visitor's language cookie. */
-export function errText(req: Request, fr: string, en: string): string {
-  return getRequestLang(req) === "fr" ? fr : en;
+export function errText(req: Request, key: MessageKey, params?: MessageParams): string {
+  return translate(getRequestLang(req), key, params);
 }
 
 export async function getCurrentUser(req: Request): Promise<CurrentUser | null> {

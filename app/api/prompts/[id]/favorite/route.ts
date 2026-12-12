@@ -16,7 +16,7 @@ export async function POST(req: Request, { params }: Params) {
   const accessDenied = await promptAccessResponse(req, id);
   if (accessDenied) return accessDenied;
   const user = await getCurrentUser(req);
-  if (!user) return NextResponse.json({ error: errText(req, "Connectez-vous pour enregistrer des favoris.", "Sign in to save favorites.") }, { status: 401 });
+  if (!user) return NextResponse.json({ error: errText(req, "prompts.id.favorite.sign.in.to.save.favorites") }, { status: 401 });
 
   const existing = await db
     .select()

@@ -1,4 +1,9 @@
 "use client";
+import type { Lang } from "@/lib/language";
+import { useI18n } from "@/lib/i18n";
+
+import { translate } from "@/lib/translations";
+
 
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -7,16 +12,18 @@ import { AxlyLogo } from '@/components/axly/AxlyMascot';
 import styles from './auth.module.css';
 import { readApi } from '@/lib/api-request';
 
-const stories = [
-  { title: 'Les bonnes idées se partagent.', text: 'Retrouvez les meilleurs prompts de votre équipe. Inspirez-vous, créez et faites grandir vos idées ensemble.' },
-  { title: 'Votre prochain déclic est ici.', text: 'Explorez la bibliothèque, découvrez de nouvelles façons de travailler et gardez vos pépites à portée de main.' },
-  { title: 'Un prompt peut tout changer.', text: 'Partagez votre savoir-faire, échangez avec votre équipe et transformez une bonne idée en ressource collective.' },
+const stories = (lang: Lang) => [
+  { title: translate(lang, "components.auth.AuthPage.great.ideas.are.shared"), text: translate(lang, "components.auth.AuthPage.find.your.team.s.best.prompts.get.inspired") },
+  { title: translate(lang, "components.auth.AuthPage.your.next.breakthrough.is.here"), text: translate(lang, "components.auth.AuthPage.explore.the.library.discover.new.ways.to.work") },
+  { title: translate(lang, "components.auth.AuthPage.one.prompt.can.change.everything"), text: translate(lang, "components.auth.AuthPage.share.your.expertise.exchange.ideas.with.your.team") },
 ];
 
 const DEV_LOGIN_STORAGE_KEY = 'axly:dev-login';
 
 function Showcase({ slide, onSlide }: { slide: number; onSlide: (index: number) => void }) {
-  return <aside className={styles.showcase} aria-label="Découvrez Axly">
+  const { lang } = useI18n();
+
+  return <aside className={styles.showcase} aria-label={translate(lang, "components.auth.AuthPage.discover.axly")}>
     <div className={styles.art} aria-hidden="true">
       <svg viewBox="0 0 800 1000" preserveAspectRatio="xMidYMid slice">
         <defs>
@@ -38,26 +45,26 @@ function Showcase({ slide, onSlide }: { slide: number; onSlide: (index: number) 
     </div>
     <div className={styles.preview} aria-hidden="true">
       <div className={styles.smallCard}>
-        <span className={styles.cardEyebrow}><span className={styles.sparkIcon}><Sparkles size={16} /></span> Le pouvoir du collectif</span>
-        <strong>Une idée.<br />Mille possibilités.</strong>
-        <span className={styles.smallCardFooter}><span className={styles.brandDot} /> Votre bibliothèque de prompts</span>
+        <span className={styles.cardEyebrow}><span className={styles.sparkIcon}><Sparkles size={16} /></span> {" "}{translate(lang, "components.auth.AuthPage.the.power.of.the.community")}</span>
+        <strong>{translate(lang, "components.auth.AuthPage.one.idea")}<br />{translate(lang, "components.auth.AuthPage.a.thousand.possibilities")}</strong>
+        <span className={styles.smallCardFooter}><span className={styles.brandDot} /> {" "}{translate(lang, "components.auth.AuthPage.your.prompt.library")}</span>
       </div>
       <div className={styles.promptCard}>
-        <div className={styles.promptTop}><span className={styles.cardEyebrow}>LE PROMPT DU JOUR</span><span className={styles.promptTag}>Créativité</span></div>
-        <h3>Et si on voyait les choses<br />autrement ?</h3>
-        <p>Propose trois angles originaux pour présenter<br className={styles.desktopBreak} /> cette idée à notre équipe…</p>
-        <div className={styles.promptBottom}><span className={styles.avatars}><span>AM</span><span>JL</span><span>SC</span></span><span>Imaginé ensemble.</span><span className={styles.circleArrow}><ArrowRight size={16} /></span></div>
+        <div className={styles.promptTop}><span className={styles.cardEyebrow}>{translate(lang, "components.auth.AuthPage.prompt.of.the.day")}</span><span className={styles.promptTag}>{translate(lang, "components.auth.AuthPage.creativity")}</span></div>
+        <h3>{translate(lang, "components.auth.AuthPage.what.if.we.saw.things")}<br />{translate(lang, "components.auth.AuthPage.differently")}</h3>
+        <p>{translate(lang, "components.auth.AuthPage.suggest.three.original.angles.to.present")}<br className={styles.desktopBreak} /> {" "}{translate(lang, "components.auth.AuthPage.this.idea.to.our.team")}</p>
+        <div className={styles.promptBottom}><span className={styles.avatars}><span>AM</span><span>JL</span><span>SC</span></span><span>{translate(lang, "components.auth.AuthPage.imagined.together")}</span><span className={styles.circleArrow}><ArrowRight size={16} /></span></div>
       </div>
-      <div className={styles.savedCard}><span className={styles.checkIcon}><Check size={20} /></span><div><strong>Une pépite à garder.</strong><span>À retrouver dans vos favoris</span></div></div>
+      <div className={styles.savedCard}><span className={styles.checkIcon}><Check size={20} /></span><div><strong>{translate(lang, "components.auth.AuthPage.a.gem.worth.keeping")}</strong><span>{translate(lang, "components.auth.AuthPage.find.it.in.your.favorites")}</span></div></div>
     </div>
     <div className={styles.story}>
-      <span className={styles.storyEyebrow}>LE PROMPT PLAYGROUND DE VOTRE ÉQUIPE</span>
-      <h2>{stories[slide].title}</h2>
-      <p>{stories[slide].text}</p>
+      <span className={styles.storyEyebrow}>{translate(lang, "components.auth.AuthPage.your.team.s.prompt.playground")}</span>
+      <h2>{stories(lang)[slide].title}</h2>
+      <p>{stories(lang)[slide].text}</p>
       <div className={styles.carousel}>
-        <button type="button" aria-label="Présentation précédente" onClick={() => onSlide((slide + stories.length - 1) % stories.length)}><ChevronLeft size={20} /></button>
-        <div className={styles.dots}>{stories.map((story, index) => <button key={story.title} type="button" aria-label={`Présentation ${index + 1}`} aria-pressed={index === slide} onClick={() => onSlide(index)} className={index === slide ? styles.activeDot : ''} />)}</div>
-        <button type="button" aria-label="Présentation suivante" onClick={() => onSlide((slide + 1) % stories.length)}><ChevronRight size={20} /></button>
+        <button type="button" aria-label={translate(lang, "components.auth.AuthPage.previous.slide")} onClick={() => onSlide((slide + stories(lang).length - 1) % stories(lang).length)}><ChevronLeft size={20} /></button>
+        <div className={styles.dots}>{stories(lang).map((story, index) => <button key={story.title} type="button" aria-label={`Présentation ${index + 1}`} aria-pressed={index === slide} onClick={() => onSlide(index)} className={index === slide ? styles.activeDot : ''} />)}</div>
+        <button type="button" aria-label={translate(lang, "components.auth.AuthPage.next.slide")} onClick={() => onSlide((slide + 1) % stories(lang).length)}><ChevronRight size={20} /></button>
       </div>
     </div>
   </aside>;
@@ -66,6 +73,8 @@ function Showcase({ slide, onSlide }: { slide: number; onSlide: (index: number) 
 type Credentials = { email: FormDataEntryValue | null; password: FormDataEntryValue | null; name: FormDataEntryValue | null; remember: boolean };
 
 export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
+  const { lang } = useI18n();
+
   const register = mode === 'register';
   const devLogin = process.env.NODE_ENV === 'development' && !register;
   const [email, setEmail] = useState(devLogin ? 'admin@axly.local' : '');
@@ -98,14 +107,14 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('password') === 'changed') {
       clearDevLogin();
-      setNotice('Votre mot de passe a été changé. Reconnectez-vous avec votre nouveau mot de passe.');
+      setNotice(translate(lang, "components.auth.AccountRecoveryPage.your.password.has.been.changed.sign.in.again"));
     }
   }, []);
 
   useEffect(() => {
     const controller = new AbortController();
     readApi<{setupRequired:boolean}>(fetch,'/api/auth/register', { signal: controller.signal }).then(data => setSetup(data.setupRequired === true)).catch(error => {
-      if (error.name !== 'AbortError') setError('Le serveur est indisponible. Réessayez dans quelques instants.');
+      if (error.name !== 'AbortError') setError(translate(lang, "components.auth.AuthPage.the.server.is.unavailable.try.again.in.a"));
     });
     return () => controller.abort();
   }, []);
@@ -125,7 +134,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
         return;
       }
       await signIn(body);
-    } catch (e) { setError(e instanceof Error ? e.message : 'Connexion impossible. Réessayez.'); }
+    } catch (e) { setError(e instanceof Error ? e.message : translate(lang, "components.auth.AuthPage.unable.to.sign.in.try.again")); }
     finally { setBusy(false); }
   }
 
@@ -142,48 +151,48 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     if (!verification || busy) return;
     setError(''); setBusy(true);
     try { await signIn(verification.credentials); }
-    catch (e) { setError(e instanceof Error ? e.message : 'Connexion impossible. Réessayez.'); }
+    catch (e) { setError(e instanceof Error ? e.message : translate(lang, "components.auth.AuthPage.unable.to.sign.in.try.again")); }
     finally { setBusy(false); }
   }
 
   return <main className={styles.page}>
     <section className={styles.formPanel} aria-labelledby="auth-title">
       <div className={styles.formInner}>
-        <Link href="/login" className={styles.brand} aria-label="Axly — connexion"><AxlyLogo compact /><span>Axly<span className={styles.brandPeriod}>.</span></span></Link>
+        <Link href="/login" className={styles.brand} aria-label={translate(lang, "components.auth.AuthPage.axly.sign.in")}><AxlyLogo compact /><span>Axly<span className={styles.brandPeriod}>.</span></span></Link>
         <div className={styles.formContent}>
-          <span className={styles.eyebrow}>{register ? 'VOTRE PROCHAINE BONNE IDÉE COMMENCE ICI' : 'VOTRE ESPACE, VOS IDÉES, VOTRE ÉQUIPE'}</span>
-          <h1 id="auth-title">{verification ? 'Vérifiez votre boîte e-mail.' : register ? 'Faisons connaissance.' : 'Heureux de vous revoir.'}</h1>
-          {!verification && <p className={styles.intro}>{register ? 'Déjà dans l’équipe ? ' : 'Pas encore de compte ? '}<Link href={register ? '/login' : '/register'}>{register ? 'Se connecter' : 'Créer un compte'}</Link></p>}
-          {setup && !verification && <p className={styles.setupNote}>{register ? 'Bienvenue ! Ce premier compte sera administrateur.' : <>Votre espace est prêt. <Link href="/register">Créez le premier compte administrateur.</Link></>}</p>}
+          <span className={styles.eyebrow}>{register ? translate(lang, "components.auth.AuthPage.your.next.great.idea.starts.here") : translate(lang, "components.auth.AuthPage.your.space.your.ideas.your.team")}</span>
+          <h1 id="auth-title">{verification ? translate(lang, "components.auth.AuthPage.check.your.email.inbox") : register ? translate(lang, "components.auth.AuthPage.let.s.get.to.know.each.other") : translate(lang, "components.auth.AuthPage.welcome.back")}</h1>
+          {!verification && <p className={styles.intro}>{register ? translate(lang, "components.auth.AuthPage.already.on.the.team") : translate(lang, "components.auth.AuthPage.no.account.yet")}<Link href={register ? '/login' : '/register'}>{register ? translate(lang, "AxlyApp.sign.in") : translate(lang, "components.auth.AuthPage.create.an.account")}</Link></p>}
+          {setup && !verification && <p className={styles.setupNote}>{register ? translate(lang, "components.auth.AuthPage.welcome.this.first.account.will.be.an.administrator") : <>{translate(lang, "components.auth.AuthPage.your.workspace.is.ready")}{" "}<Link href="/register">{translate(lang, "components.auth.AuthPage.create.the.first.administrator.account")}</Link></>}</p>}
           {verification ? <div className={styles.form} role="status">
-            <p className={styles.setupNote}><Check size={16} aria-hidden /> Votre compte est créé.</p>
+            <p className={styles.setupNote}><Check size={16} aria-hidden /> {" "}{translate(lang, "components.auth.AuthPage.your.account.has.been.created")}</p>
             {verification.sent
-              ? <p className={styles.intro}>Un e-mail de vérification vient d’être envoyé à <strong>{verification.email}</strong>. Cliquez sur le lien qu’il contient pour confirmer votre adresse : vous pourrez alors publier, commenter, réagir, évaluer et gagner des badges. Pensez à regarder dans vos indésirables.</p>
-              : <p className={styles.intro}>L’e-mail de vérification n’a pas pu être envoyé pour le moment. Une fois connecté, renvoyez-le depuis le bandeau d’accueil ou les paramètres du compte : la confirmation est nécessaire pour publier, commenter, réagir et évaluer.</p>}
-            <p className={styles.help}>En attendant, vous pouvez déjà explorer Axly, copier des prompts et écrire des brouillons.</p>
+              ? <p className={styles.intro}>{translate(lang, "components.auth.AuthPage.a.verification.email.has.just.been.sent.to")}{" "}<strong>{verification.email}</strong>{translate(lang, "components.auth.AuthPage.click.its.link.to.confirm.your.address.you")}</p>
+              : <p className={styles.intro}>{translate(lang, "components.auth.AuthPage.the.verification.email.could.not.be.sent.right")}</p>}
+            <p className={styles.help}>{translate(lang, "components.auth.AuthPage.meanwhile.you.can.already.explore.axly.copy.prompts")}</p>
             {error && <p role="alert" className={styles.error}>{error}</p>}
-            <button type="button" className={styles.submit} onClick={() => void continueToApp()} disabled={busy}>{busy ? <><Loader2 size={18} className={styles.spinner} /> Un instant…</> : <>Continuer vers Axly<ArrowRight size={18} /></>}</button>
+            <button type="button" className={styles.submit} onClick={() => void continueToApp()} disabled={busy}>{busy ? <><Loader2 size={18} className={styles.spinner} /> {" "}{translate(lang, "components.auth.AuthPage.just.a.moment")}</> : <>{translate(lang, "components.auth.AuthPage.continue.to.axly")}<ArrowRight size={18} /></>}</button>
           </div> : <form method="post" onSubmit={submit} className={styles.form}>
             <fieldset disabled={busy}>
-              {register && <div className={styles.field}><label htmlFor="auth-name">Nom complet</label><input id="auth-name" name="name" placeholder="Votre prénom et votre nom" required minLength={2} maxLength={80} autoComplete="name" /></div>}
-              <div className={styles.field}><label htmlFor="auth-email">Adresse e-mail</label><input id="auth-email" name="email" type="email" placeholder="vous@entreprise.com" required maxLength={254} autoComplete="username" autoCapitalize="none" spellCheck={false} value={email} onChange={event => setEmail(event.target.value)} /></div>
+              {register && <div className={styles.field}><label htmlFor="auth-name">{translate(lang, "AccountsView.full.name")}</label><input id="auth-name" name="name" placeholder={translate(lang, "components.auth.AuthPage.your.first.and.last.name")} required minLength={2} maxLength={80} autoComplete="name" /></div>}
+              <div className={styles.field}><label htmlFor="auth-email">{translate(lang, "AccountsView.email.address")}</label><input id="auth-email" name="email" type="email" placeholder={translate(lang, "components.auth.AuthPage.you.company.com")} required maxLength={254} autoComplete="username" autoCapitalize="none" spellCheck={false} value={email} onChange={event => setEmail(event.target.value)} /></div>
               <div className={styles.field}>
-                <label htmlFor="auth-password">Mot de passe</label>
-                <div className={styles.passwordField}><input id="auth-password" name="password" type={showPassword ? 'text' : 'password'} placeholder={register ? 'Choisissez un mot de passe' : 'Votre mot de passe'} required minLength={register && !accountCreated ? 12 : 1} maxLength={128} autoComplete={register ? 'new-password' : 'current-password'} aria-describedby={register ? 'password-help' : undefined} value={password} onChange={event => setPassword(event.target.value)} /><button type="button" aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></div>
-                {register && <p id="password-help" className={styles.help}>Au moins 12 caractères pour protéger vos idées.</p>}
+                <label htmlFor="auth-password">{translate(lang, "components.auth.AuthPage.password")}</label>
+                <div className={styles.passwordField}><input id="auth-password" name="password" type={showPassword ? 'text' : 'password'} placeholder={register ? translate(lang, "components.auth.AuthPage.choose.a.password") : translate(lang, "components.auth.AuthPage.your.password")} required minLength={register && !accountCreated ? 12 : 1} maxLength={128} autoComplete={register ? 'new-password' : 'current-password'} aria-describedby={register ? 'password-help' : undefined} value={password} onChange={event => setPassword(event.target.value)} /><button type="button" aria-label={showPassword ? translate(lang, "components.auth.AuthPage.hide.password") : translate(lang, "components.auth.AuthPage.show.password")} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></div>
+                {register && <p id="password-help" className={styles.help}>{translate(lang, "components.auth.AuthPage.at.least.12.characters.to.protect.your.ideas")}</p>}
               </div>
-              {!register && <label className={styles.remember}><input type="checkbox" name="remember" defaultChecked /><span>Rester connecté pendant 7 jours</span></label>}
-              {!register && <Link href="/forgot-password" className={styles.backLink}>Mot de passe oublié ?</Link>}
+              {!register && <label className={styles.remember}><input type="checkbox" name="remember" defaultChecked /><span>{translate(lang, "components.auth.AuthPage.remember.me.for.7.days")}</span></label>}
+              {!register && <Link href="/forgot-password" className={styles.backLink}>{translate(lang, "components.auth.AuthPage.forgot.password")}</Link>}
               {notice && <p role="status" className={styles.help}>{notice}</p>}
-              {devLogin && <p className={styles.help}>Mode dev : identifiants mémorisés dans ce navigateur après connexion. {savedDevLogin && <button type="button" onClick={clearDevLogin}>Effacer les identifiants mémorisés</button>}</p>}
-              {error && <p role="alert" className={styles.error}>{accountCreated ? 'Votre compte est créé. ' : ''}{error}</p>}
-              <button type="submit" className={styles.submit}>{busy ? <><Loader2 size={18} className={styles.spinner} /> Un instant…</> : <>{register && !accountCreated ? 'Créer mon compte' : 'Se connecter'}<ArrowRight size={18} /></>}</button>
+              {devLogin && <p className={styles.help}>{translate(lang, "components.auth.AuthPage.dev.mode.credentials.are.remembered.in.this.browser")}{" "}{savedDevLogin && <button type="button" onClick={clearDevLogin}>{translate(lang, "components.auth.AuthPage.clear.saved.credentials")}</button>}</p>}
+              {error && <p role="alert" className={styles.error}>{accountCreated ? translate(lang, "components.auth.AuthPage.your.account.has.been.created.481f06") : ''}{error}</p>}
+              <button type="submit" className={styles.submit}>{busy ? <><Loader2 size={18} className={styles.spinner} /> {" "}{translate(lang, "components.auth.AuthPage.just.a.moment")}</> : <>{register && !accountCreated ? translate(lang, "components.auth.AuthPage.create.my.account") : translate(lang, "AxlyApp.sign.in")}<ArrowRight size={18} /></>}</button>
             </fieldset>
           </form>}
-          <div className={styles.secure}><LockKeyhole size={14} /><span>Vos idées sont entre de bonnes mains.</span></div>
-          {register && <Link href="/login" className={styles.backLink}><ArrowLeft size={15} /> Retour à la connexion</Link>}
+          <div className={styles.secure}><LockKeyhole size={14} /><span>{translate(lang, "components.auth.AuthPage.your.ideas.are.in.good.hands")}</span></div>
+          {register && <Link href="/login" className={styles.backLink}><ArrowLeft size={15} /> {" "}{translate(lang, "components.auth.AccountRecoveryPage.back.to.sign.in")}</Link>}
         </div>
-        <footer className={styles.footer}><span>© {new Date().getUTCFullYear()} Axly</span><span>Un espace pour faire mieux, ensemble.</span></footer>
+        <footer className={styles.footer}><span>© {new Date().getUTCFullYear()} Axly</span><span>{translate(lang, "components.auth.AuthPage.a.space.to.do.better.together")}</span></footer>
       </div>
     </section>
     <Showcase slide={slide} onSlide={setSlide} />

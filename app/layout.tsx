@@ -1,3 +1,5 @@
+import { LangProvider } from '@/lib/i18n';
+import { translate } from '@/lib/translations';
 import type { ReactNode } from 'react';
 import './globals.css';
 import { AppFeatures } from '@/components/axly/AppFeatures';
@@ -8,11 +10,10 @@ import { LANG_COOKIE, resolveLanguage } from '@/lib/language';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = {
-  title: 'Axly — Where Prompts Connect',
-  description:
-    "Share your best AI prompts, discover hidden gems and climb the podium — your team's creative playground.",
-};
+export async function generateMetadata() {
+  const lang = resolveLanguage((await cookies()).get(LANG_COOKIE)?.value);
+  return { title: translate(lang, 'metadata.title'), description: translate(lang, 'metadata.description') };
+}
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const lang = resolveLanguage((await cookies()).get(LANG_COOKIE)?.value);
@@ -28,7 +29,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         />
       </head>
       <body suppressHydrationWarning>
-        <AppFeatures communityOnly={communityOnlyEnabled()}>{children}<ToastViewport /></AppFeatures>
+        <LangProvider initialLang={lang}><AppFeatures communityOnly={communityOnlyEnabled()}>{children}<ToastViewport /></AppFeatures></LangProvider>
       </body>
     </html>
   );

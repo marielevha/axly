@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   const auth = await requireAdmin(req);
   if ("response" in auth) return auth.response;
   const parsed = parseChallenge(((await req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>, auth.lang);
-  if ("error" in parsed) return bad(auth.lang, parsed.error!, parsed.error!);
+  if ("error" in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
   const [row] = await db
     .insert(challenges)
     .values({ ...parsed.value, status: "active", createdBy: auth.user.email })

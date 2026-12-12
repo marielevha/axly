@@ -1,3 +1,5 @@
+
+import { translate } from "@/lib/translations";
 import { and as _liveAnd } from 'drizzle-orm';
 import { liveContent as _liveContent } from '@/lib/live-content';
 import { promptAccessResponse } from '@/lib/prompt-access';
@@ -61,19 +63,19 @@ export async function POST(req: Request, { params }: Params) {
   const accessDenied = await promptAccessResponse(req, id);
   if (accessDenied) return accessDenied;
   const user = await getCurrentUser(req);
-  if (!user) return NextResponse.json({ error: errText(req, "Connectez-vous pour évaluer des prompts.", "Sign in to review prompts.") }, { status: 401 });
+  if (!user) return NextResponse.json({ error: errText(req, "prompts.id.reviews.sign.in.to.review.prompts") }, { status: 401 });
   const unverified = await requireVerifiedEmail(req, user.email, "review.create");
   if (unverified) return unverified;
 
   const [prompt] = await db.select().from(prompts).where(_liveAnd(_liveContent('prompts'), eq(prompts.id, id))).limit(1);
-  if (!prompt) return NextResponse.json({ error: errText(req, "Prompt introuvable.", "Prompt not found.") }, { status: 404 });
+  if (!prompt) return NextResponse.json({ error: errText(req, "prompts.id.copy.prompt.not.found") }, { status: 404 });
   if (prompt.authorEmail === user.email) {
-    return NextResponse.json({ error: errText(req, "Vous ne pouvez pas évaluer votre propre prompt.", "You cannot review your own prompt.") }, { status: 403 });
+    return NextResponse.json({ error: errText(req, "prompts.id.reviews.you.cannot.review.your.own.prompt") }, { status: 403 });
   }
   const b = (await req.json()) as ReviewBody;
   const rating = Number(b.rating);
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
-    return NextResponse.json({ error: errText(req, "La note doit être comprise entre 1 et 5 étoiles.", "Rating must be between 1 and 5 stars.") }, { status: 400 });
+    return NextResponse.json({ error: errText(req, "prompts.id.reviews.rating.must.be.between.1.and.5.stars") }, { status: 400 });
   }
   const comment = (b.comment ?? "").trim().slice(0, 600);
 
@@ -111,11 +113,9 @@ export async function POST(req: Request, { params }: Params) {
     await db.insert(notifications).values({
       userEmail: prompt.authorEmail,
       type: "review",
-      title: lang === "fr" ? `${user.name} a évalué votre prompt` : `${user.name} reviewed your prompt`,
+      title: translate(lang, "prompts.id.reviews.reviewed.your.prompt", { name: user.name }),
       body:
-        lang === "fr"
-          ? `${prompt.title} — ${rating}/5${comment ? ` : « ${comment.slice(0, 80)} »` : ""}`
-          : `${prompt.title} — ${rating}/5${comment ? `: “${comment.slice(0, 80)}”` : ""}`,
+        translate(lang, "prompts.id.reviews.5", { title: prompt.title, rating: rating, comment: { fr: comment ? ` : « ${comment.slice(0, 80)} »` : "", en: comment ? `: “${comment.slice(0, 80)}”` : "" } }),
       promptId: id,
     });
     // badges: the author may reach "Community Favorite", the reviewer "Knowledge Builder"
@@ -144,13 +144,9 @@ export async function POST(req: Request, { params }: Params) {
           userEmail: prompt.authorEmail,
           type: "top3",
           title:
-            lang === "fr"
-              ? "🎉 Top 3 ! Votre prompt monte sur le podium"
-              : "🎉 Top 3! Your prompt hit the podium",
+            translate(lang, "prompts.id.reviews.top.3.your.prompt.hit.the.podium"),
           body:
-            lang === "fr"
-              ? `${prompt.title} vient d'entrer dans le Top 3 du hub. Axly est fier de vous !`
-              : `${prompt.title} just entered the Top 3 of the hub. Axly is proud of you!`,
+            translate(lang, "prompts.id.reviews.just.entered.the.top.3.of.the.hub", { title: prompt.title }),
           promptId: id,
         });
         await db.insert(activities).values({

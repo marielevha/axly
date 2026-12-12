@@ -1,4 +1,6 @@
 "use client";
+import { translate } from "@/lib/translations";
+
 
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -94,9 +96,9 @@ export function ErrorNote({ children }: { children: ReactNode }) {
 }
 
 export const ACTION_LABELS: Record<string, { fr: string; en: string }> = {
-  awarded_auto: { fr: "Attribué automatiquement", en: "Awarded automatically" },
-  awarded_manual: { fr: "Attribué manuellement", en: "Awarded manually" },
-  revoked: { fr: "Retiré", en: "Revoked" },
-  restored: { fr: "Rétabli", en: "Restored" },
-  recomputed_revoked: { fr: "Retiré au recalcul", en: "Revoked on recompute" },
+  awarded_auto: { fr: translate('fr', "studio.shared.awarded.automatically"), en: translate('en', "studio.shared.awarded.automatically") },
+  awarded_manual: { fr: translate('fr', "studio.shared.awarded.manually"), en: translate('en', "studio.shared.awarded.manually") },
+  revoked: { fr: translate('fr', "studio.AssignmentsPanel.revoked"), en: translate('en', "studio.AssignmentsPanel.revoked") },
+  restored: { fr: translate('fr', "studio.shared.restored"), en: translate('en', "studio.shared.restored") },
+  recomputed_revoked: { fr: translate('fr', "studio.shared.revoked.on.recompute"), en: translate('en', "studio.shared.revoked.on.recompute") },
 };

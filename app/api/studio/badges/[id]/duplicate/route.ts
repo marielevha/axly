@@ -20,7 +20,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   const [src] = await db.select().from(badgeDefinitions).where(eq(badgeDefinitions.id, id)).limit(1);
   const [srcBadge] = await loadStudioBadges([id]);
-  if (!src || !srcBadge) return bad(auth.lang, "Badge introuvable.", "Badge not found.", 404);
+  if (!src || !srcBadge) return bad(auth.lang, "studio.BadgeEditor.badge.not.found", 404);
   const [srcDesign] = await db.select().from(badgeDesigns).where(eq(badgeDesigns.badgeId, id)).limit(1);
 
   const base = slugify(`${src.key}_copie`);

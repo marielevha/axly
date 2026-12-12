@@ -1,5 +1,8 @@
 # Axly en local
 
+Les traductions FR/EN sont centralisées dans `lib/translations/`. Le fonctionnement,
+l'ajout de clés et les contrôles automatiques sont décrits dans [I18N.md](I18N.md).
+
 La base PostgreSQL de développement est `axly_dev`. Le `.env` local doit cibler
 cette base dans `DATABASE_URL` ; la production conserve `axly` dans son propre
 `.env` sur le VPS. Les identifiants restent dans les fichiers non versionnés.

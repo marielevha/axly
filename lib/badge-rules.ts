@@ -1,3 +1,5 @@
+
+import { translate, type MessageKey, type MessageParams } from "@/lib/translations";
 // ---------------------------------------------------------------------------
 // Badge Studio — rule model shared by the browser (editor) and the server
 // (engine). Rules are plain JSON trees that are validated and INTERPRETED:
@@ -79,8 +81,8 @@ export interface MetricInfo {
 export const METRICS: MetricInfo[] = [
   {
     key: "prompts_published",
-    fr: "Prompts publiés",
-    en: "Published prompts",
+    fr: translate('fr', "badge.rules.published.prompts"),
+    en: translate('en', "badge.rules.published.prompts"),
     unitFr: "prompts publiés",
     unitEn: "published prompts",
     params: ["categoryId", "windowDays"],
@@ -89,8 +91,8 @@ export const METRICS: MetricInfo[] = [
   },
   {
     key: "prompts_min_rating",
-    fr: "Prompts bien notés",
-    en: "Well-rated prompts",
+    fr: translate('fr', "badge.rules.well.rated.prompts"),
+    en: translate('en', "badge.rules.well.rated.prompts"),
     unitFr: "prompts bien notés",
     unitEn: "well-rated prompts",
     params: ["minRating", "minReviews", "categoryId"],
@@ -99,8 +101,8 @@ export const METRICS: MetricInfo[] = [
   },
   {
     key: "avg_rating",
-    fr: "Note moyenne reçue",
-    en: "Average rating received",
+    fr: translate('fr', "badge.rules.average.rating.received"),
+    en: translate('en', "badge.rules.average.rating.received"),
     unitFr: "de note moyenne",
     unitEn: "average rating",
     params: ["minReviews"],
@@ -111,8 +113,8 @@ export const METRICS: MetricInfo[] = [
   },
   {
     key: "reviews_received",
-    fr: "Avis reçus",
-    en: "Reviews received",
+    fr: translate('fr', "badge.rules.reviews.received"),
+    en: translate('en', "badge.rules.reviews.received"),
     unitFr: "avis reçus",
     unitEn: "reviews received",
     params: ["windowDays"],
@@ -121,8 +123,8 @@ export const METRICS: MetricInfo[] = [
   },
   {
     key: "comments_written",
-    fr: "Commentaires constructifs",
-    en: "Constructive comments",
+    fr: translate('fr', "badge.rules.constructive.comments"),
+    en: translate('en', "badge.rules.constructive.comments"),
     unitFr: "commentaires constructifs",
     unitEn: "constructive comments",
     params: ["windowDays"],
@@ -131,8 +133,8 @@ export const METRICS: MetricInfo[] = [
   },
   {
     key: "reviews_given",
-    fr: "Avis donnés",
-    en: "Reviews given",
+    fr: translate('fr', "badge.rules.reviews.given"),
+    en: translate('en', "badge.rules.reviews.given"),
     unitFr: "avis donnés",
     unitEn: "reviews given",
     params: ["windowDays"],
@@ -141,8 +143,8 @@ export const METRICS: MetricInfo[] = [
   },
   {
     key: "feedback_given",
-    fr: "Retours donnés (avis + commentaires)",
-    en: "Feedback given (reviews + comments)",
+    fr: translate('fr', "badge.rules.feedback.given.reviews.comments"),
+    en: translate('en', "badge.rules.feedback.given.reviews.comments"),
     unitFr: "retours donnés",
     unitEn: "pieces of feedback",
     params: ["windowDays"],
@@ -151,8 +153,8 @@ export const METRICS: MetricInfo[] = [
   },
   {
     key: "copies_received",
-    fr: "Copies reçues",
-    en: "Copies received",
+    fr: translate('fr', "badge.rules.copies.received"),
+    en: translate('en', "badge.rules.copies.received"),
     unitFr: "copies reçues",
     unitEn: "copies received",
     params: ["windowDays"],
@@ -161,8 +163,8 @@ export const METRICS: MetricInfo[] = [
   },
   {
     key: "favorites_received",
-    fr: "Favoris reçus",
-    en: "Favorites received",
+    fr: translate('fr', "badge.rules.favorites.received"),
+    en: translate('en', "badge.rules.favorites.received"),
     unitFr: "favoris reçus",
     unitEn: "favorites received",
     params: ["windowDays"],
@@ -171,8 +173,8 @@ export const METRICS: MetricInfo[] = [
   },
   {
     key: "top3_prompts",
-    fr: "Prompts entrés dans le Top 3",
-    en: "Prompts that reached the Top 3",
+    fr: translate('fr', "badge.rules.prompts.that.reached.the.top.3"),
+    en: translate('en', "badge.rules.prompts.that.reached.the.top.3"),
     unitFr: "prompts au Top 3",
     unitEn: "Top 3 prompts",
     params: ["windowDays"],
@@ -181,8 +183,8 @@ export const METRICS: MetricInfo[] = [
   },
   {
     key: "active_days",
-    fr: "Jours d'activité",
-    en: "Active days",
+    fr: translate('fr', "badge.rules.active.days"),
+    en: translate('en', "badge.rules.active.days"),
     unitFr: "jours d'activité",
     unitEn: "active days",
     params: ["windowDays"],
@@ -191,8 +193,8 @@ export const METRICS: MetricInfo[] = [
   },
   {
     key: "category_prompts",
-    fr: "Prompts publiés dans une catégorie",
-    en: "Published prompts in a category",
+    fr: translate('fr', "badge.rules.published.prompts.in.a.category"),
+    en: translate('en', "badge.rules.published.prompts.in.a.category"),
     unitFr: "prompts dans la catégorie",
     unitEn: "prompts in the category",
     params: ["categoryId", "windowDays"],
@@ -202,8 +204,8 @@ export const METRICS: MetricInfo[] = [
   },
   {
     key: "challenge_participations",
-    fr: "Participations aux défis",
-    en: "Challenge entries",
+    fr: translate('fr', "badge.rules.challenge.entries"),
+    en: translate('en', "badge.rules.challenge.entries"),
     unitFr: "défis relevés",
     unitEn: "challenges entered",
     params: ["challengeId"],
@@ -212,8 +214,8 @@ export const METRICS: MetricInfo[] = [
   },
   {
     key: "best_launch_copies",
-    fr: "Copies d'un prompt dès son lancement",
-    en: "Copies of a prompt right after launch",
+    fr: translate('fr', "badge.rules.copies.of.a.prompt.right.after.launch"),
+    en: translate('en', "badge.rules.copies.of.a.prompt.right.after.launch"),
     unitFr: "copies au lancement",
     unitEn: "launch copies",
     params: ["days"],
@@ -228,21 +230,21 @@ export const METRIC_MAP: Record<MetricKey, MetricInfo> = Object.fromEntries(METR
 >;
 
 export const OPERATOR_LABELS: Record<Operator, { fr: string; en: string; symbol: string }> = {
-  gte: { fr: "supérieur ou égal à", en: "greater than or equal to", symbol: "≥" },
-  gt: { fr: "supérieur à", en: "greater than", symbol: ">" },
-  eq: { fr: "égal à", en: "equal to", symbol: "=" },
-  lt: { fr: "inférieur à", en: "less than", symbol: "<" },
-  between: { fr: "entre", en: "between", symbol: "↔" },
-  at_least_once: { fr: "au moins une fois", en: "at least once", symbol: "≥ 1" },
+  gte: { fr: translate('fr', "badge.rules.greater.than.or.equal.to"), en: translate('en', "badge.rules.greater.than.or.equal.to"), symbol: "≥" },
+  gt: { fr: translate('fr', "badge.rules.greater.than"), en: translate('en', "badge.rules.greater.than"), symbol: ">" },
+  eq: { fr: translate('fr', "badge.rules.equal.to"), en: translate('en', "badge.rules.equal.to"), symbol: "=" },
+  lt: { fr: translate('fr', "badge.rules.less.than"), en: translate('en', "badge.rules.less.than"), symbol: "<" },
+  between: { fr: translate('fr', "badge.rules.between"), en: translate('en', "badge.rules.between"), symbol: "↔" },
+  at_least_once: { fr: translate('fr', "badge.rules.at.least.once"), en: translate('en', "badge.rules.at.least.once"), symbol: "≥ 1" },
 };
 
 export const PARAM_LABELS: Record<ParamKey, { fr: string; en: string }> = {
-  categoryId: { fr: "Catégorie", en: "Category" },
-  challengeId: { fr: "Défi", en: "Challenge" },
-  windowDays: { fr: "Sur les N derniers jours", en: "Over the last N days" },
-  minRating: { fr: "Note minimum", en: "Minimum rating" },
-  minReviews: { fr: "Avis minimum", en: "Minimum reviews" },
-  days: { fr: "Jours après publication", en: "Days after publication" },
+  categoryId: { fr: translate('fr', "BadgeCollection.category"), en: translate('en', "BadgeCollection.category") },
+  challengeId: { fr: translate('fr', "badge.rules.challenge"), en: translate('en', "badge.rules.challenge") },
+  windowDays: { fr: translate('fr', "badge.rules.over.the.last.n.days"), en: translate('en', "badge.rules.over.the.last.n.days") },
+  minRating: { fr: translate('fr', "badge.rules.minimum.rating"), en: translate('en', "badge.rules.minimum.rating") },
+  minReviews: { fr: translate('fr', "badge.rules.minimum.reviews"), en: translate('en', "badge.rules.minimum.reviews") },
+  days: { fr: translate('fr', "badge.rules.days.after.publication"), en: translate('en', "badge.rules.days.after.publication") },
 };
 
 export const PARAM_DEFAULTS: Partial<Record<ParamKey, number>> = { minRating: 4, minReviews: 3, days: 7 };
@@ -254,30 +256,30 @@ export const PARAM_DEFAULTS: Partial<Record<ParamKey, number>> = { minRating: 4,
 export const RARITIES = ["common", "rare", "epic", "legendary"] as const;
 export type Rarity = (typeof RARITIES)[number];
 export const RARITY_META: Record<Rarity, { fr: string; en: string; color: string }> = {
-  common: { fr: "Commun", en: "Common", color: "#7C8B96" },
-  rare: { fr: "Rare", en: "Rare", color: "#2B7FB8" },
-  epic: { fr: "Épique", en: "Epic", color: "#9B5DE5" },
-  legendary: { fr: "Légendaire", en: "Legendary", color: "#E0A800" },
+  common: { fr: translate('fr', "badge.rules.common"), en: translate('en', "badge.rules.common"), color: "#7C8B96" },
+  rare: { fr: translate('fr', "badge.rules.rare"), en: translate('en', "badge.rules.rare"), color: "#2B7FB8" },
+  epic: { fr: translate('fr', "badge.rules.epic"), en: translate('en', "badge.rules.epic"), color: "#9B5DE5" },
+  legendary: { fr: translate('fr', "badge.rules.legendary"), en: translate('en', "badge.rules.legendary"), color: "#E0A800" },
 };
 
 export const BADGE_CATEGORIES = ["contribution", "popularity", "collaboration", "quality", "ranking", "event"] as const;
 export type BadgeCategory = (typeof BADGE_CATEGORIES)[number];
 export const BADGE_CATEGORY_LABELS: Record<BadgeCategory, { fr: string; en: string }> = {
-  contribution: { fr: "Contribution", en: "Contribution" },
-  popularity: { fr: "Popularité", en: "Popularity" },
-  collaboration: { fr: "Collaboration", en: "Collaboration" },
-  quality: { fr: "Qualité", en: "Quality" },
-  ranking: { fr: "Classement", en: "Ranking" },
-  event: { fr: "Événement", en: "Event" },
+  contribution: { fr: translate('fr', "badge.rules.contribution"), en: translate('en', "badge.rules.contribution") },
+  popularity: { fr: translate('fr', "badge.rules.popularity"), en: translate('en', "badge.rules.popularity") },
+  collaboration: { fr: translate('fr', "badge.rules.collaboration"), en: translate('en', "badge.rules.collaboration") },
+  quality: { fr: translate('fr', "badge.rules.quality"), en: translate('en', "badge.rules.quality") },
+  ranking: { fr: translate('fr', "badge.rules.ranking"), en: translate('en', "badge.rules.ranking") },
+  event: { fr: translate('fr', "badge.rules.event"), en: translate('en', "badge.rules.event") },
 };
 
 export const BADGE_STATUSES = ["draft", "active", "suspended", "archived"] as const;
 export type BadgeStatus = (typeof BADGE_STATUSES)[number];
 export const BADGE_STATUS_LABELS: Record<BadgeStatus, { fr: string; en: string }> = {
-  draft: { fr: "Brouillon", en: "Draft" },
-  active: { fr: "Actif", en: "Active" },
-  suspended: { fr: "Suspendu", en: "Suspended" },
-  archived: { fr: "Archivé", en: "Archived" },
+  draft: { fr: translate('fr', "PromptEditor.draft"), en: translate('en', "PromptEditor.draft") },
+  active: { fr: translate('fr', "AccountsView.active.54e81f"), en: translate('en', "AccountsView.active.54e81f") },
+  suspended: { fr: translate('fr', "AccountsView.suspended.0edb2a"), en: translate('en', "AccountsView.suspended.0edb2a") },
+  archived: { fr: translate('fr', "studio.ChallengesPanel.archived"), en: translate('en', "studio.ChallengesPanel.archived") },
 };
 
 export const SHAPES = ["circle", "hexagon", "shield", "medal"] as const;
@@ -411,49 +413,49 @@ function num(v: unknown): number | null {
  */
 export function parseRuleTree(input: unknown, lang: Lang = "fr"): { tree: RuleGroup | null; errors: string[] } {
   const errors: string[] = [];
-  const t = (fr: string, en: string) => (lang === "fr" ? fr : en);
+  const t = (key: MessageKey, params?: MessageParams) => translate(lang, key, params);
   let count = 0;
 
   function walk(node: unknown, depth: number): RuleNode | null {
     if (!node || typeof node !== "object") {
-      errors.push(t("Élément de règle invalide.", "Invalid rule element."));
+      errors.push(t("badge.rules.invalid.rule.element"));
       return null;
     }
     const n = node as Record<string, unknown>;
     const id = typeof n.id === "string" && n.id.length <= 64 ? n.id : newNodeId();
     if (n.type === "group") {
       if (depth > MAX_DEPTH) {
-        errors.push(t(`Pas plus de ${MAX_DEPTH} niveaux de groupes.`, `No more than ${MAX_DEPTH} group levels.`));
+        errors.push(t("badge.rules.no.more.than.group.levels", { MAX_DEPTH: MAX_DEPTH }));
         return null;
       }
       const op = n.op === "OR" ? "OR" : "AND";
       const rawChildren = Array.isArray(n.children) ? n.children : [];
       const children = rawChildren.map((c) => walk(c, depth + 1)).filter((c): c is RuleNode => c !== null);
-      if (children.length === 0) errors.push(t("Un groupe ne peut pas être vide.", "A group cannot be empty."));
+      if (children.length === 0) errors.push(t("badge.rules.a.group.cannot.be.empty"));
       return { type: "group", id, op, children };
     }
     if (n.type === "condition") {
       count += 1;
       const metric = n.metric as MetricKey;
       if (!METRIC_KEYS.includes(metric)) {
-        errors.push(t("Indicateur inconnu.", "Unknown metric."));
+        errors.push(t("badge.rules.unknown.metric"));
         return null;
       }
       const operator = n.operator as Operator;
       if (!OPERATORS.includes(operator)) {
-        errors.push(t("Opérateur inconnu.", "Unknown operator."));
+        errors.push(t("badge.rules.unknown.operator"));
         return null;
       }
       const value = num(n.value) ?? (operator === "at_least_once" ? 1 : null);
       if (value === null || value < 0) {
-        errors.push(t(`Valeur invalide pour « ${METRIC_MAP[metric].fr} ».`, `Invalid value for "${METRIC_MAP[metric].en}".`));
+        errors.push(t("badge.rules.invalid.value.for", { metric: { fr: METRIC_MAP[metric].fr, en: METRIC_MAP[metric].en } }));
         return null;
       }
       let value2: number | null = null;
       if (operator === "between") {
         value2 = num(n.value2);
         if (value2 === null || value2 < 0) {
-          errors.push(t("« Entre » demande deux valeurs.", "\"Between\" needs two values."));
+          errors.push(t("badge.rules.between.needs.two.values"));
           return null;
         }
       }
@@ -470,17 +472,17 @@ export function parseRuleTree(input: unknown, lang: Lang = "fr"): { tree: RuleGr
         }
       }
       for (const req of info.required ?? []) {
-        if (!params[req]) errors.push(t(`« ${info.fr} » : ${PARAM_LABELS[req].fr.toLowerCase()} obligatoire.`, `"${info.en}": ${PARAM_LABELS[req].en.toLowerCase()} required.`));
+        if (!params[req]) errors.push(t("badge.rules.required", { metric: { fr: info.fr, en: info.en }, field: { fr: PARAM_LABELS[req].fr.toLowerCase(), en: PARAM_LABELS[req].en.toLowerCase() } }));
       }
       return { type: "condition", id, metric, operator, value, value2, params };
     }
-    errors.push(t("Élément de règle inconnu.", "Unknown rule element."));
+    errors.push(t("badge.rules.unknown.rule.element"));
     return null;
   }
 
   const root = walk(input, 1);
-  if (count > MAX_CONDITIONS) errors.push(t(`Pas plus de ${MAX_CONDITIONS} conditions.`, `No more than ${MAX_CONDITIONS} conditions.`));
-  if (count === 0) errors.push(t("Ajoutez au moins une condition.", "Add at least one condition."));
+  if (count > MAX_CONDITIONS) errors.push(t("badge.rules.no.more.than.conditions", { MAX_CONDITIONS: MAX_CONDITIONS }));
+  if (count === 0) errors.push(t("badge.rules.add.at.least.one.condition"));
   if (!root || root.type !== "group") return { tree: null, errors: errors.length ? errors : ["Invalid rule."] };
   return { tree: root, errors };
 }
@@ -589,34 +591,34 @@ export function describeCondition(c: RuleCondition, lang: Lang, names: NameLooku
   const label = lang === "fr" ? info.fr : info.en;
   const fmt = (n: number) => (info.decimals ? n.toFixed(1) : String(n));
   let cmp: string;
-  if (c.operator === "at_least_once") cmp = lang === "fr" ? "au moins une fois" : "at least once";
+  if (c.operator === "at_least_once") cmp = translate(lang, "badge.rules.at.least.once");
   else if (c.operator === "between")
-    cmp = lang === "fr" ? `entre ${fmt(c.value)} et ${fmt(c.value2 ?? c.value)}` : `between ${fmt(c.value)} and ${fmt(c.value2 ?? c.value)}`;
+    cmp = translate(lang, "badge.rules.between.and", { value: fmt(c.value), value2: fmt(c.value2 ?? c.value) });
   else cmp = `${OPERATOR_LABELS[c.operator].symbol} ${fmt(c.value)}`;
   const extras: string[] = [];
   const p = c.params ?? {};
-  if (p.categoryId) extras.push(`${lang === "fr" ? "catégorie" : "category"} « ${names.categories?.[p.categoryId] ?? "?"} »`);
-  if (p.challengeId) extras.push(`${lang === "fr" ? "défi" : "challenge"} « ${names.challenges?.[p.challengeId] ?? "?"} »`);
+  if (p.categoryId) extras.push(`${translate(lang, "badge.rules.category")} « ${names.categories?.[p.categoryId] ?? "?"} »`);
+  if (p.challengeId) extras.push(`${translate(lang, "badge.rules.challenge.2b4429")} « ${names.challenges?.[p.challengeId] ?? "?"} »`);
   if (c.metric === "prompts_min_rating" || c.metric === "avg_rating") {
     if (c.metric === "prompts_min_rating")
-      extras.push(`${lang === "fr" ? "note" : "rating"} ≥ ${p.minRating ?? PARAM_DEFAULTS.minRating}`);
-    extras.push(`${p.minReviews ?? PARAM_DEFAULTS.minReviews} ${lang === "fr" ? "avis min." : "reviews min."}`);
+      extras.push(`${translate(lang, "badge.rules.rating")} ≥ ${p.minRating ?? PARAM_DEFAULTS.minRating}`);
+    extras.push(`${p.minReviews ?? PARAM_DEFAULTS.minReviews} ${translate(lang, "badge.rules.reviews.min")}`);
   }
-  if (c.metric === "best_launch_copies") extras.push(`${p.days ?? PARAM_DEFAULTS.days} ${lang === "fr" ? "jours" : "days"}`);
-  if (p.windowDays) extras.push(lang === "fr" ? `sur ${p.windowDays} jours` : `over ${p.windowDays} days`);
+  if (c.metric === "best_launch_copies") extras.push(`${p.days ?? PARAM_DEFAULTS.days} ${translate(lang, "badge.rules.days")}`);
+  if (p.windowDays) extras.push(translate(lang, "badge.rules.over.days", { windowDays: p.windowDays }));
   return `${label} ${cmp}${extras.length ? ` (${extras.join(", ")})` : ""}`;
 }
 
 export function describeTree(tree: RuleNode, lang: Lang, names: NameLookup = {}): string[] {
   if (tree.type === "condition") return [describeCondition(tree, lang, names)];
   if (tree.children.length === 1) return describeTree(tree.children[0], lang, names);
-  const joiner = tree.op === "AND" ? (lang === "fr" ? " ET " : " AND ") : lang === "fr" ? " OU " : " OR ";
+  const joiner = tree.op === "AND" ? (translate(lang, "badge.rules.and")) : translate(lang, "badge.rules.or");
   if (tree.op === "AND") {
     return tree.children.flatMap((c) =>
-      c.type === "group" ? [`(${describeTree(c, lang, names).join(c.op === "AND" ? joiner : lang === "fr" ? " OU " : " OR ")})`] : describeTree(c, lang, names),
+      c.type === "group" ? [`(${describeTree(c, lang, names).join(c.op === "AND" ? joiner : translate(lang, "badge.rules.or"))})`] : describeTree(c, lang, names),
     );
   }
-  return [tree.children.map((c) => describeTree(c, lang, names).join(lang === "fr" ? " et " : " and ")).join(joiner)];
+  return [tree.children.map((c) => describeTree(c, lang, names).join(translate(lang, "badge.rules.and.02b3c4"))).join(joiner)];
 }
 
 // ---------------------------------------------------------------------------
@@ -625,20 +627,20 @@ export function describeTree(tree: RuleNode, lang: Lang, names: NameLookup = {})
 
 export function analyzeTree(tree: RuleGroup, lang: Lang): string[] {
   const issues: string[] = [];
-  const t = (fr: string, en: string) => (lang === "fr" ? fr : en);
+  const t = (key: MessageKey, params?: MessageParams) => translate(lang, key, params);
   for (const c of listConditions(tree)) {
     const info = METRIC_MAP[c.metric];
     const name = lang === "fr" ? info.fr : info.en;
     if (c.operator === "between" && (c.value2 ?? 0) < c.value)
-      issues.push(t(`« ${name} » : le minimum est supérieur au maximum.`, `"${name}": the minimum is greater than the maximum.`));
+      issues.push(t("badge.rules.the.minimum.is.greater.than.the.maximum", { name: name }));
     if (info.max !== undefined && (c.value > info.max || (c.value2 ?? 0) > info.max))
-      issues.push(t(`« ${name} » : une valeur supérieure à ${info.max} est impossible.`, `"${name}": a value above ${info.max} is impossible.`));
+      issues.push(t("badge.rules.a.value.above.is.impossible", { name: name, max: info.max }));
     if (info.max !== undefined && c.operator === "gt" && c.value >= info.max)
-      issues.push(t(`« ${name} » : impossible d'être strictement au-dessus de ${info.max}.`, `"${name}": cannot be strictly above ${info.max}.`));
+      issues.push(t("badge.rules.cannot.be.strictly.above", { name: name, max: info.max }));
     if (c.operator === "lt" && c.value <= 0)
-      issues.push(t(`« ${name} » : « inférieur à 0 » ne peut jamais être vrai.`, `"${name}": "less than 0" can never be true.`));
+      issues.push(t("badge.rules.less.than.0.can.never.be.true", { name: name }));
     if (!info.decimals && c.operator === "eq" && !Number.isInteger(c.value))
-      issues.push(t(`« ${name} » : un nombre entier est attendu.`, `"${name}": a whole number is expected.`));
+      issues.push(t("badge.rules.a.whole.number.is.expected", { name: name }));
   }
   // contradictory intervals inside AND groups
   function walk(g: RuleGroup) {
@@ -664,10 +666,7 @@ export function analyzeTree(tree: RuleGroup, lang: Lang): string[] {
         if (cur.lo > cur.hi) {
           const info = METRIC_MAP[c.metric];
           issues.push(
-            t(
-              `Conditions contradictoires sur « ${info.fr} » : aucun membre ne peut les remplir en même temps.`,
-              `Contradictory conditions on "${info.en}": no member can meet them at the same time.`,
-            ),
+            t("badge.rules.contradictory.conditions.on.no.member.can.meet.them", { metric: { fr: info.fr, en: info.en } }),
           );
         }
       }

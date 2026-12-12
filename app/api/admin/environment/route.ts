@@ -1,3 +1,5 @@
+
+import { translate } from "@/lib/translations";
 import { NextResponse } from 'next/server';
 import { mailAdmin, MailAdminError } from '@/lib/mail-admin';
 import { EnvironmentError, validateEnvironmentChanges } from '@/lib/admin-environment';
@@ -15,14 +17,14 @@ function failure(req: Request, error: unknown) {
   const status = error instanceof MailAdminError || error instanceof EnvironmentError || error instanceof MailRequestError ? error.status : 503;
   const code = error instanceof EnvironmentError ? error.code : status === 401 ? 'authentication' : status === 403 ? 'forbidden' : 'unavailable';
   const messages: Record<string, [string, string]> = {
-    authentication: ['Connexion requise.', 'Sign-in required.'], forbidden: ['Accès administrateur global ou origine refusée.', 'Global administrator access required or origin refused.'],
-    invalid: ['Une valeur est invalide ou ce réglage est protégé.', 'A value is invalid or this setting is protected.'],
-    password: ['Mot de passe administrateur incorrect.', 'Incorrect administrator password.'],
-    exists: ['Cette variable existe déjà. Modifiez-la dans la liste.', 'This variable already exists. Edit it in the list.'],
-    conflict: ['La configuration a changé ou une sauvegarde est en cours. Actualisez avant de réessayer.', 'Configuration changed or another save is in progress. Refresh before trying again.'],
-    readonly: ['Enregistrement impossible. Vérifiez les droits du fichier .env et de son dossier. Un montage Docker en lecture seule doit être adapté.', 'Unable to save. Check permissions for .env and its directory. A read-only Docker mount must be adjusted.'],
-    limited: ['Trop de tentatives. Réessayez dans quinze minutes.', 'Too many attempts. Try again in fifteen minutes.'],
-    unavailable: ['Configuration indisponible. Réessayez.', 'Configuration unavailable. Try again.'],
+    authentication: [translate('fr', "studio.sign.in.required"), translate('en', "studio.sign.in.required")], forbidden: [translate('fr', "app.api.admin.environment.route.global.administrator.access.required.or.origin.refused"), translate('en', "app.api.admin.environment.route.global.administrator.access.required.or.origin.refused")],
+    invalid: [translate('fr', "app.api.admin.environment.route.a.value.is.invalid.or.this.setting.is"), translate('en', "app.api.admin.environment.route.a.value.is.invalid.or.this.setting.is")],
+    password: [translate('fr', "app.api.admin.environment.route.incorrect.administrator.password"), translate('en', "app.api.admin.environment.route.incorrect.administrator.password")],
+    exists: [translate('fr', "EnvironmentPanel.this.variable.already.exists.edit.it.in.the"), translate('en', "EnvironmentPanel.this.variable.already.exists.edit.it.in.the")],
+    conflict: [translate('fr', "app.api.admin.environment.route.configuration.changed.or.another.save.is.in.progress"), translate('en', "app.api.admin.environment.route.configuration.changed.or.another.save.is.in.progress")],
+    readonly: [translate('fr', "app.api.admin.environment.route.unable.to.save.check.permissions.for.env.and"), translate('en', "app.api.admin.environment.route.unable.to.save.check.permissions.for.env.and")],
+    limited: [translate('fr', "app.api.admin.environment.route.too.many.attempts.try.again.in.fifteen.minutes"), translate('en', "app.api.admin.environment.route.too.many.attempts.try.again.in.fifteen.minutes")],
+    unavailable: [translate('fr', "app.api.admin.environment.route.configuration.unavailable.try.again"), translate('en', "app.api.admin.environment.route.configuration.unavailable.try.again")],
   };
   return NextResponse.json({ error: (messages[code] ?? messages.unavailable)[getRequestLang(req) === 'fr' ? 0 : 1] }, { status, headers });
 }

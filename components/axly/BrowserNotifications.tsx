@@ -178,11 +178,8 @@ export function BrowserNotificationToggle({ className }: { className?: string })
       if (result === "granted") {
         save(true);
         try {
-          new window.Notification(t("Notifications activées", "Notifications enabled"), {
-            body: t(
-              "Vous serez prévenu ici quand l'onglet Axly est en arrière-plan.",
-              "You'll be alerted here while the Axly tab is in the background.",
-            ),
+          new window.Notification(t("BrowserNotifications.notifications.enabled"), {
+            body: t("BrowserNotifications.you.ll.be.alerted.here.while.the.axly"),
             icon: "/axly-notif.svg",
             tag: "axly-enabled",
           });
@@ -202,7 +199,7 @@ export function BrowserNotificationToggle({ className }: { className?: string })
   if (permission === "unsupported") {
     return (
       <p className={cn("px-4 py-2.5 text-[11px] text-subtle", className)}>
-        {t("Votre navigateur ne prend pas en charge les notifications.", "Your browser does not support notifications.")}
+        {t("BrowserNotifications.your.browser.does.not.support.notifications")}
       </p>
     );
   }
@@ -215,13 +212,13 @@ export function BrowserNotificationToggle({ className }: { className?: string })
         <span className="flex min-w-0 items-center gap-2 text-[12px] text-ink">
           {active ? <BellRing size={14} className="shrink-0 text-brand" /> : <BellOff size={14} className="shrink-0 text-subtle" />}
           <span className="leading-snug">
-            {t("Notifications du navigateur", "Browser notifications")}
+            {t("BrowserNotifications.browser.notifications")}
             <span className="block text-[11px] text-subtle">
               {active
-                ? t("Activées — même quand l'onglet est en arrière-plan", "On — even when the tab is in the background")
+                ? t("BrowserNotifications.on.even.when.the.tab.is.in.the")
                 : permission === "denied"
-                  ? t("Bloquées dans les réglages du navigateur", "Blocked in your browser settings")
-                  : t("Désactivées", "Off")}
+                  ? t("BrowserNotifications.blocked.in.your.browser.settings")
+                  : t("BrowserNotifications.off")}
             </span>
           </span>
         </span>
@@ -236,7 +233,7 @@ export function BrowserNotificationToggle({ className }: { className?: string })
               "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-wait",
               active ? "bg-brand" : "bg-line",
             )}
-            aria-label={t("Notifications du navigateur", "Browser notifications")}
+            aria-label={t("BrowserNotifications.browser.notifications")}
           >
             {busy ? (
               <Loader2 size={12} className="mx-auto animate-spin text-white" />
@@ -253,10 +250,7 @@ export function BrowserNotificationToggle({ className }: { className?: string })
       </div>
       {(permission === "denied" || blockedHint) && (
         <p className="mt-1.5 text-[11px] leading-snug text-subtle">
-          {t(
-            "Autorisez les notifications pour ce site via l'icône à gauche de la barre d'adresse, puis réessayez. Dans l'aperçu intégré, ouvrez l'app dans un nouvel onglet.",
-            "Allow notifications for this site from the icon left of the address bar, then try again. In the embedded preview, open the app in a new tab.",
-          )}
+          {t("BrowserNotifications.allow.notifications.for.this.site.from.the.icon")}
         </p>
       )}
     </div>

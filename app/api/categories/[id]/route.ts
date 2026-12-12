@@ -20,9 +20,9 @@ function slugify(name: string): string {
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   await ensureSeeded();
   const user = await getCurrentUser(req);
-  if (!user) return NextResponse.json({ error: errText(req, "Connexion requise.", "Sign in required.") }, { status: 401 });
+  if (!user) return NextResponse.json({ error: errText(req, "ai.models.sign.in.required") }, { status: 401 });
   if (!roleAtLeast(await getRole(req), "Administrateur")) {
-    return NextResponse.json({ error: errText(req, "Seuls les administrateurs peuvent gérer les catégories.", "Only administrators can manage categories.") }, { status: 403 });
+    return NextResponse.json({ error: errText(req, "categories.id.only.administrators.can.manage.categories") }, { status: 403 });
   }
 
   const { id } = await params;
@@ -30,15 +30,15 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: errText(req, "Requête invalide.", "Invalid request.") }, { status: 400 });
+    return NextResponse.json({ error: errText(req, "ai.models.invalid.request") }, { status: 400 });
   }
 
   const name = (body.name ?? "").trim();
   if (!name) {
-    return NextResponse.json({ error: errText(req, "Le nom est obligatoire.", "Name is required.") }, { status: 400 });
+    return NextResponse.json({ error: errText(req, "categories.id.name.is.required") }, { status: 400 });
   }
   if (name.length > 60) {
-    return NextResponse.json({ error: errText(req, "Le nom est trop long (60 caractères max).", "Name is too long (60 characters max).") }, { status: 400 });
+    return NextResponse.json({ error: errText(req, "ai.models.name.is.too.long.60.characters.max") }, { status: 400 });
   }
 
   const slug = slugify(name);
@@ -47,7 +47,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     .from(categories)
     .where(and(eq(categories.slug, slug), ne(categories.id, id)));
   if (clash.length > 0) {
-    return NextResponse.json({ error: errText(req, "Une autre catégorie porte déjà ce nom.", "Another category already uses this name.") }, { status: 409 });
+    return NextResponse.json({ error: errText(req, "categories.id.another.category.already.uses.this.name") }, { status: 409 });
   }
 
   const [updated] = await db
@@ -56,7 +56,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     .where(eq(categories.id, id))
     .returning();
   if (!updated) {
-    return NextResponse.json({ error: errText(req, "Catégorie introuvable.", "Category not found.") }, { status: 404 });
+    return NextResponse.json({ error: errText(req, "categories.id.category.not.found") }, { status: 404 });
   }
 
   return NextResponse.json({ category: { id: updated.id, name: updated.name, slug: updated.slug } });
@@ -65,9 +65,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   await ensureSeeded();
   const user = await getCurrentUser(req);
-  if (!user) return NextResponse.json({ error: errText(req, "Connexion requise.", "Sign in required.") }, { status: 401 });
+  if (!user) return NextResponse.json({ error: errText(req, "ai.models.sign.in.required") }, { status: 401 });
   if (!roleAtLeast(await getRole(req), "Administrateur")) {
-    return NextResponse.json({ error: errText(req, "Seuls les administrateurs peuvent gérer les catégories.", "Only administrators can manage categories.") }, { status: 403 });
+    return NextResponse.json({ error: errText(req, "categories.id.only.administrators.can.manage.categories") }, { status: 403 });
   }
 
   const { id } = await params;
@@ -76,11 +76,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   if (used > 0) {
     return NextResponse.json(
       {
-        error: errText(
-          req,
-          "Des prompts utilisent encore cette catégorie. Déplacez-les d'abord.",
-          "Prompts still use this category. Move them first.",
-        ),
+        error: errText(req, "categories.id.prompts.still.use.this.category.move.them.first"),
       },
       { status: 409 },
     );
@@ -88,7 +84,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
 
   const [deleted] = await db.delete(categories).where(eq(categories.id, id)).returning();
   if (!deleted) {
-    return NextResponse.json({ error: errText(req, "Catégorie introuvable.", "Category not found.") }, { status: 404 });
+    return NextResponse.json({ error: errText(req, "categories.id.category.not.found") }, { status: 404 });
   }
 
   return NextResponse.json({ ok: true });

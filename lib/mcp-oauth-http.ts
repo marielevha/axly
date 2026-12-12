@@ -1,3 +1,5 @@
+
+import { translate } from "@/lib/translations";
 import { logger } from '@/lib/logger';
 import { OAuthError, oauthOrigin, personalResource, oauthScopes, registerClient, prepareConsent, completeConsent, exchangeToken, revokeToken, connections, revokeConnection } from '@/lib/mcp-oauth';
 import { availableOAuthScopes } from '@/lib/mcp-oauth';
@@ -14,7 +16,7 @@ export function oauthMetadata(kind: 'server' | 'resource', req?: Request) {
       registration_endpoint: `${issuer}/api/oauth/register`, revocation_endpoint: `${issuer}/api/oauth/revoke`,
       response_types_supported: ['code'], grant_types_supported: ['authorization_code', 'refresh_token'],
       token_endpoint_auth_methods_supported: ['none'], code_challenge_methods_supported: ['S256'], scopes_supported: availableOAuthScopes(),
-    } : { resource: personalResource(), authorization_servers: [issuer], scopes_supported: availableOAuthScopes(), bearer_methods_supported: ['header'], resource_name: lang === 'fr' ? 'Axly · assistants autorisés' : 'Axly authorized MCP' }, { headers });
+    } : { resource: personalResource(), authorization_servers: [issuer], scopes_supported: availableOAuthScopes(), bearer_methods_supported: ['header'], resource_name: translate(lang, "mcp.oauth.http.axly.authorized.mcp") }, { headers });
   } catch (error) { logger.error('oauth.not_configured', { error }); return Response.json({ error: 'server_not_configured', error_description: oauthDescription('server_not_configured', lang) }, { status: 503, headers }); }
 }
 async function readBody(req: Request): Promise<Record<string, unknown>> {

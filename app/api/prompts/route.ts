@@ -62,17 +62,17 @@ export async function POST(req: Request) {
   await ensureSeeded();
   const user = await getCurrentUser(req);
   if (!user) {
-    return NextResponse.json({ error: errText(req, "Connectez-vous pour publier des prompts.", "Sign in to publish prompts.") }, { status: 401 });
+    return NextResponse.json({ error: errText(req, "prompts.sign.in.to.publish.prompts") }, { status: 401 });
   }
   const b = (await req.json()) as CreateBody;
   const title = (b.title ?? "").trim();
   const body = (b.body ?? "").trim();
   const varTypes = sanitizeVariableTypes(extractVariables(body), b.variableTypes);
   if (!title || !body) {
-    return NextResponse.json({ error: errText(req, "Le titre et le contenu du prompt sont obligatoires.", "Title and prompt content are required.") }, { status: 400 });
+    return NextResponse.json({ error: errText(req, "prompts.title.and.prompt.content.are.required") }, { status: 400 });
   }
   if (title.length > 120) {
-    return NextResponse.json({ error: errText(req, "Le titre doit contenir 120 caractères au maximum.", "Title must be 120 characters or less.") }, { status: 400 });
+    return NextResponse.json({ error: errText(req, "prompts.title.must.be.120.characters.or.less") }, { status: 400 });
   }
   const status = b.status === "published" ? "published" : "draft";
   if (status === "published") { const unverified = await requireVerifiedEmail(req, user.email, "prompt.publish"); if (unverified) return unverified; }

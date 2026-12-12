@@ -3,6 +3,8 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
+    "test:i18n": "node scripts/check-translations.cjs",
+    "prebuild": "npm run test:i18n",
     "test:deploy": "node scripts/check-deploy-recovery.cjs",
     "test:deploy:logs": "node scripts/check-deploy-logs.cjs",
     "test:logger": "node scripts/check-logger.cjs",

@@ -1,5 +1,4 @@
 "use client";
-
 import { Trophy, Medal, Award, Crown, Eye, Copy as CopyIcon } from "lucide-react";
 import type { Prompt } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
@@ -23,12 +22,9 @@ export function Podium({
     return (
       <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-line py-12 text-center">
         <AxlyMascot variant="sleep" size={88} className="anim-float" />
-        <p className="font-display font-semibold text-ink">{t("Pas encore de prompts sur le podium", "No prompts on the podium yet")}</p>
+        <p className="font-display font-semibold text-ink">{t("Podium.no.prompts.on.the.podium.yet")}</p>
         <p className="max-w-sm text-sm text-subtle">
-          {t(
-            "Les prompts doivent cumuler au moins 3 avis pour se qualifier. Notez-en quelques-uns pour couronner les premiers champions !",
-            "Prompts need at least 3 reviews to qualify. Review a few to crown the first champions!",
-          )}
+          {t("Podium.prompts.need.at.least.3.reviews.to.qualify")}
         </p>
       </div>
     );
@@ -87,7 +83,7 @@ function PodiumSlot({
         </span>
         {featured && (
           <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand">
-            {t("Sommet du hub", "Top of the hub")}
+            {t("Podium.top.of.the.hub")}
           </span>
         )}
       </div>
@@ -121,7 +117,7 @@ function PodiumSlot({
       {prompt.score !== null && (
         <div className="flex items-center justify-between">
           <span className="text-[11px] text-subtle">
-            {t("score pondéré", "weighted score")}{" "}
+            {t("Podium.weighted.score")}{" "}
             <span className="font-semibold text-ink tabular-nums">{prompt.score.toFixed(2)}</span>
           </span>
           <Button
@@ -131,7 +127,7 @@ function PodiumSlot({
               onOpen(prompt.id);
             }}
           >
-            <Eye size={14} /> {t("Voir le prompt", "View Prompt")}
+            <Eye size={14} /> {t("Podium.view.prompt")}
           </Button>
         </div>
       )}

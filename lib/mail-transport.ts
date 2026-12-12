@@ -1,3 +1,5 @@
+
+import { translate } from "@/lib/translations";
 import { randomUUID } from 'node:crypto';
 import { getIdentityPool } from '@/lib/db';
 import { activeWorkspace } from '@/lib/workspace-context';
@@ -35,7 +37,7 @@ export async function submitMail(options: SendMailOptions): Promise<boolean> {
       const token = await unsubscribeToken(user.id, channel);
       const link = new URL('/mail/unsubscribe', base); link.hash = 'token=' + token;
       const api = new URL('/api/mail/unsubscribe', base); api.searchParams.set('token', token);
-      const label = options.lang === 'fr' ? 'Gérer mes notifications ou me désinscrire' : 'Manage notifications or unsubscribe';
+      const label = translate(options.lang, "mail.transport.manage.notifications.or.unsubscribe");
       const footer = `<p style="font:12px Arial,sans-serif"><a href="${escapeMail(link.toString())}">${label}</a></p>`;
       html = html.includes('</body>') ? html.replace('</body>', footer + '</body>') : html + footer;
       text += `\n\n${label}: ${link}`;

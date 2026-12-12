@@ -1,14 +1,16 @@
+
+import { translate } from "@/lib/translations";
 import { AlignLeft, CalendarDays, Hash, ListChecks, Type } from "lucide-react";
 import type { ElementType } from "react";
 import type { VariableType } from "@/lib/types";
 
 /** Libellé + icône de chaque type de variable, dans l'ordre d'affichage. */
 export const VARIABLE_TYPE_META: { key: VariableType; fr: string; en: string; icon: ElementType }[] = [
-  { key: "text", fr: "Texte", en: "Text", icon: Type },
-  { key: "longtext", fr: "Texte long", en: "Long text", icon: AlignLeft },
-  { key: "number", fr: "Nombre", en: "Number", icon: Hash },
-  { key: "date", fr: "Date", en: "Date", icon: CalendarDays },
-  { key: "choice", fr: "Liste de choix", en: "Choice list", icon: ListChecks },
+  { key: "text", fr: translate('fr', "variableTypes.text"), en: translate('en', "variableTypes.text"), icon: Type },
+  { key: "longtext", fr: translate('fr', "variableTypes.long.text"), en: translate('en', "variableTypes.long.text"), icon: AlignLeft },
+  { key: "number", fr: translate('fr', "variableTypes.number"), en: translate('en', "variableTypes.number"), icon: Hash },
+  { key: "date", fr: translate('fr', "MailAdminView.date"), en: translate('en', "MailAdminView.date"), icon: CalendarDays },
+  { key: "choice", fr: translate('fr', "variableTypes.choice.list"), en: translate('en', "variableTypes.choice.list"), icon: ListChecks },
 ];
 
 export function variableTypeMeta(type: VariableType | undefined) {

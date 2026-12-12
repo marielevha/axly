@@ -76,38 +76,35 @@ export function DashboardView({
       <section className="axly-hero-bg relative overflow-hidden rounded-3xl border border-line bg-panel">
         {/* playful stickers */}
         <div className="pointer-events-none absolute left-[6%] top-8 hidden rotate-[-8deg] rounded-lg bg-peach/70 px-2.5 py-1 font-display text-[12px] font-bold text-night anim-float md:block" aria-hidden="true">
-          {t("ça copie fort ici !", "copiers at work!")}
+          {t("DashboardView.copiers.at.work")}
         </div>
         <div className="pointer-events-none absolute bottom-10 left-[42%] hidden rotate-[6deg] rounded-full bg-[#F4C430]/80 px-2.5 py-1 text-[12px] font-bold text-night anim-wiggle md:block" aria-hidden="true">
-          ★ {t("pépites", "gems")}
+          ★ {t("DashboardView.gems")}
         </div>
         <Sparkles size={20} className="pointer-events-none absolute right-[16%] top-10 hidden text-brand/60 md:block" aria-hidden="true" />
 
         <div className="relative grid gap-6 p-6 md:grid-cols-[1.2fr_auto] md:items-center md:p-10">
           <div>
             <p className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-brand/30 bg-brand/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-brand">
-              <FlaskConical size={12} /> {t("The Prompt Playground", "The Prompt Playground")}
+              <FlaskConical size={12} /> {t("DashboardView.the.prompt.playground")}
             </p>
             <h1 className="font-display text-3xl font-bold leading-[1.1] tracking-tight text-ink md:text-5xl">
-              {t("Balance ton meilleur prompt !", "Drop your best prompt!")}
+              {t("DashboardView.drop.your.best.prompt")}
             </h1>
             <p className="mt-3 max-w-lg text-[15px] leading-relaxed text-subtle">
-              {t(
-                "Axly, l'axolotl du labo, garde le playground vivant : déniche des pépites, fais-les noter par la communauté et grimpe sur le podium.",
-                "Axly, the lab's axolotl, keeps the playground alive: unearth gems, get the community to rate them and climb the podium.",
-              )}
+              {t("DashboardView.axly.the.lab.s.axolotl.keeps.the.playground")}
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Button size="lg" onClick={() => onNavigate("explore")}>
-                <Gem size={17} /> {t("Explorer le playground", "Explore the playground")}
+                <Gem size={17} /> {t("DashboardView.explore.the.playground")}
               </Button>
               {signedIn ? (
                 <Button size="lg" variant="outline" onClick={onCreate}>
-                  <Rocket size={16} /> {t("Publier une pépite", "Publish a gem")}
+                  <Rocket size={16} /> {t("DashboardView.publish.a.gem")}
                 </Button>
               ) : (
                 <Button size="lg" variant="outline" onClick={onSignIn}>
-                  {t("Rejoindre le club", "Join the club")}
+                  {t("DashboardView.join.the.club")}
                 </Button>
               )}
             </div>
@@ -122,9 +119,9 @@ export function DashboardView({
       {/* =========================== 2. HALL OF FAME =========================== */}
       <section>
         <SectionHeader
-          title={t("Hall of Fame", "Hall of Fame")}
-          hint={t("Le podium du playground — couronné par de vraies notes, pas par des copains.", "The playground podium — crowned by real reviews, not pals.")}
-          actionLabel={t("Tout le classement", "Full leaderboard")}
+          title={t("DashboardView.hall.of.fame")}
+          hint={t("DashboardView.the.playground.podium.crowned.by.real.reviews.not")}
+          actionLabel={t("DashboardView.full.leaderboard")}
           onAction={() => onNavigate("leaderboard")}
         />
         {!loading && data ? (
@@ -141,14 +138,14 @@ export function DashboardView({
       {/* ========================== 3. FIND YOUR MAGIC ========================== */}
       <section>
         <SectionHeader
-          title={t("Find Your Magic", "Find Your Magic")}
-          hint={t("Chaque catégorie a son parfum — trouvez le vôtre.", "Every category has its own flavor — find yours.")}
+          title={t("DashboardView.find.your.magic")}
+          hint={t("DashboardView.every.category.has.its.own.flavor.find.yours")}
         />
         {(data?.categories ?? []).length === 0 && !loading ? (
           <EmptyState
             variant="curious"
-            title={t("Oups, aucune catégorie ici… pour l'instant !", "Oops, no categories here… yet!")}
-            hint={t("Les catégories arrivent dès que le playground ouvre.", "Categories arrive as soon as the playground opens.")}
+            title={t("DashboardView.oops.no.categories.here.yet")}
+            hint={t("DashboardView.categories.arrive.as.soon.as.the.playground.opens")}
           />
         ) : (
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
@@ -173,7 +170,7 @@ export function DashboardView({
                     {c.name}
                   </span>
                   <span className="text-[11.5px] font-medium text-subtle tabular-nums">
-                    {c.promptCount} {c.promptCount > 1 ? t("prompts", "prompts") : t("prompt", "prompt")}
+                    {c.promptCount} {c.promptCount > 1 ? t("AccountsView.prompts") : t("DashboardView.prompt")}
                   </span>
                 </button>
               );
@@ -194,9 +191,9 @@ export function DashboardView({
               <Sun size={17} />
             </span>
             <div>
-              <h2 className="font-display text-base font-bold text-ink">{t("Prompt du jour", "Prompt of the day")}</h2>
+              <h2 className="font-display text-base font-bold text-ink">{t("DashboardView.prompt.of.the.day")}</h2>
               <p className="text-[12px] text-subtle">
-                {t("Le même pour toute l'équipe — parfait pour briser la glace.", "The same one for the whole team — a perfect icebreaker.")}
+                {t("DashboardView.the.same.one.for.the.whole.team.a")}
               </p>
             </div>
           </div>
@@ -215,7 +212,7 @@ export function DashboardView({
                   <Tag>{data.promptOfDay.categoryName}</Tag>
                 </div>
                 <Button size="sm" onClick={() => onOpenPrompt(data.promptOfDay!.id)}>
-                  <ArrowRight size={13} /> {t("Découvrir", "Discover")}
+                  <ArrowRight size={13} /> {t("DashboardView.discover")}
                 </Button>
               </div>
             </div>
@@ -223,7 +220,7 @@ export function DashboardView({
             <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line p-6 text-center">
               <AxlyMascot variant="sleep" size={72} />
               <p className="text-[12.5px] text-subtle">
-                {t("Le prompt du jour arrive avec la première pépite publiée.", "The prompt of the day arrives with the first published gem.")}
+                {t("DashboardView.the.prompt.of.the.day.arrives.with.the")}
               </p>
             </div>
           )}
@@ -233,16 +230,16 @@ export function DashboardView({
       {/* ========================= 5. FRESH FROM THE LAB ========================= */}
       <section>
         <SectionHeader
-          title={t("Tout droit sortis du Labo", "Fresh from the Lab")}
-          hint={t("Tout chaud, à peine sorti du bocal.", "Piping hot, straight out of the tank.")}
-          actionLabel={t("Tout explorer", "Explore all")}
+          title={t("DashboardView.fresh.from.the.lab")}
+          hint={t("DashboardView.piping.hot.straight.out.of.the.tank")}
+          actionLabel={t("DashboardView.explore.all")}
           onAction={() => onNavigate("explore")}
         />
         {/* trending chips */}
         {(data?.trending ?? []).length > 0 && (
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-subtle">
-              <Flame size={12} className="text-brand" /> {t("ça buzze cette semaine", "buzzing this week")}
+              <Flame size={12} className="text-brand" /> {t("DashboardView.buzzing.this.week")}
             </span>
             {(data?.trending ?? []).map((p) => (
               <button
@@ -261,9 +258,9 @@ export function DashboardView({
         {!loading && (data?.recent ?? []).length === 0 ? (
           <EmptyState
             variant="curious"
-            title={t("Le labo est vide… pour l'instant !", "The lab is empty… for now!")}
-            hint={t("Publiez le premier prompt et réveillez le playground.", "Publish the first prompt and wake the playground up.")}
-            action={signedIn ? <Button onClick={onCreate}>{t("Balance le premier !", "Drop the first one!")}</Button> : undefined}
+            title={t("DashboardView.the.lab.is.empty.for.now")}
+            hint={t("DashboardView.publish.the.first.prompt.and.wake.the.playground")}
+            action={signedIn ? <Button onClick={onCreate}>{t("DashboardView.drop.the.first.one")}</Button> : undefined}
           />
         ) : (
           <div className="grid auto-rows-fr gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -279,13 +276,13 @@ export function DashboardView({
         <Card className="p-5">
           <div className="mb-4 flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 font-display text-base font-bold text-ink">
-              <Users size={16} className="text-brand" /> {t("Le Club Axly", "The Axly Club")}
+              <Users size={16} className="text-brand" /> {t("DashboardView.the.axly.club")}
             </h2>
             <button
               onClick={() => onNavigate("community")}
               className="inline-flex cursor-pointer items-center gap-0.5 text-[13px] font-semibold text-brand hover:underline"
             >
-              {t("Rejoindre la conversation", "Join the conversation")} <ChevronRight size={14} />
+              {t("DashboardView.join.the.conversation")} <ChevronRight size={14} />
             </button>
           </div>
           <div className="space-y-3">
@@ -315,7 +312,7 @@ export function DashboardView({
               <div className="flex flex-col items-center gap-2 py-6 text-center">
                 <AxlyMascot variant="wave" size={72} />
                 <p className="text-[12.5px] text-subtle">
-                  {t("Le club est calme — lancez la première discussion !", "The club is quiet — start the first discussion!")}
+                  {t("DashboardView.the.club.is.quiet.start.the.first.discussion")}
                 </p>
               </div>
             )}
@@ -327,45 +324,42 @@ export function DashboardView({
           <div className="axly-blob pointer-events-none absolute -bottom-8 -right-8 h-24 w-24 bg-peach/50" aria-hidden="true" />
           <div className="relative mb-4 flex items-center gap-2">
             <h2 className="flex items-center gap-2 font-display text-base font-bold text-ink">
-              <Sparkles size={16} className="text-brand" /> {t("Défis du moment", "Challenges")}
+              <Sparkles size={16} className="text-brand" /> {t("DashboardView.challenges")}
             </h2>
           </div>
           {!signedIn ? (
             <div className="relative flex flex-col items-center gap-3 py-4 text-center">
               <AxlyMascot variant="proud" size={88} className="anim-float" />
               <p className="max-w-[240px] text-[12.5px] text-subtle">
-                {t("Connectez-vous pour relever les défis et décrocher des badges.", "Sign in to take on challenges and earn badges.")}
+                {t("DashboardView.sign.in.to.take.on.challenges.and.earn")}
               </p>
-              <Button size="sm" onClick={onSignIn}>{t("Se connecter", "Sign in")}</Button>
+              <Button size="sm" onClick={onSignIn}>{t("AxlyApp.sign.in")}</Button>
             </div>
           ) : (
             <div className="relative space-y-4">
               <Challenge
-                title={t("Publier votre premier prompt", "Publish your first prompt")}
+                title={t("DashboardView.publish.your.first.prompt")}
                 progress={Math.min(published, 1)}
                 goal={1}
                 done={badges.includes("first_prompt") || published >= 1}
-                reward={t("Badge « Premier Prompt »", "“First Prompt” badge")}
+                reward={t("DashboardView.first.prompt.badge")}
               />
               <Challenge
-                title={t("Publier 5 prompts au labo", "Publish 5 prompts to the lab")}
+                title={t("DashboardView.publish.5.prompts.to.the.lab")}
                 progress={Math.min(published, 5)}
                 goal={5}
                 done={badges.includes("top_contributor")}
-                reward={t("Badge « Contributeur d'élite »", "“Top Contributor” badge")}
+                reward={t("DashboardView.top.contributor.badge")}
               />
               <Challenge
-                title={t("Grimper sur le podium Top 3", "Climb onto the Top 3 podium")}
+                title={t("DashboardView.climb.onto.the.top.3.podium")}
                 progress={badges.includes("top3_winner") ? 1 : 0}
                 goal={1}
                 done={badges.includes("top3_winner")}
-                reward={t("Badge « Vainqueur du Top 3 »", "“Top 3 Winner” badge")}
+                reward={t("DashboardView.top.3.winner.badge")}
               />
               <p className="pt-1 text-[11px] text-subtle">
-                {t(
-                  "Les défis sont facultatifs — aucune obligation, juste de la bonne humeur.",
-                  "Challenges are optional — no obligation, just good vibes.",
-                )}
+                {t("DashboardView.challenges.are.optional.no.obligation.just.good.vibes")}
               </p>
             </div>
           )}
@@ -415,7 +409,7 @@ function Challenge({
         />
       </div>
       <p className="mt-1 text-[11px] text-subtle">
-        {done ? t("Récompense décrochée :", "Reward unlocked:") : t("Récompense :", "Reward:")}
+        {done ? t("DashboardView.reward.unlocked") : t("DashboardView.reward")}
         {done ? " 🎉" : ""} {reward}
       </p>
     </div>

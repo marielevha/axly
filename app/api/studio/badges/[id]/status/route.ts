@@ -19,13 +19,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   const body = (await req.json().catch(() => ({}))) as { status?: string };
   const status = BADGE_STATUSES.find((s) => s === body.status);
-  if (!status) return bad(auth.lang, "Statut invalide.", "Invalid status.");
+  if (!status) return bad(auth.lang, "prompts.id.invalid.status");
   const [current] = await loadStudioBadges([id]);
-  if (!current) return bad(auth.lang, "Badge introuvable.", "Badge not found.", 404);
+  if (!current) return bad(auth.lang, "studio.BadgeEditor.badge.not.found", 404);
   if (status === "active" && listConditions(current.tree).length === 0)
-    return bad(auth.lang, "Ajoutez au moins une condition avant d'activer ce badge.", "Add at least one condition before activating this badge.");
+    return bad(auth.lang, "app.api.studio.badges.id.status.route.add.at.least.one.condition.before.activating.this");
   if (status === "draft" && current.awards > 0)
-    return bad(auth.lang, "Un badge déjà attribué ne peut pas redevenir brouillon : suspendez-le.", "An awarded badge cannot go back to draft: suspend it instead.");
+    return bad(auth.lang, "app.api.studio.badges.id.status.route.an.awarded.badge.cannot.go.back.to.draft");
 
   await db.update(badgeDefinitions).set({ status, updatedAt: new Date() }).where(eq(badgeDefinitions.id, id));
 

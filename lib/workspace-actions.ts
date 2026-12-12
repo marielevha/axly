@@ -1,3 +1,5 @@
+
+import { translate } from "@/lib/translations";
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { getIdentityPool } from '@/lib/db';
 import { identityTransaction, type IdentityQuery, type IdentityResult } from '@/lib/identity-transaction';
@@ -107,7 +109,7 @@ export async function mutateWorkspace(req: Request, user: { id: string; email: s
   if (invitationEmail) {
     const link = new URL(`/invite/${token}`, process.env.NEXT_PUBLIC_APP_URL || req.url).toString();
     const lang = requestLanguage(req);
-    const message = transactionalTemplate({ lang, title: lang==='fr'?'Votre équipe vous attend sur Axly':'Your team is waiting on Axly', intro: lang==='fr'?`Vous êtes invité à rejoindre ${workspace.name}.`:`You have been invited to join ${workspace.name}.`, action: lang==='fr'?'Rejoindre l’équipe':'Join the team', url: link, note: lang==='fr'?'Ce lien est valable 7 jours, pour votre adresse e-mail uniquement. Votre compte Community reste gratuit.':'This link is valid for 7 days and only for your email address. Your Community account stays free.' });
+    const message = transactionalTemplate({ lang, title: translate(lang, "workspace.actions.your.team.is.waiting.on.axly"), intro: translate(lang, "workspace.actions.you.have.been.invited.to.join", { name: workspace.name }), action: translate(lang, "workspace.actions.join.the.team"), url: link, note: translate(lang, "workspace.actions.this.link.is.valid.for.7.days.and") });
     const mailed = await sendMail({ to: invitationEmail, ...message, lang, kind:'invitation', organizationId:workspace.id, reference:{type:'invitation',id:hash(token)} });
     return { updated: true, invitationLink: link, mailed };
   }

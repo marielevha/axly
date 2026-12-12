@@ -39,13 +39,13 @@ export function PromptRoulette({ onOpenPrompt }: { onOpenPrompt: (id: string) =>
           setResult(data.prompt);
           setSpins((s) => s + 1);
         } else {
-          setError(data.error ?? t("Oups, la roue est vide…", "Oops, the wheel is empty…"));
+          setError(data.error ?? t("PromptRoulette.oops.the.wheel.is.empty"));
         }
         setSpinning(false);
       }, wait);
     } catch {
       setSpinning(false);
-      setError(t("La roue s'est coincée. Réessayez !", "The wheel got stuck. Try again!"));
+      setError(t("PromptRoulette.the.wheel.got.stuck.try.again"));
     }
   }
 
@@ -60,9 +60,9 @@ export function PromptRoulette({ onOpenPrompt }: { onOpenPrompt: (id: string) =>
           <Dices size={17} />
         </span>
         <div>
-          <h2 className="font-display text-base font-bold text-ink">{t("Prompt Roulette", "Prompt Roulette")}</h2>
+          <h2 className="font-display text-base font-bold text-ink">{t("PromptRoulette.prompt.roulette")}</h2>
           <p className="text-[12px] text-subtle">
-            {t("Laissez le hasard dénicher une pépite pour vous.", "Let chance dig up a gem for you.")}
+            {t("PromptRoulette.let.chance.dig.up.a.gem.for.you")}
           </p>
         </div>
       </div>
@@ -75,13 +75,13 @@ export function PromptRoulette({ onOpenPrompt }: { onOpenPrompt: (id: string) =>
               size={92}
               className="anim-spin-slow motion-reduce:animate-none"
             />
-            <p className="text-[12px] font-medium text-subtle">{t("Axly creuse le playground…", "Axly is digging through the playground…")}</p>
+            <p className="text-[12px] font-medium text-subtle">{t("PromptRoulette.axly.is.digging.through.the.playground")}</p>
           </div>
         ) : result ? (
           <div key={result.id + spins} className="anim-pop w-full rounded-xl border border-brand/25 bg-panel p-4 text-left">
             <p className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-brand">
               <Sparkles size={12} />
-              {t("Encore une pépite dénichée", "Another gem unearthed")}
+              {t("PromptRoulette.another.gem.unearthed")}
               {spins > 1 ? " ✨" : ""}
             </p>
             <button
@@ -101,10 +101,10 @@ export function PromptRoulette({ onOpenPrompt }: { onOpenPrompt: (id: string) =>
             </div>
             <div className="mt-3 flex gap-2">
               <Button size="sm" className="flex-1" onClick={() => onOpenPrompt(result.id)}>
-                <ArrowRight size={13} /> {t("Ouvrir", "Open")}
+                <ArrowRight size={13} /> {t("PromptRoulette.open")}
               </Button>
               <Button size="sm" variant="outline" onClick={spin}>
-                <RefreshCw size={13} /> {t("Encore !", "Again!")}
+                <RefreshCw size={13} /> {t("PromptRoulette.again")}
               </Button>
             </div>
           </div>
@@ -113,14 +113,14 @@ export function PromptRoulette({ onOpenPrompt }: { onOpenPrompt: (id: string) =>
             <AxlyMascot variant="surprised" size={84} />
             <p className="text-[12.5px] text-subtle">{error}</p>
             <Button size="sm" variant="outline" onClick={spin}>
-              <RefreshCw size={13} /> {t("Relancer", "Retry")}
+              <RefreshCw size={13} /> {t("PromptRoulette.retry")}
             </Button>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-1.5 text-center">
             <AxlyMascot variant="curious" size={92} className="anim-float" />
             <p className="text-[12.5px] text-subtle">
-              {t("Axly a plein de surprises en réserve…", "Axly has plenty of surprises in store…")}
+              {t("PromptRoulette.axly.has.plenty.of.surprises.in.store")}
             </p>
           </div>
         )}
@@ -128,7 +128,7 @@ export function PromptRoulette({ onOpenPrompt }: { onOpenPrompt: (id: string) =>
 
       {!spinning && !result && !error && (
         <Button className="relative w-full" onClick={spin}>
-          <Dices size={15} /> {t("Lancer la roulette", "Spin the wheel")}
+          <Dices size={15} /> {t("PromptRoulette.spin.the.wheel")}
         </Button>
       )}
     </div>

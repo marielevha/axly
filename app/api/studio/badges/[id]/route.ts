@@ -15,7 +15,7 @@ export async function GET(req: Request, { params }: Params) {
   if ("response" in auth) return auth.response;
   const { id } = await params;
   const [badge] = await loadStudioBadges([id]);
-  if (!badge) return bad(auth.lang, "Badge introuvable.", "Badge not found.", 404);
+  if (!badge) return bad(auth.lang, "studio.BadgeEditor.badge.not.found", 404);
   const versions = await db
     .select()
     .from(badgeRuleVersions)
@@ -50,7 +50,7 @@ export async function PATCH(req: Request, { params }: Params) {
   if ("response" in auth) return auth.response;
   const { id } = await params;
   const [current] = await loadBadges({ ids: [id] });
-  if (!current) return bad(auth.lang, "Badge introuvable.", "Badge not found.", 404);
+  if (!current) return bad(auth.lang, "studio.BadgeEditor.badge.not.found", 404);
 
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const parsed = parseBadgeInput(body, auth.lang);
@@ -133,18 +133,13 @@ export async function DELETE(req: Request, { params }: Params) {
   if ("response" in auth) return auth.response;
   const { id } = await params;
   const [def] = await db.select().from(badgeDefinitions).where(eq(badgeDefinitions.id, id)).limit(1);
-  if (!def) return bad(auth.lang, "Badge introuvable.", "Badge not found.", 404);
+  if (!def) return bad(auth.lang, "studio.BadgeEditor.badge.not.found", 404);
   const [awarded] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(badgeAssignments)
     .where(eq(badgeAssignments.badgeId, id));
   if (def.status !== "draft" || (awarded?.n ?? 0) > 0) {
-    return bad(
-      auth.lang,
-      "Seul un brouillon jamais attribué peut être supprimé. Archivez ce badge pour le retirer du catalogue.",
-      "Only a draft that was never awarded can be deleted. Archive this badge to remove it from the catalog.",
-      409,
-    );
+    return bad(auth.lang, "app.api.studio.badges.id.route.only.a.draft.that.was.never.awarded.can", 409);
   }
   await db.delete(badgeDefinitions).where(eq(badgeDefinitions.id, id));
   return NextResponse.json({ ok: true });

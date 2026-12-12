@@ -1,3 +1,5 @@
+
+import { translate, type MessageKey, type MessageParams } from "@/lib/translations";
 import { NextResponse } from "next/server";
 import { dateToIso } from '@/lib/dates';
 import { getCurrentUser, getRole, roleAtLeast, getRequestLang, type CurrentUser } from "@/lib/server-user";
@@ -20,12 +22,12 @@ export async function requireAdmin(
   const lang = getRequestLang(req);
   const user = await getCurrentUser(req);
   if (!user) {
-    return { response: NextResponse.json({ error: lang === "fr" ? "Connexion requise." : "Sign-in required." }, { status: 401 }) };
+    return { response: NextResponse.json({ error: translate(lang, "studio.sign.in.required") }, { status: 401 }) };
   }
   if (!roleAtLeast(await getRole(req), "Modérateur")) {
     return {
       response: NextResponse.json(
-        { error: lang === "fr" ? "Le Badge Studio est réservé aux modérateurs et aux administrateurs." : "The Badge Studio is for moderators and administrators only." },
+        { error: translate(lang, "studio.the.badge.studio.is.for.moderators.and.administrators") },
         { status: 403 },
       ),
     };
@@ -33,8 +35,8 @@ export async function requireAdmin(
   return { user, lang };
 }
 
-export function bad(lang: Lang, fr: string, en: string, status = 400) {
-  return NextResponse.json({ error: lang === "fr" ? fr : en }, { status });
+export function bad(lang: Lang, key: MessageKey, status = 400) {
+  return NextResponse.json({ error: translate(lang, key) }, { status });
 }
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -43,18 +45,18 @@ export const MAX_IMAGE_BYTES = 500 * 1024;
 
 /** Validates an uploaded PNG/SVG data URL. SVGs with active content are refused. */
 export function validateImage(dataUrl: string, lang: Lang): { ok: true } | { ok: false; error: string } {
-  const t = (fr: string, en: string) => (lang === "fr" ? fr : en);
+  const t = (key: MessageKey, params?: MessageParams) => translate(lang, key, params);
   const m = /^data:image\/(png|svg\+xml);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
-  if (!m) return { ok: false, error: t("Seuls les fichiers PNG ou SVG sont acceptés.", "Only PNG or SVG files are accepted.") };
+  if (!m) return { ok: false, error: t("studio.BadgeEditor.only.png.or.svg.files.are.accepted") };
   const buf = Buffer.from(m[2], "base64");
-  if (buf.length > MAX_IMAGE_BYTES) return { ok: false, error: t("L'image dépasse 500 Ko.", "The image is larger than 500 KB.") };
+  if (buf.length > MAX_IMAGE_BYTES) return { ok: false, error: t("studio.the.image.is.larger.than.500.kb") };
   if (m[1] === "png") {
     const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-    if (!sig.every((b, i) => buf[i] === b)) return { ok: false, error: t("Ce fichier n'est pas un PNG valide.", "This file is not a valid PNG.") };
+    if (!sig.every((b, i) => buf[i] === b)) return { ok: false, error: t("studio.this.file.is.not.a.valid.png") };
     return { ok: true };
   }
   const text = buf.toString("utf8");
-  if (!/<svg[\s>]/i.test(text)) return { ok: false, error: t("Ce fichier n'est pas un SVG valide.", "This file is not a valid SVG.") };
+  if (!/<svg[\s>]/i.test(text)) return { ok: false, error: t("studio.this.file.is.not.a.valid.svg") };
   const dangerous = [
     /<script/i,
     /\son[a-z]+\s*=/i,
@@ -69,10 +71,7 @@ export function validateImage(dataUrl: string, lang: Lang): { ok: true } | { ok:
   if (dangerous.some((r) => r.test(text))) {
     return {
       ok: false,
-      error: t(
-        "Ce SVG contient du contenu actif (scripts, liens ou événements) : exportez une version simple.",
-        "This SVG contains active content (scripts, links or events): export a plain version.",
-      ),
+      error: t("studio.this.svg.contains.active.content.scripts.links.or"),
     };
   }
   return { ok: true };
@@ -118,17 +117,17 @@ function date(v: unknown): Date | null | "invalid" {
 }
 
 export function parseBadgeInput(body: unknown, lang: Lang): { input: BadgeInput } | { error: string } {
-  const t = (fr: string, en: string) => (lang === "fr" ? fr : en);
+  const t = (key: MessageKey, params?: MessageParams) => translate(lang, key, params);
   const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   const name = str(b.name, 60);
-  if (name.length < 2) return { error: t("Le nom du badge doit faire au moins 2 caractères.", "The badge name must be at least 2 characters.") };
+  if (name.length < 2) return { error: t("studio.the.badge.name.must.be.at.least.2") };
   const rarity = RARITIES.includes(b.rarity as never) ? String(b.rarity) : "common";
   const category = BADGE_CATEGORIES.includes(b.category as never) ? String(b.category) : "contribution";
   const startsAt = date(b.startsAt);
   const endsAt = date(b.endsAt);
-  if (startsAt === "invalid" || endsAt === "invalid") return { error: t("Date invalide.", "Invalid date.") };
+  if (startsAt === "invalid" || endsAt === "invalid") return { error: t("studio.invalid.date") };
   if (startsAt && endsAt && endsAt < startsAt)
-    return { error: t("La date de fin doit être après la date de début.", "The end date must be after the start date.") };
+    return { error: t("studio.the.end.date.must.be.after.the.start") };
 
   const d = (b.design && typeof b.design === "object" ? b.design : {}) as Record<string, unknown>;
   const iconType = d.iconType === "emoji" || d.iconType === "image" ? d.iconType : "icon";
@@ -153,7 +152,7 @@ export function parseBadgeInput(body: unknown, lang: Lang): { input: BadgeInput 
   } else if (b.imageData === null) imageData = null;
 
   const parsed = parseRuleTree(b.tree, lang);
-  if (!parsed.tree || parsed.errors.length) return { error: parsed.errors[0] ?? t("Règle invalide.", "Invalid rule.") };
+  if (!parsed.tree || parsed.errors.length) return { error: parsed.errors[0] ?? t("studio.invalid.rule") };
 
   const repeatable = b.repeatable === true;
   return {

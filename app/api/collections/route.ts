@@ -59,10 +59,10 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   await ensureSeeded();
   const user = await getCurrentUser(req);
-  if (!user) return NextResponse.json({ error: errText(req, "Connexion requise.", "Sign in required.") }, { status: 401 });
+  if (!user) return NextResponse.json({ error: errText(req, "ai.models.sign.in.required") }, { status: 401 });
   const b = (await req.json()) as { name?: string; description?: string; isShared?: boolean; promptIds?: string[] };
   const name = (b.name ?? "").trim();
-  if (!name) return NextResponse.json({ error: errText(req, "Le nom de la collection est obligatoire.", "Collection name is required.") }, { status: 400 });
+  if (!name) return NextResponse.json({ error: errText(req, "collections.collection.name.is.required") }, { status: 400 });
   if (b.isShared ?? true) {
     const unverified = await requireVerifiedEmail(req, user.email, "collection.share");
     if (unverified) return unverified;

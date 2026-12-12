@@ -1,3 +1,5 @@
+
+import { translate } from "@/lib/translations";
 import { promptAccessResponse } from '@/lib/prompt-access';
 import { NextResponse } from "next/server";
 import { requireVerifiedEmail } from '@/lib/auth/verification';
@@ -111,13 +113,13 @@ export async function POST(req: Request, { params }: Params) {
   const accessDenied = await promptAccessResponse(req, id);
   if (accessDenied) return accessDenied;
   const user = await getCurrentUser(req);
-  if (!user) return NextResponse.json({ error: errText(req, "Connectez-vous pour commenter.", "Sign in to comment.") }, { status: 401 });
+  if (!user) return NextResponse.json({ error: errText(req, "prompts.id.comments.sign.in.to.comment") }, { status: 401 });
   const unverified = await requireVerifiedEmail(req, user.email, "comment.create");
   if (unverified) return unverified;
   const b = (await req.json()) as CommentBody;
   const body = (b.body ?? "").trim();
-  if (!body) return NextResponse.json({ error: errText(req, "Le commentaire ne peut pas être vide.", "Comment cannot be empty.") }, { status: 400 });
-  if (body.length > 1500) return NextResponse.json({ error: errText(req, "Le commentaire est trop long (1500 caractères max).", "Comment is too long (1500 max).") }, { status: 400 });
+  if (!body) return NextResponse.json({ error: errText(req, "comments.id.comment.cannot.be.empty") }, { status: 400 });
+  if (body.length > 1500) return NextResponse.json({ error: errText(req, "prompts.id.comments.comment.is.too.long.1500.max") }, { status: 400 });
 
   // extract @mentions
   const mentions = Array.from(body.matchAll(/@([a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+|[\wÀ-ÿ'-]+)/g))
@@ -129,13 +131,13 @@ export async function POST(req: Request, { params }: Params) {
   let parentId: string | null = null;
   if (b.parentId) {
     if (!/^[0-9a-f-]{36}$/i.test(b.parentId)) {
-      return NextResponse.json({ error: errText(req, "Commentaire introuvable.", "Comment not found.") }, { status: 404 });
+      return NextResponse.json({ error: errText(req, "comments.id.comment.not.found") }, { status: 404 });
     }
     const parent = await db.execute<{ author_email: string }>(
       sql`SELECT author_email FROM (SELECT * FROM comments WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) comments WHERE id = ${b.parentId}::uuid AND prompt_id = ${id}`,
     );
     if (!parent.rows[0]) {
-      return NextResponse.json({ error: errText(req, "Le commentaire auquel vous répondez n'existe plus.", "The comment you are replying to no longer exists.") }, { status: 404 });
+      return NextResponse.json({ error: errText(req, "prompts.id.comments.the.comment.you.are.replying.to.no.longer") }, { status: 404 });
     }
     parentAuthorEmail = parent.rows[0].author_email;
     parentId = b.parentId;
@@ -175,11 +177,9 @@ export async function POST(req: Request, { params }: Params) {
       await db.insert(notifications).values({
         userEmail: parentAuthorEmail,
         type: "comment",
-        title: lang === "fr" ? `${user.name} a répondu à votre commentaire` : `${user.name} replied to your comment`,
+        title: translate(lang, "prompts.id.comments.replied.to.your.comment", { name: user.name }),
         body:
-          lang === "fr"
-            ? `${promptRow.title} — « ${body.slice(0, 80)} »`
-            : `${promptRow.title} — “${body.slice(0, 80)}”`,
+          translate(lang, "prompts.id.comments.message", { title: promptRow.title, slice080: body.slice(0, 80) }),
         promptId: id,
       });
     }
@@ -188,11 +188,9 @@ export async function POST(req: Request, { params }: Params) {
       await db.insert(notifications).values({
         userEmail: promptRow.author_email,
         type: "comment",
-        title: lang === "fr" ? `${user.name} a commenté votre prompt` : `${user.name} commented on your prompt`,
+        title: translate(lang, "prompts.id.comments.commented.on.your.prompt", { name: user.name }),
         body:
-          lang === "fr"
-            ? `${promptRow.title} — « ${body.slice(0, 80)} »`
-            : `${promptRow.title} — “${body.slice(0, 80)}”`,
+          translate(lang, "prompts.id.comments.message", { title: promptRow.title, slice080: body.slice(0, 80) }),
         promptId: id,
       });
     }
@@ -211,8 +209,8 @@ export async function POST(req: Request, { params }: Params) {
           await db.insert(notifications).values({
             userEmail: m.email,
             type: "mention",
-            title: lang === "fr" ? `${user.name} vous a mentionné` : `${user.name} mentioned you`,
-            body: lang === "fr" ? `« ${body.slice(0, 90)} »` : `“${body.slice(0, 90)}”`,
+            title: translate(lang, "prompts.id.comments.mentioned.you", { name: user.name }),
+            body: translate(lang, "prompts.id.comments.message.ba82cc", { slice090: body.slice(0, 90) }),
             promptId: id,
           });
         }

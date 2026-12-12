@@ -1,5 +1,4 @@
 "use client";
-
 import { useState } from "react";
 import { Gem, FolderOpen } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
@@ -30,13 +29,10 @@ export function PepitesView({
     <div className="space-y-5">
       <div>
         <h1 className="font-display text-xl font-bold tracking-tight text-ink">
-          {t("Mes pépites", "My Gems")}
+          {t("AxlyApp.my.gems")}
         </h1>
         <p className="text-sm text-subtle">
-          {t(
-            "Vos trésors : les prompts épinglés et vos kits thématiques.",
-            "Your treasures: pinned prompts and your themed kits.",
-          )}
+          {t("PepitesView.your.treasures.pinned.prompts.and.your.themed.kits")}
         </p>
       </div>
 
@@ -46,13 +42,13 @@ export function PepitesView({
           active={tab === "favorites"}
           onClick={() => setTab("favorites")}
           icon={Gem}
-          label={t("Favoris", "Favorites")}
+          label={t("FavoritesView.favorites")}
         />
         <PepitesTab
           active={tab === "collections"}
           onClick={() => setTab("collections")}
           icon={FolderOpen}
-          label={t("Collections", "Collections")}
+          label={t("CollectionsView.collections")}
         />
       </div>
 

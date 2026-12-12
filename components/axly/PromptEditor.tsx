@@ -1,6 +1,9 @@
 "use client";
+import { translate } from "@/lib/translations";
+
 import { currentWorkspaceSlug } from '@/lib/workspace-client';
-import type { WorkspaceOverview } from '@/lib/workspace-types';
+import type { WorkspaceOverview, WorkspaceSummary } from '@/lib/workspace-types';
+import { useAppFeatures } from '@/components/axly/AppFeatures';
 
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -84,6 +87,7 @@ export function PromptEditor({
   editing?: Prompt | null;
 }) {
   const { t, lang } = useI18n();
+  const { communityOnly } = useAppFeatures();
   const [title, setTitle] = useState(editing?.title ?? "");
   const [description, setDescription] = useState(editing?.description ?? "");
   const [categoryId, setCategoryId] = useState(editing?.categoryId || categories[0]?.id || "");
@@ -97,6 +101,8 @@ export function PromptEditor({
   useEffect(() => setWorkspaceSlug(currentWorkspaceSlug()), []);
   const workspaceApi = useApi<WorkspaceOverview>(workspaceSlug ? `/api/workspaces/${workspaceSlug}` : null);
   const memberApi = useApi<{ email: string }>('/api/me');
+  const membershipsApi = useApi<{ workspaces: WorkspaceSummary[] }>(!communityOnly && !workspaceSlug && memberApi.data?.email ? '/api/workspaces' : null);
+  const showWorkspaceContext = !communityOnly && (Boolean(workspaceSlug) || (membershipsApi.data?.workspaces.length ?? 0) > 0);
   const memberId = workspaceApi.data?.members.find(member => member.email === memberApi.data?.email)?.user_id;
   const allowedTeams = workspaceApi.data?.teams.filter(team => memberId && team.member_ids.includes(memberId)) ?? [];
   const [body, setBody] = useState(editing?.body ?? "");
@@ -179,7 +185,7 @@ export function PromptEditor({
 
   function leave() {
     if (!editing && (title.trim() || body.trim())) {
-      const ok = window.confirm(t("Quitter sans enregistrer ? Votre prompt sera perdu.", "Leave without saving? Your prompt will be lost."));
+      const ok = window.confirm(t("PromptEditor.leave.without.saving.your.prompt.will.be.lost"));
       if (!ok) return;
     }
     onCancel();
@@ -193,7 +199,7 @@ export function PromptEditor({
 
   async function save(status: "draft" | "published") {
     if (!title.trim() || !body.trim()) {
-      setError(t("Le titre et le contenu du prompt sont tous deux obligatoires.", "Title and prompt content are both required."));
+      setError(t("PromptEditor.title.and.prompt.content.are.both.required"));
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
@@ -225,14 +231,14 @@ export function PromptEditor({
         onSaved({ id: res.id, firstPrompt: res.firstPrompt });
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Impossible d'enregistrer le prompt.", "Could not save the prompt."));
+      setError(err instanceof Error ? err.message : t("PromptEditor.could.not.save.the.prompt"));
     } finally {
       setSaving(false);
     }
   }
 
   function insertVariable() {
-    const base = t("ma_variable", "my_variable");
+    const base = t("PromptEditor.my.variable");
     setBody((b) => {
       // Premier nom libre : ma_variable, ma_variable1, ma_variable2… (recalculé à chaque ajout,
       // donc si on supprime une variable, son numéro est de nouveau disponible).
@@ -247,12 +253,12 @@ export function PromptEditor({
   }
 
   const publishLabel =
-    editing?.status === "published" ? t("Mettre à jour", "Update") : t("Publier", "Publish");
+    editing?.status === "published" ? t("PromptEditor.update") : t("MyPromptsView.publish");
 
   const actions = (
     <div className="flex flex-wrap items-center gap-2">
       <Button variant="outline" onClick={() => save("draft")} disabled={saving}>
-        <Save size={15} /> {t("Brouillon", "Draft")}
+        <Save size={15} /> {t("PromptEditor.draft")}
       </Button>
       <Button onClick={() => save("published")} disabled={saving}>
         {saving ? <Loader2 size={15} className="animate-spin" /> : <Rocket size={15} />}
@@ -263,37 +269,37 @@ export function PromptEditor({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-line bg-panel px-4 py-3 text-xs text-subtle"><strong className="text-ink">{workspaceSlug ? `${workspaceApi.data?.workspace.name ?? 'Espace professionnel'} · publication privée` : 'Axly Community · compte personnel'}</strong><p className="mt-1">{workspaceSlug ? 'Ce prompt reste dans votre espace de travail. Il ne sera jamais publié automatiquement dans Community.' : 'Choisissez explicitement une publication publique ou un prompt personnel privé.'}</p></div>
+      {showWorkspaceContext && <div className="rounded-xl border border-line bg-panel px-4 py-3 text-xs text-subtle"><strong className="text-ink">{workspaceSlug ? `${workspaceApi.data?.workspace.name ?? t("PromptEditor.professional.workspace")} · ${t("PromptEditor.private.publication")}` : t("PromptEditor.axly.community.personal.account")}</strong><p className="mt-1">{workspaceSlug ? t("PromptEditor.this.prompt.stays.in.your.workspace.it.will") : t("PromptEditor.explicitly.choose.a.public.publication.or.a.private")}</p></div>}
       {/* ---------- page header ---------- */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex items-start gap-3">
           <button
             onClick={leave}
             className="mt-1 inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-panel text-subtle transition-colors hover:border-brand/40 hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
-            aria-label={t("Retour", "Back")}
+            aria-label={t("common.back")}
           >
             <ArrowLeft size={17} />
           </button>
           <div>
             <p className="text-[12px] font-semibold uppercase tracking-wide text-brand">
-              {editing ? t("Le Labo · édition", "The Lab · editing") : t("Le Labo · nouvelle pépite", "The Lab · new gem")}
+              {editing ? t("PromptEditor.the.lab.editing") : t("PromptEditor.the.lab.new.gem")}
             </p>
             <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-              {editing ? t("Peaufine ton prompt", "Polish your prompt") : t("Balance ton meilleur prompt !", "Drop your best prompt!")}
+              {editing ? t("PromptEditor.polish.your.prompt") : t("DashboardView.drop.your.best.prompt")}
             </h1>
             <div className="mt-1 h-4 text-[12px]">
               {autosaving ? (
                 <span className="inline-flex items-center gap-1 text-subtle">
-                  <Loader2 size={11} className="animate-spin" /> {t("enregistrement auto…", "autosaving…")}
+                  <Loader2 size={11} className="animate-spin" /> {t("PromptEditor.autosaving")}
                 </span>
               ) : savedAt && !dirty ? (
                 <span className="inline-flex items-center gap-1 text-ok">
-                  <CheckCircle2 size={12} /> {t("brouillon enregistré", "draft saved")}
+                  <CheckCircle2 size={12} /> {t("PromptEditor.draft.saved")}
                 </span>
               ) : editing ? (
-                <span className="text-subtle">{t("Enregistrement automatique activé", "Autosave is on")}</span>
+                <span className="text-subtle">{t("PromptEditor.autosave.is.on")}</span>
               ) : (
-                <span className="text-subtle">{t("Rien n'est publié tant que vous ne cliquez pas sur Publier", "Nothing goes live until you hit Publish")}</span>
+                <span className="text-subtle">{t("PromptEditor.nothing.goes.live.until.you.hit.publish")}</span>
               )}
             </div>
           </div>
@@ -310,21 +316,21 @@ export function PromptEditor({
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         {/* ---------- LEFT: content ---------- */}
         <div className="min-w-0 space-y-6">
-          <Section icon={FileText} title={t("L'essentiel", "The basics")}>
-            <Field label={t("Titre", "Title")} required>
+          <Section icon={FileText} title={t("PromptEditor.the.basics")}>
+            <Field label={t("PromptEditor.title")} required>
               <input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder={t("ex. Le réviseur de code socratique", "e.g. The Socratic Code Reviewer")}
+                placeholder={t("PromptEditor.e.g.the.socratic.code.reviewer")}
                 maxLength={120}
                 className="input"
               />
             </Field>
-            <Field label={t("Description", "Description")} hint={`${description.length}/180`}>
+            <Field label={t("common.description")} hint={`${description.length}/180`}>
               <input
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder={t("Que fait ce prompt, en une ligne ?", "What does this prompt do, in one line?")}
+                placeholder={t("PromptEditor.what.does.this.prompt.do.in.one.line")}
                 maxLength={180}
                 className="input"
               />
@@ -333,33 +339,30 @@ export function PromptEditor({
 
           <Section
             icon={Braces}
-            title={t("Le prompt", "The prompt")}
+            title={t("PromptEditor.the.prompt")}
             aside={
               <button
                 type="button"
                 onClick={insertVariable}
                 className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-brand/30 bg-brand/[0.07] px-3 py-1 text-[12px] font-semibold text-brand transition-colors hover:bg-brand/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
               >
-                <Braces size={12} /> {t("Insérer une variable", "Insert a variable")}
+                <Braces size={12} /> {t("PromptEditor.insert.a.variable")}
               </button>
             }
           >
             <textarea
               value={body}
               onChange={(e) => setBody(e.target.value)}
-              placeholder={t(
-                "Écrivez le prompt complet. Mettez les parties à personnaliser entre accolades, ex. {sujet} ou {nombre_de_mots} — elles deviennent des champs à remplir.",
-                "Write the full prompt. Put the parts to customise between braces, e.g. {topic} or {word_count} — they become fields to fill in.",
-              )}
+              placeholder={t("PromptEditor.write.the.full.prompt.put.the.parts.to")}
               rows={14}
               className="input min-h-[280px] resize-y font-mono text-[13px] leading-relaxed"
-              aria-label={t("Contenu du prompt", "Prompt content")}
+              aria-label={t("PromptEditor.prompt.content")}
             />
           </Section>
 
           <Section
             icon={Layers}
-            title={t("Variables", "Variables")}
+            title={t("PromptDetail.variables")}
             aside={
               <span className="rounded-full bg-[var(--axly-elevated)] px-2.5 py-0.5 text-[12px] font-semibold text-subtle tabular-nums">
                 {variables.length}
@@ -371,19 +374,16 @@ export function PromptEditor({
                 <AxlyMascot variant="curious" size={56} />
                 <p className="text-[13px] leading-relaxed text-subtle">
                   {lang === "fr" ? (
-                    <>Aucune variable pour l&apos;instant. Écrivez <code className="rounded bg-[var(--axly-elevated)] px-1 font-mono text-ink">{"{comme_ceci}"}</code> dans le prompt pour le rendre réutilisable, puis choisissez ici son type : texte, texte long, nombre, date ou liste de choix.</>
+                    <>{translate(lang, "components.axly.PromptEditor.no.variables.yet.write")}{" "}<code className="rounded bg-[var(--axly-elevated)] px-1 font-mono text-ink">{"{comme_ceci}"}</code> {" "}{translate(lang, "components.axly.PromptEditor.in.the.prompt.to.make.it.reusable.then")}</>
                   ) : (
-                    <>No variables yet. Write <code className="rounded bg-[var(--axly-elevated)] px-1 font-mono text-ink">{"{like_this}"}</code> in the prompt to make it reusable, then choose its type here: text, long text, number, date or choice list.</>
+                    <>{translate(lang, "components.axly.PromptEditor.no.variables.yet.write.9880ea")}{" "}<code className="rounded bg-[var(--axly-elevated)] px-1 font-mono text-ink">{"{like_this}"}</code> {" "}{translate(lang, "components.axly.PromptEditor.in.the.prompt.to.make.it.reusable.then.70f82e")}</>
                   )}
                 </p>
               </div>
             ) : (
               <>
                 <p className="text-[13px] text-subtle">
-                  {t(
-                    "Choisissez le type de chaque variable : le champ proposé à ceux qui utilisent le prompt s'adapte (zone de saisie étendue, clavier numérique, calendrier ou menu déroulant).",
-                    "Pick each variable's type: the field shown to people using the prompt adapts (larger text area, numeric keypad, calendar or dropdown).",
-                  )}
+                  {t("PromptEditor.pick.each.variable.s.type.the.field.shown")}
                 </p>
                 <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line">
                   {variables.map((v) => (
@@ -415,7 +415,7 @@ export function PromptEditor({
 
         {/* ---------- RIGHT: settings + preview ---------- */}
         <div className="min-w-0 space-y-6 lg:sticky lg:top-24 lg:self-start">
-          <Section icon={SlidersHorizontal} title={t("Réglages", "Settings")}>
+          <Section icon={SlidersHorizontal} title={t("PromptEditor.settings")}>
             <CategoryPicker
               fallback={categories}
               value={categoryId}
@@ -424,12 +424,12 @@ export function PromptEditor({
             />
             {challengeOptions.length > 0 && (
               <Field
-                label={t("Défi (facultatif)", "Challenge (optional)")}
+                label={t("PromptEditor.challenge.optional")}
                 hint={
                   challengeMismatch
-                    ? t(`Ce défi est réservé à la catégorie « ${selectedChallenge?.categoryName ?? ""} ».`, `This challenge is limited to the "${selectedChallenge?.categoryName ?? ""}" category.`)
+                    ? t("PromptEditor.this.challenge.is.limited.to.the.category", { categoryName: selectedChallenge?.categoryName ?? "" })
                     : selectedChallenge?.endsAt
-                      ? t(`Jusqu'au ${new Date(selectedChallenge.endsAt).toLocaleDateString("fr-FR")}`, `Until ${new Date(selectedChallenge.endsAt).toLocaleDateString("en-GB")}`)
+                      ? t("PromptEditor.until", { date: { fr: new Date(selectedChallenge.endsAt).toLocaleDateString("fr-FR"), en: new Date(selectedChallenge.endsAt).toLocaleDateString("en-GB") } })
                       : undefined
                 }
               >
@@ -443,7 +443,7 @@ export function PromptEditor({
                   }}
                   className={cn("input cursor-pointer", challengeMismatch && "border-[#F59E0B]")}
                 >
-                  <option value="">{t("Aucun défi", "No challenge")}</option>
+                  <option value="">{t("PromptEditor.no.challenge")}</option>
                   {challengeOptions.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.title}
@@ -455,26 +455,26 @@ export function PromptEditor({
             )}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
               <ModelPicker value={aiModel} onChange={setAiModel} />
-              <Field label={t("Difficulté", "Difficulty")}>
+              <Field label={t("PromptEditor.difficulty")}>
                 <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="input cursor-pointer">
                   {DIFFICULTIES.map((d) => (
                     <option key={d} value={d}>{tDifficulty(d)}</option>
                   ))}
                 </select>
               </Field>
-              <Field label={t("Visibilité", "Visibility")}>
+              <Field label={t("PromptEditor.visibility")}>
                 <select
                   value={visibility}
                   onChange={(e) => { setVisibility(e.target.value as "team" | "private"); if (e.target.value === 'private') setAccessTeamId(''); }}
                   className="input cursor-pointer"
                 >
-                  <option value="team">{workspaceSlug ? t('Organisation ou équipe', 'Organization or team') : t("Publique (Tout le monde)", "Public (everyone)")}</option>
-                  <option value="private">{t("Privé (moi seul)", "Private to me")}</option>
+                  <option value="team">{workspaceSlug ? t("PromptEditor.organization.or.team") : t("PromptEditor.public.everyone")}</option>
+                  <option value="private">{t("PromptEditor.private.to.me")}</option>
                 </select>
-                {workspaceSlug && visibility === 'team' && <select className="input mt-2" aria-label="Destinataires du prompt professionnel" value={accessTeamId} onChange={event => setAccessTeamId(event.target.value)}><option value="">Toute l’organisation</option>{allowedTeams.map(team => <option key={team.id} value={team.id}>Équipe · {team.name}</option>)}</select>}
+                {workspaceSlug && visibility === 'team' && <select className="input mt-2" aria-label={t("PromptEditor.professional.prompt.audience")} value={accessTeamId} onChange={event => setAccessTeamId(event.target.value)}><option value="">{t("PromptEditor.entire.organization")}</option>{allowedTeams.map(team => <option key={team.id} value={team.id}>{t("PromptEditor.team")} · {team.name}</option>)}</select>}
               </Field>
             </div>
-            <Field label={t("Tags", "Tags")} hint={`${tags.length}/8`}>
+            <Field label={t("PromptEditor.tags")} hint={`${tags.length}/8`}>
               <div className="flex min-h-[40px] flex-wrap items-center gap-1.5 rounded-[10px] border border-line bg-page p-1.5 focus-within:border-brand">
                 {tags.map((tg) => (
                   <span key={tg} className="inline-flex items-center gap-1 rounded-full bg-brand/10 px-2.5 py-0.5 text-[12px] font-medium text-brand">
@@ -483,7 +483,7 @@ export function PromptEditor({
                       type="button"
                       onClick={() => setTags(tags.filter((x) => x !== tg))}
                       className="cursor-pointer rounded-full hover:text-ink"
-                      aria-label={t(`Retirer le tag ${tg}`, `Remove tag ${tg}`)}
+                      aria-label={t("PromptEditor.remove.tag", { tg: tg })}
                     >
                       <X size={11} />
                     </button>
@@ -499,7 +499,7 @@ export function PromptEditor({
                     }
                   }}
                   onBlur={() => tagInput.trim() && addTag()}
-                  placeholder={tags.length < 8 ? t("ajouter + Entrée", "add + Enter") : ""}
+                  placeholder={tags.length < 8 ? t("PromptEditor.add.enter") : ""}
                   disabled={tags.length >= 8}
                   className="min-w-[110px] flex-1 bg-transparent px-1 py-0.5 text-[13px] text-ink outline-none placeholder:text-subtle/60"
                 />
@@ -507,10 +507,10 @@ export function PromptEditor({
             </Field>
           </Section>
 
-          <Section icon={Eye} title={t("Aperçu en direct", "Live preview")}>
+          <Section icon={Eye} title={t("PromptEditor.live.preview")}>
             <div className="rounded-xl border border-line bg-page p-4">
               <h3 className={cn("font-display font-semibold", title ? "text-ink" : "text-subtle/60")}>
-                {title || t("Prompt sans titre", "Untitled prompt")}
+                {title || t("PromptEditor.untitled.prompt")}
               </h3>
               {description && <p className="mt-1 text-[13px] text-subtle">{description}</p>}
               <div className="mt-3 max-h-[280px] overflow-y-auto whitespace-pre-wrap break-words font-mono text-[12.5px] leading-relaxed text-ink/90">
@@ -518,7 +518,7 @@ export function PromptEditor({
                   <HighlightedBody body={body} types={variableTypes} />
                 ) : (
                   <span className="text-subtle/70">
-                    {t("Le contenu de votre prompt apparaîtra ici au fil de la saisie…", "Your prompt content will appear here as you type…")}
+                    {t("PromptEditor.your.prompt.content.will.appear.here.as.you")}
                   </span>
                 )}
               </div>
@@ -554,7 +554,7 @@ function CategoryPicker({
   onChange: (id: string) => void;
   editing: Prompt | null;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const api = useApi<{ categories: PickerCategory[] }>("/api/categories");
   const [added, setAdded] = useState<PickerCategory[]>([]);
   const [proposing, setProposing] = useState(false);
@@ -589,7 +589,7 @@ function CategoryPicker({
 
   async function propose() {
     if (name.trim().length < 2) {
-      setErr(t("Donnez un nom à votre catégorie (2 caractères minimum).", "Give your category a name (2 characters minimum)."));
+      setErr(t("PromptEditor.give.your.category.a.name.2.characters.minimum"));
       return;
     }
     setSending(true);
@@ -607,7 +607,7 @@ function CategoryPicker({
       setProposing(false);
       api.reload();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : t("Impossible d'envoyer la proposition.", "Could not send the proposal."));
+      setErr(e instanceof Error ? e.message : t("ModelPicker.could.not.send.the.proposal"));
     } finally {
       setSending(false);
     }
@@ -617,7 +617,7 @@ function CategoryPicker({
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <label htmlFor="axly-category" className="text-[12px] font-medium uppercase tracking-wide text-subtle">
-          {t("Catégorie", "Category")}
+          {t("BadgeCollection.category")}
         </label>
         {!proposing && (
           <button
@@ -625,7 +625,7 @@ function CategoryPicker({
             onClick={() => { setProposing(true); setErr(null); setJustSent(null); }}
             className="inline-flex cursor-pointer items-center gap-1 rounded-full text-[12px] font-semibold text-brand hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
           >
-            <Plus size={12} /> {t("Proposer une catégorie", "Suggest a category")}
+            <Plus size={12} /> {t("PromptEditor.suggest.a.category")}
           </button>
         )}
       </div>
@@ -635,10 +635,10 @@ function CategoryPicker({
           <option key={c.id} value={c.id}>{c.name}</option>
         ))}
         {pending.length > 0 && (
-          <optgroup label={t("Mes propositions (en attente)", "My suggestions (pending)")}>
+          <optgroup label={t("ModelPicker.my.suggestions.pending")}>
             {pending.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name} — {t("en attente", "pending")}
+                {c.name} {" "}{translate(lang, "studio.StudioView.message")}{" "}{t("ModelPicker.pending")}
               </option>
             ))}
           </optgroup>
@@ -650,12 +650,9 @@ function CategoryPicker({
           <Hourglass size={13} className="mt-0.5 shrink-0 text-brand" />
           <span>
             {justSent === selected.name ? (
-              <strong className="font-semibold text-ink">{t("Proposition envoyée ! ", "Suggestion sent! ")}</strong>
+              <strong className="font-semibold text-ink">{t("ModelPicker.suggestion.sent")}</strong>
             ) : null}
-            {t(
-              "Cette catégorie attend la validation d'un administrateur. En attendant, votre prompt s'affiche dans « Sans catégorie » pour les autres ; il rejoindra la catégorie dès qu'elle sera validée.",
-              "This category is awaiting an administrator. Meanwhile others see your prompt as \"Uncategorized\"; it joins the category as soon as it's approved.",
-            )}
+            {t("PromptEditor.this.category.is.awaiting.an.administrator.meanwhile.others")}
           </span>
         </p>
       )}
@@ -665,10 +662,7 @@ function CategoryPicker({
           <div className="flex items-start gap-2.5">
             <AxlyMascot variant="curious" size={40} />
             <p className="text-[12.5px] leading-relaxed text-subtle">
-              {t(
-                "Votre catégorie n'existe pas encore ? Proposez-la : un administrateur la valide, puis elle devient visible pour tout le monde.",
-                "Can't find your category? Suggest it: once an administrator approves it, everyone will see it.",
-              )}
+              {t("PromptEditor.can.t.find.your.category.suggest.it.once")}
             </p>
           </div>
           <input
@@ -680,26 +674,26 @@ function CategoryPicker({
               if (e.key === "Escape") setProposing(false);
             }}
             maxLength={60}
-            placeholder={t("Nom de la catégorie, ex. Juridique", "Category name, e.g. Legal")}
+            placeholder={t("PromptEditor.category.name.e.g.legal")}
             className="input"
-            aria-label={t("Nom de la catégorie proposée", "Suggested category name")}
+            aria-label={t("PromptEditor.suggested.category.name")}
           />
           <input
             value={why}
             onChange={(e) => setWhy(e.target.value)}
             maxLength={200}
-            placeholder={t("Pourquoi ? (facultatif) — ex. prompts pour contrats et NDA", "Why? (optional) — e.g. prompts for contracts and NDAs")}
+            placeholder={t("PromptEditor.why.optional.e.g.prompts.for.contracts.and")}
             className="input"
-            aria-label={t("Description de la catégorie", "Category description")}
+            aria-label={t("PromptEditor.category.description")}
           />
           {err && <p className="text-[12.5px] text-bad" role="alert">{err}</p>}
           <div className="flex justify-end gap-2">
             <Button size="sm" variant="ghost" onClick={() => { setProposing(false); setErr(null); }}>
-              {t("Annuler", "Cancel")}
+              {t("common.cancel")}
             </Button>
             <Button size="sm" onClick={propose} disabled={sending || name.trim().length < 2}>
               {sending ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
-              {t("Proposer", "Suggest")}
+              {t("ModelPicker.suggest")}
             </Button>
           </div>
         </div>
@@ -769,12 +763,12 @@ function TypeToggle({
   onChange: (v: VariableType) => void;
   name: string;
 }) {
-  const { t } = useI18n();
-  const options = VARIABLE_TYPE_META.map((m) => ({ key: m.key, label: t(m.fr, m.en), icon: m.icon }));
+  const { t, lang } = useI18n();
+  const options = VARIABLE_TYPE_META.map((m) => ({ key: m.key, label: (lang === "fr" ? m.fr : m.en), icon: m.icon }));
   return (
     <div
       role="radiogroup"
-      aria-label={t(`Type de la variable ${name}`, `Type of variable ${name}`)}
+      aria-label={t("PromptEditor.type.of.variable", { name: name })}
       className="inline-flex max-w-full shrink-0 flex-wrap self-start rounded-2xl border border-line bg-page p-0.5"
     >
       {options.map((o) => {
@@ -809,7 +803,7 @@ function ChoiceOptionsEditor({
   options: string[];
   onChange: (list: string[]) => void;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [draft, setDraft] = useState("");
   const full = options.length >= 20;
 
@@ -828,7 +822,7 @@ function ChoiceOptionsEditor({
   return (
     <div className="rounded-lg border border-line bg-page p-2.5">
       <p className="mb-2 text-[12px] text-subtle">
-        {t("Valeurs proposées dans le menu déroulant :", "Values offered in the dropdown:")}
+        {t("PromptEditor.values.offered.in.the.dropdown")}
       </p>
       {options.length > 0 && (
         <ul className="mb-2 flex flex-wrap gap-1.5">
@@ -841,7 +835,7 @@ function ChoiceOptionsEditor({
               <button
                 type="button"
                 onClick={() => onChange(options.filter((x) => x !== o))}
-                aria-label={t(`Retirer ${o}`, `Remove ${o}`)}
+                aria-label={t("PromptEditor.remove", { o: o })}
                 className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-subtle hover:bg-[var(--axly-elevated)] hover:text-[#EF5350] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
               >
                 <X size={11} />
@@ -862,8 +856,8 @@ function ChoiceOptionsEditor({
           }}
           disabled={full}
           maxLength={200}
-          aria-label={t(`Ajouter une valeur à ${name}`, `Add a value to ${name}`)}
-          placeholder={full ? t("20 valeurs maximum", "20 values max") : t("p. ex. formel, amical, neutre", "e.g. formal, friendly, neutral")}
+          aria-label={t("PromptEditor.add.a.value.to", { name: name })}
+          placeholder={full ? t("PromptEditor.20.values.max") : t("PromptEditor.e.g.formal.friendly.neutral")}
           className="h-8 min-w-0 flex-1 rounded-md border border-line bg-panel px-2.5 text-[13px] text-ink placeholder:text-subtle/60 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand/30"
         />
         <button
@@ -872,15 +866,12 @@ function ChoiceOptionsEditor({
           disabled={full || !draft.trim()}
           className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-line px-2.5 text-[12px] font-semibold text-subtle transition-colors hover:border-brand/40 hover:text-brand disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <Plus size={13} /> {t("Ajouter", "Add")}
+          <Plus size={13} /> {t("common.add")}
         </button>
       </div>
       {options.length === 0 && (
         <p className="mt-2 text-[11.5px] text-[#B45309]">
-          {t(
-            "Sans valeur, un champ texte libre sera proposé à la place du menu.",
-            "Without values, a free text field is shown instead of the dropdown.",
-          )}
+          {t("PromptEditor.without.values.a.free.text.field.is.shown")}
         </p>
       )}
     </div>
@@ -926,21 +917,18 @@ export function FirstPromptCelebration({
   onClose: () => void;
   onExplore: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   return (
     <Modal open={open} onClose={onClose}>
       <div className="flex flex-col items-center gap-3 p-8 text-center">
         <AxlyMascot variant="celebrate" size={120} className="anim-float" />
-        <h2 className="font-display text-xl font-bold text-ink">{t("Votre premier prompt est en ligne ! 🎉", "Your first prompt is live! 🎉")}</h2>
+        <h2 className="font-display text-xl font-bold text-ink">{t("PromptEditor.your.first.prompt.is.live")}</h2>
         <p className="max-w-sm text-sm text-subtle">
-          {t(
-            "Axly est fier de vous. Votre prompt est désormais dans le hub — plus il reçoit d'avis, plus il grimpe vers le podium du Top 3.",
-            "Axly is proud of you. Your prompt is now in the hub — the more reviews it gets, the closer it climbs to the Top 3 podium."
-          )}
+          {t("PromptEditor.axly.is.proud.of.you.your.prompt.is")}
         </p>
         <div className="flex gap-2 pt-2">
-          <Button variant="outline" onClick={onClose}>{t("Continuer à créer", "Keep crafting")}</Button>
-          <Button onClick={onExplore}>{t("Explorer le hub", "Explore the hub")}</Button>
+          <Button variant="outline" onClick={onClose}>{t("PromptEditor.keep.crafting")}</Button>
+          <Button onClick={onExplore}>{t("PromptEditor.explore.the.hub")}</Button>
         </div>
       </div>
     </Modal>

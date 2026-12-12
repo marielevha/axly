@@ -1,6 +1,12 @@
+"use client";
+import { useI18n } from "@/lib/i18n";
+
+import { translate } from "@/lib/translations";
 import { AxlyMascot } from '@/components/axly/AxlyMascot';
 export function SupportMascot({ celebrate = false, className = '' }: { celebrate?: boolean; className?: string }) {
-  return <div className={`relative mx-auto aspect-square w-56 max-w-full ${className}`} role="img" aria-label="Axly sourit et tient une tasse de café">
+  const { lang } = useI18n();
+
+  return <div className={`relative mx-auto aspect-square w-56 max-w-full ${className}`} role="img" aria-label={translate(lang, "components.axly.SupportMascot.axly.smiling.and.holding.a.cup.of.coffee")}>
     <div className="absolute inset-2 rotate-6 rounded-[42%_58%_65%_35%] bg-[#FED7AA]" />
     <span className="absolute right-1 top-5 text-3xl" aria-hidden="true">✦</span><span className="absolute bottom-9 left-0 text-xl text-brand" aria-hidden="true">✧</span>
     <div className={celebrate ? 'motion-safe:animate-[bounce_1.2s_ease-in-out_2]' : ''}><AxlyMascot variant="happy" size={224} className="relative h-auto w-full" /></div>

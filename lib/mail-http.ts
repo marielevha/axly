@@ -1,3 +1,5 @@
+
+import { translate } from "@/lib/translations";
 import { mcpLanguage } from '@/lib/mcp-localization';
 export class MailRequestError extends Error { constructor(message: string, public status = 400) { super(message); } }
 export async function readMailJson(req: Request, maximum = 2048): Promise<Record<string, unknown>> {
@@ -10,12 +12,12 @@ export async function readMailJson(req: Request, maximum = 2048): Promise<Record
 export function mailApiText(req: Request, english: string): string {
   if (mcpLanguage(req) !== 'fr') return english;
   const translations: Record<string, string> = {
-    'Authentication required.': 'Connectez-vous pour continuer.', 'Global administrator access required.': 'Accès réservé aux administrateurs globaux.',
-    'Origin refused.': 'Origine refusée.', 'Invalid request.': 'Requête invalide.', 'Request too large.': 'Requête trop volumineuse.',
-    'Invalid action.': 'Action invalide.', 'Invalid filter.': 'Filtre invalide.', 'Invalid preferences.': 'Préférences invalides.',
-    'Invalid email address.': 'Adresse e-mail invalide.', 'Too many test requests. Please wait.': 'Trop de demandes de test. Patientez avant de réessayer.',
-    'Email administration temporarily unavailable.': 'L’administration des e-mails est temporairement indisponible.',
-    'Email preferences temporarily unavailable.': 'Les préférences d’e-mail sont temporairement indisponibles.',
+    'Authentication required.': translate('fr', "lib.mailhttp.authentication.required"), 'Global administrator access required.': translate('fr', "lib.mailhttp.global.administrator.access.required"),
+    'Origin refused.': translate('fr', "lib.mailhttp.origin.refused"), 'Invalid request.': translate('fr', "ai.models.invalid.request"), 'Request too large.': translate('fr', "lib.mailhttp.request.too.large"),
+    'Invalid action.': translate('fr', "ai.models.id.review.invalid.action"), 'Invalid filter.': translate('fr', "lib.mailhttp.invalid.filter"), 'Invalid preferences.': translate('fr', "lib.mailhttp.invalid.preferences"),
+    'Invalid email address.': translate('fr', "lib.mailhttp.invalid.email.address"), 'Too many test requests. Please wait.': translate('fr', "lib.mailhttp.too.many.test.requests.please.wait"),
+    'Email administration temporarily unavailable.': translate('fr', "lib.mailhttp.email.administration.temporarily.unavailable"),
+    'Email preferences temporarily unavailable.': translate('fr', "lib.mailhttp.email.preferences.temporarily.unavailable"),
   };
   return translations[english] ?? english;
 }

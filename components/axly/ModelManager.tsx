@@ -1,5 +1,4 @@
 "use client";
-
 import { useState } from "react";
 import { Loader2, Pencil, Plus, Trash2, X, Check, Cpu, Inbox, ThumbsUp, ThumbsDown } from "lucide-react";
 import { apiSend, useApi } from "@/lib/client";
@@ -33,7 +32,7 @@ export function ModelManager({
   const models = all.filter((m) => m.status !== "pending");
   const proposals = all.filter((m) => m.status === "pending");
 
-  const fail = (e: unknown) => setError(e instanceof Error ? e.message : t("Une erreur est survenue.", "Something went wrong."));
+  const fail = (e: unknown) => setError(e instanceof Error ? e.message : t("AccountsView.something.went.wrong"));
 
   async function review(id: string, action: "approve" | "reject") {
     setBusyId(id);
@@ -97,29 +96,23 @@ export function ModelManager({
   return (
     <Card className="p-5">
       <h2 className="mb-1 flex items-center gap-2 font-display text-base font-semibold text-ink">
-        <Cpu size={16} className="text-brand" /> {t("Modèles recommandés", "Recommended models")}
+        <Cpu size={16} className="text-brand" /> {t("ModelManager.recommended.models")}
       </h2>
       <p className="mb-4 text-xs text-subtle">
         {canManage
-          ? t(
-              "Validez les modèles proposés par les membres, ajoutez, renommez ou supprimez des modèles.",
-              "Review models suggested by members, add, rename or delete models.",
-            )
-          : t(
-              "Un modèle proposé par un membre reste privé tant qu'il n'est pas validé : validez-le ou refusez-le, ou ajoutez directement un modèle public.",
-              "A model suggested by a member stays private until approved — approve or reject it, or add a public model right away.",
-            )}
+          ? t("ModelManager.review.models.suggested.by.members.add.rename.or")
+          : t("ModelManager.a.model.suggested.by.a.member.stays.private")}
       </p>
 
       {!signedIn ? (
-        <p className="text-sm text-subtle">{t("Connectez-vous pour gérer les modèles.", "Sign in to manage models.")}</p>
+        <p className="text-sm text-subtle">{t("ModelManager.sign.in.to.manage.models")}</p>
       ) : (
         <>
           {proposals.length > 0 && (
             <div className="mb-5 rounded-xl border border-brand/30 bg-brand/[0.05] p-3">
               <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-ink">
                 <Inbox size={14} className="text-brand" />
-                {t("Propositions à valider", "Suggestions to review")}
+                {t("CategoryManager.suggestions.to.review")}
                 <span className="rounded-full bg-brand px-1.5 py-0.5 text-[11px] font-bold leading-none text-white tabular-nums">
                   {proposals.length}
                 </span>
@@ -132,19 +125,19 @@ export function ModelManager({
                         <p className="truncate text-[14px] font-semibold text-ink">{m.name}</p>
                         <p className="mt-1 flex items-center gap-1.5 text-[11.5px] text-subtle">
                           <Avatar name={m.proposedByName ?? "?"} size={16} />
-                          {m.proposedByName ?? t("Un membre", "A member")}
+                          {m.proposedByName ?? t("CategoryManager.a.member")}
                           {m.createdAt ? <> · {timeAgo(m.createdAt)}</> : null}
-                          {(m.promptCount ?? 0) > 0 ? <> · {m.promptCount} {t("prompt(s) en attente", "prompt(s) waiting")}</> : null}
+                          {(m.promptCount ?? 0) > 0 ? <> · {m.promptCount} {t("CategoryManager.prompt.s.waiting")}</> : null}
                         </p>
                       </div>
                       {rejectingId !== m.id && (
                         <div className="flex shrink-0 gap-1.5">
                           <Button size="sm" variant="outline" onClick={() => { setRejectingId(m.id); setRejectReason(""); }} disabled={busyId === m.id}>
-                            <ThumbsDown size={13} /> {t("Refuser", "Reject")}
+                            <ThumbsDown size={13} /> {t("CategoryManager.reject")}
                           </Button>
                           <Button size="sm" onClick={() => review(m.id, "approve")} disabled={busyId === m.id}>
                             {busyId === m.id ? <Loader2 size={13} className="animate-spin" /> : <ThumbsUp size={13} />}
-                            {t("Valider", "Approve")}
+                            {t("CategoryManager.approve")}
                           </Button>
                         </div>
                       )}
@@ -156,18 +149,18 @@ export function ModelManager({
                           autoFocus
                           onChange={(e) => setRejectReason(e.target.value)}
                           onKeyDown={(e) => e.key === "Enter" && review(m.id, "reject")}
-                          placeholder={t("Motif (facultatif) — ex. doublon de « GPT-5 »", "Reason (optional) — e.g. duplicate of \"GPT-5\"")}
+                          placeholder={t("ModelManager.reason.optional.e.g.duplicate.of.gpt.5")}
                           maxLength={200}
                           className="input h-9"
                         />
                         <p className="text-[11.5px] text-subtle">
-                          {t("Les prompts concernés passeront sur « Tous modèles ».", "Related prompts will move to \"Any model\".")}
+                          {t("ModelManager.related.prompts.will.move.to.any.model")}
                         </p>
                         <div className="flex justify-end gap-1.5">
-                          <Button size="sm" variant="ghost" onClick={() => setRejectingId(null)}>{t("Annuler", "Cancel")}</Button>
+                          <Button size="sm" variant="ghost" onClick={() => setRejectingId(null)}>{t("common.cancel")}</Button>
                           <Button size="sm" variant="danger" onClick={() => review(m.id, "reject")} disabled={busyId === m.id}>
                             {busyId === m.id ? <Loader2 size={13} className="animate-spin" /> : <ThumbsDown size={13} />}
-                            {t("Confirmer le refus", "Confirm rejection")}
+                            {t("CategoryManager.confirm.rejection")}
                           </Button>
                         </div>
                       </div>
@@ -184,7 +177,7 @@ export function ModelManager({
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && addModel()}
-                placeholder={t("Nouveau modèle…", "New model…")}
+                placeholder={t("ModelManager.new.model")}
                 className="input h-9 flex-1"
                 maxLength={60}
               />
@@ -200,7 +193,7 @@ export function ModelManager({
             {api.loading && models.length === 0 ? (
               <div className="flex justify-center py-4"><Loader2 size={18} className="animate-spin text-subtle" /></div>
             ) : models.length === 0 ? (
-              <p className="text-sm text-subtle">{t("Aucun modèle pour l'instant.", "No models yet.")}</p>
+              <p className="text-sm text-subtle">{t("ModelManager.no.models.yet")}</p>
             ) : (
               models.map((m) => (
                 <div key={m.id} className="flex items-center justify-between gap-2 rounded-lg border border-line px-3 py-2">
@@ -222,11 +215,11 @@ export function ModelManager({
                         onClick={() => renameModel(m.id)}
                         disabled={busyId === m.id || !editName.trim()}
                         className="cursor-pointer text-ok hover:opacity-80"
-                        title={t("Enregistrer", "Save")}
+                        title={t("common.save")}
                       >
                         {busyId === m.id ? <Loader2 size={14} className="animate-spin" /> : <Check size={15} />}
                       </button>
-                      <button type="button" onClick={() => setEditingId(null)} className="cursor-pointer text-subtle hover:text-ink" title={t("Annuler", "Cancel")}>
+                      <button type="button" onClick={() => setEditingId(null)} className="cursor-pointer text-subtle hover:text-ink" title={t("common.cancel")}>
                         <X size={15} />
                       </button>
                     </>
@@ -234,7 +227,7 @@ export function ModelManager({
                     <>
                       <span className="min-w-0 flex-1 truncate text-[14px] text-ink">{m.name}</span>
                       <span className="shrink-0 text-[11px] tabular-nums text-subtle">
-                        {m.promptCount ?? 0} {t("prompts", "prompts")}
+                        {m.promptCount ?? 0} {t("AccountsView.prompts")}
                       </span>
                       {canManage && (
                         <>
@@ -242,7 +235,7 @@ export function ModelManager({
                             type="button"
                             onClick={() => { setEditingId(m.id); setEditName(m.name); }}
                             className="cursor-pointer text-subtle hover:text-brand"
-                            title={t("Renommer", "Rename")}
+                            title={t("CategoryManager.rename")}
                           >
                             <Pencil size={14} />
                           </button>
@@ -253,8 +246,8 @@ export function ModelManager({
                             className="cursor-pointer text-subtle hover:text-bad disabled:cursor-not-allowed disabled:opacity-40"
                             title={
                               (m.promptCount ?? 0) > 0
-                                ? t("Des prompts recommandent ce modèle", "Prompts recommend this model")
-                                : t("Supprimer", "Delete")
+                                ? t("ModelManager.prompts.recommend.this.model")
+                                : t("common.delete")
                             }
                           >
                             {busyId === m.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}

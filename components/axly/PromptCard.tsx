@@ -1,4 +1,6 @@
 "use client";
+import { translate } from "@/lib/translations";
+
 
 import { useState } from "react";
 import { Eye, Cpu, Signal } from "lucide-react";
@@ -25,7 +27,7 @@ export function PromptCard({
 }) {
   const [fav, setFav] = useState(prompt.isFavorite);
   const [copies, setCopies] = useState(prompt.copyCount);
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
 
   return (
     <Card
@@ -83,7 +85,7 @@ export function PromptCard({
           <div className="flex items-center justify-between gap-2">
             <StarRating value={prompt.avgRating} count={prompt.reviewCount} />
             <span className="inline-flex shrink-0 items-center gap-1 text-xs text-subtle tabular-nums">
-              {copies} {t("copies", "copies")}
+              {copies} {t("AnalyticsView.copies")}
             </span>
           </div>
           <div className="mt-2.5 flex items-center gap-2">
@@ -92,7 +94,7 @@ export function PromptCard({
               promptId={prompt.id}
               onCopied={(n) => n !== undefined && setCopies(n)}
               className="w-full"
-              label={t("Copier", "Copy")}
+              label={t("PromptCard.copy")}
             />
             <button
               type="button"
@@ -102,7 +104,7 @@ export function PromptCard({
               }}
               className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg bg-brand px-3 text-[13px] font-medium text-white hover:brightness-110 cursor-pointer transition-all"
             >
-              <Eye size={14} /> {t("Voir", "View")}
+              <Eye size={14} /> {t("PromptCard.view")}
             </button>
           </div>
         </div>
@@ -120,7 +122,7 @@ export function PromptRow({
   onOpen: (id: string) => void;
 }) {
   const [copies, setCopies] = useState(prompt.copyCount);
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   return (
     <button
       type="button"
@@ -141,9 +143,9 @@ export function PromptRow({
       <div className="flex items-center gap-3">
         <StarRating value={prompt.avgRating} count={prompt.reviewCount} />
         <span className="hidden md:inline text-xs tabular-nums text-subtle">
-          {copies} {t("copies", "copies")}
+          {copies} {t("AnalyticsView.copies")}
         </span>
-        <CopyButton text={prompt.body} promptId={prompt.id} size="sm" label="" onCopied={(n) => n !== undefined && setCopies(n)} />
+        <CopyButton text={prompt.body} promptId={prompt.id} size="sm" label={translate(lang, "components.axly.PromptCard.message")} onCopied={(n) => n !== undefined && setCopies(n)} />
       </div>
     </button>
   );

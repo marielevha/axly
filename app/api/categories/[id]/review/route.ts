@@ -1,3 +1,5 @@
+
+import { translate } from "@/lib/translations";
 import { NextResponse } from "next/server";
 import { detachPromptReference } from '@/lib/trash';
 import { db } from "@/lib/db";
@@ -18,9 +20,9 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   await ensureSeeded();
   const user = await getCurrentUser(req);
-  if (!user) return NextResponse.json({ error: errText(req, "Connexion requise.", "Sign in required.") }, { status: 401 });
+  if (!user) return NextResponse.json({ error: errText(req, "ai.models.sign.in.required") }, { status: 401 });
   if (!roleAtLeast(await getRole(req), "Modérateur")) {
-    return NextResponse.json({ error: errText(req, "Seuls les modérateurs et administrateurs peuvent valider les catégories.", "Only moderators and administrators can review categories.") }, { status: 403 });
+    return NextResponse.json({ error: errText(req, "categories.id.review.only.moderators.and.administrators.can.review.categories") }, { status: 403 });
   }
 
   const { id } = await params;
@@ -28,7 +30,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: errText(req, "Requête invalide.", "Invalid request.") }, { status: 400 });
+    return NextResponse.json({ error: errText(req, "ai.models.invalid.request") }, { status: 400 });
   }
 
   const [cat] = await db
@@ -37,7 +39,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     .where(and(eq(categories.id, id), eq(categories.status, "pending")))
     .limit(1);
   if (!cat) {
-    return NextResponse.json({ error: errText(req, "Proposition introuvable ou déjà traitée.", "Proposal not found or already handled.") }, { status: 404 });
+    return NextResponse.json({ error: errText(req, "ai.models.id.review.proposal.not.found.or.already.handled") }, { status: 404 });
   }
 
   const lang = getRequestLang(req);
@@ -50,13 +52,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         userEmail: cat.proposedByEmail,
         type: "category",
         title:
-          lang === "fr"
-            ? `✨ Votre catégorie « ${cat.name} » est validée !`
-            : `✨ Your category "${cat.name}" is approved!`,
+          translate(lang, "categories.id.review.your.category.is.approved", { name: cat.name }),
         body:
-          lang === "fr"
-            ? "Elle est maintenant visible par tout le monde dans le playground."
-            : "It is now visible to everyone in the playground.",
+          translate(lang, "categories.id.review.it.is.now.visible.to.everyone.in.the"),
       });
     }
     return NextResponse.json({ ok: true, status: "approved" });
@@ -70,18 +68,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         userEmail: cat.proposedByEmail,
         type: "category",
         title:
-          lang === "fr"
-            ? `Votre catégorie « ${cat.name} » n'a pas été retenue`
-            : `Your category "${cat.name}" was not accepted`,
+          translate(lang, "categories.id.review.your.category.was.not.accepted", { name: cat.name }),
         body:
-          (lang === "fr"
-            ? "Les prompts concernés passent dans « Sans catégorie » — vous pouvez les reclasser."
-            : "The related prompts moved to \"Uncategorized\" — you can file them again.") +
-          (reason ? (lang === "fr" ? ` Motif : ${reason}` : ` Reason: ${reason}`) : ""),
+          (translate(lang, "categories.id.review.the.related.prompts.moved.to.uncategorized.you.can")) +
+          (reason ? (translate(lang, "ai.models.id.review.reason", { reason: reason })) : ""),
       });
     }
     return NextResponse.json({ ok: true, status: "rejected" });
   }
 
-  return NextResponse.json({ error: errText(req, "Action invalide.", "Invalid action.") }, { status: 400 });
+  return NextResponse.json({ error: errText(req, "ai.models.id.review.invalid.action") }, { status: 400 });
 }
