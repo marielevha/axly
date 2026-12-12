@@ -18,6 +18,38 @@ module.exports = async ({ base, pool, connectionString, configuration }) => {
   const account=async(index,lang='en')=>{const b={email:`mail-${index}@test.invalid`,name:`Mail ${index}`,password:randomBytes(24).toString('hex')};check((await request('/api/auth/register',{method:'POST',cookie:'axly-lang='+lang,body:b})).status,201,'register with durable verification message');const r=await request('/api/auth/login',{method:'POST',body:b});check(r.status,200,'login');return{...b,cookie:r.headers.get('set-cookie').split(';')[0]};};
   try {
     const admin=await account('admin'),member=await account('member','fr');
+    check((await request('/api/admin/environment')).status,401,'environment denies anonymous access');
+    check((await request('/api/admin/environment',{cookie:member.cookie})).status,403,'environment denies contributors');
+    const environment=await request('/api/admin/environment',{cookie:admin.cookie});
+    check(environment.status,200,'environment allows global administrators');
+    assert(environment.headers.get('cache-control').includes('no-store'));checks++;
+    for(const secret of [configuration.RESEND_API_KEY,configuration.RESEND_WEBHOOK_SECRET,configuration.AXLY_MAIL_ENCRYPTION_KEY,connectionString]) {
+      assert(!JSON.stringify(environment.data).includes(secret));checks++;
+    }
+    check(environment.data.variables.find(v=>v.name==='RESEND_API_KEY').value,null,'API key never reaches browser');
+    check(environment.data.variables.find(v=>v.name==='RESEND_API_KEY').configured,true,'key presence visible');
+    const patch = (body, options = {}) => request('/api/admin/environment',{cookie:admin.cookie,method:'PATCH',body,...options});
+    const edit = {changes:{AXLY_MAIL_REPLY_TO:'updated@test.invalid'},revision:environment.data.revision,password:admin.password};
+    check((await patch(edit,{cookie:member.cookie})).status,403,'contributors cannot edit environment');
+    check((await patch(edit,{headers:{origin:'https://evil.invalid'}})).status,403,'environment editing rejects CSRF');
+    check((await patch({...edit,changes:{NODE_ENV:'test'}})).status,400,'protected settings cannot be edited');
+    check((await patch({...edit,changes:{DATABASE_URL:'not-a-database'}})).status,400,'invalid database URL rejected');
+    check((await patch({...edit,password:'incorrect-password'})).status,403,'password confirmation required');
+    const updated=await patch(edit);check(updated.status,200,'administrator can save environment');
+    check(updated.data.restartRequired,true,'save explicitly requires restart');
+    check((await patch(edit)).status,409,'stale revision rejected');
+    const afterEdit=await request('/api/admin/environment',{cookie:admin.cookie});
+    check(afterEdit.data.variables.find(v=>v.name==='AXLY_MAIL_REPLY_TO').value,'updated@test.invalid','GET reads saved .env rather than old process state');
+    check(afterEdit.data.variables.find(v=>v.name==='AXLY_MAIL_REPLY_TO').pendingRestart,true,'pending restart indicated');
+    const replacement='re_new_secret_never_disclosed';
+    check((await patch({...edit,revision:afterEdit.data.revision,changes:{RESEND_API_KEY:replacement}})).status,200,'secret can be replaced without revealing old value');
+    const afterSecret=await request('/api/admin/environment',{cookie:admin.cookie});
+    assert(!JSON.stringify(afterSecret.data).includes(replacement));checks++;
+    const audits=(await pool.query("SELECT detail FROM internal_account_events WHERE action='environment-update-requested'")).rows;
+    assert(audits.length>=2);assert(!JSON.stringify(audits).includes(replacement));assert(!JSON.stringify(audits).includes(admin.password));checks++;
+    check((await patch({...edit,revision:afterSecret.data.revision,password:'incorrect-password'})).status,403,'fifth confirmation attempt counted');
+    check((await patch({...edit,revision:afterSecret.data.revision})).status,429,'confirmation attempts rate limited');
+    check((await request('/email-admin',{cookie:admin.cookie})).headers.get('location'),'/accounts?tab=mail','legacy mail page opens integrated administration tab');
     check((await request('/api/mail/admin')).status,401,'anonymous denied');
     check((await request('/api/mail/admin',{cookie:member.cookie})).status,403,'regular member denied');
     let dashboard=await request('/api/mail/admin',{cookie:admin.cookie});check(dashboard.status,200,'global administrator allowed');

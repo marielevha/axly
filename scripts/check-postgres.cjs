@@ -9,6 +9,7 @@ const mailTestConfig={AXLY_MAIL_PROVIDER:values['mail-only']?'resend':'http',AXL
 // Next.js canonicalizes loopback URLs to localhost for origin checks.
 const port=Number(values.port),base=`http://localhost:${port}`;
 const name='axly_test_'+randomBytes(12).toString('hex');
+const environmentFile=path.join(root,'.tools','postgres-tests',name+'.env');
 const generatedFiles=['next-env.d.ts','tsconfig.json'].map(file=>({file:path.join(root,file),original:fs.readFileSync(path.join(root,file),'utf8')}));
 let child,admin,pool,created=false,log,stopping=false,serverFailure,testRole;
 let mailServer,mailUrl;const mail={messages:[],fail:false};
@@ -24,7 +25,7 @@ async function stop(){
 }
 async function start(connectionString){
  serverFailure=undefined;
- child=spawn(process.execPath,[path.join(root,'node_modules/next/dist/bin/next'),'dev','--hostname','127.0.0.1','--port',String(port)],{cwd:root,windowsHide:true,env:{...process.env,...mailTestConfig,NODE_ENV:'development',DB_PROVIDER:'postgres',DATABASE_URL:connectionString,AXLY_TEST_RUN:'1',AXLY_TEST_DATABASE:name,AXLY_COMMUNITY_ONLY:values['mcp-only']||values['mail-only']?'false':'true',NEXT_PUBLIC_APP_URL:base,AXLY_MAIL_URL:mailUrl,AXLY_MAIL_TOKEN:'integration-mail-only'},stdio:['ignore','pipe','pipe']});
+ child=spawn(process.execPath,[path.join(root,'node_modules/next/dist/bin/next'),'dev','--hostname','127.0.0.1','--port',String(port)],{cwd:root,windowsHide:true,env:{...process.env,...mailTestConfig,NODE_ENV:'development',DB_PROVIDER:'postgres',DATABASE_URL:connectionString,AXLY_TEST_RUN:'1',AXLY_TEST_DATABASE:name,AXLY_TEST_ENV_FILE:environmentFile,AXLY_COMMUNITY_ONLY:values['mcp-only']||values['mail-only']?'false':'true',NEXT_PUBLIC_APP_URL:base,AXLY_MAIL_URL:mailUrl,AXLY_MAIL_TOKEN:'integration-mail-only'},stdio:['ignore','pipe','pipe']});
  const launched=child;
  launched.stdout.pipe(log,{end:false});launched.stderr.pipe(log,{end:false});
  launched.on('error',e=>{if(child===launched)serverFailure=e.code??'SERVER_ERROR';});
@@ -42,6 +43,7 @@ async function main(){
  if(!/^axly_test_[a-f0-9]{24}$/.test(name)||target.pathname===source.pathname)throw Error('Unsafe test database name.');
  const logDirectory=path.join(root,'.tools','postgres-tests');fs.mkdirSync(logDirectory,{recursive:true});
  const logFile=path.join(logDirectory,name+'.log');log=fs.createWriteStream(logFile,{flags:'wx'});
+ fs.writeFileSync(environmentFile,Object.entries(mailTestConfig).map(([key,value])=>key+'='+JSON.stringify(value)).join('\n')+'\n',{mode:0o600});
  admin=new Pool({connectionString:source.toString(),connectionTimeoutMillis:5000});
  if(values['mcp-only']) {
    const role=(await admin.query('SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user')).rows[0];
@@ -92,6 +94,7 @@ main().catch(error=>{console.error('FAIL PostgreSQL Community:',error.code==='ER
  catch(error){console.error('Cleanup failed:',error.code??'CLEANUP_ERROR','Temporary database:',name);process.exitCode=1;}
  finally{
    if(admin)await admin.end();if(log)log.end();if(mailServer)await new Promise(resolve=>mailServer.close(resolve));
+   if(fs.existsSync(environmentFile))fs.unlinkSync(environmentFile);
    for(const {file,original} of generatedFiles) if(fs.readFileSync(file,'utf8').includes('.tools/next-postgres-test')) fs.writeFileSync(file,original);
  }
 });

@@ -10,8 +10,11 @@ import { ACCOUNT_ROLES, type AccountRole, type ManagedAccount, type AccountsData
 import { Button, Card } from '@/components/axly/ui';
 import { PlatformOrganizationsPanel } from '@/components/axly/PlatformOrganizationsPanel';
 import { ContributionsView } from '@/components/axly/ContributionsView';
+import { Mail, Settings2 } from 'lucide-react';
+import { MailAdminView } from '@/components/axly/MailAdminView';
+import { EnvironmentPanel } from '@/components/axly/EnvironmentPanel';
 
-type Tab = 'users' | 'roles' | 'history' | 'organizations' | 'contributions';
+type Tab = 'users' | 'roles' | 'history' | 'organizations' | 'contributions' | 'environment' | 'mail';
 type DialogState = { action: 'create' | 'update' | 'reset-password' | 'suspend' | 'revoke-sessions'; user?: ManagedAccount };
 const inputClass = 'input w-full !rounded-lg';
 const PAGE_SIZE = 12;
@@ -21,6 +24,29 @@ export function AccountsView() {
   const { t, lang } = useI18n();
   const api = useApi<AccountsData>('/api/accounts');
   const [tab, setTab] = useState<Tab>('users');
+  useEffect(() => {
+    const reveal = () => document.getElementById(`admin-tab-${tab}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    reveal();
+    window.addEventListener('resize', reveal);
+    return () => window.removeEventListener('resize', reveal);
+  }, [tab]);
+  useEffect(() => {
+    const sync = () => {
+      const key = new URLSearchParams(window.location.search).get('tab');
+      const allowed = ['users', 'roles', 'history', 'environment', 'mail', ...(!communityOnly ? ['organizations', 'contributions'] : [])];
+      setTab(allowed.includes(key ?? '') ? key as Tab : 'users');
+    };
+    sync();
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
+  }, [communityOnly]);
+  function selectTab(next: Tab) {
+    setTab(next);
+    const url = new URL(window.location.href);
+    if (next === 'users') url.searchParams.delete('tab');
+    else url.searchParams.set('tab', next);
+    window.history.replaceState(window.history.state, '', url.pathname + url.search);
+  }
   const [search, setSearch] = useState('');
   const [role, setRole] = useState('');
   const [status, setStatus] = useState('');
@@ -77,26 +103,38 @@ export function AccountsView() {
     { key: 'users' as const, label: t('Utilisateurs', 'Users'), icon: Users },
     { key: 'roles' as const, label: t('Rôles et permissions', 'Roles and permissions'), icon: ShieldCheck },
     { key: 'history' as const, label: t('Journal d’administration', 'Administration log'), icon: History },
+    { key: 'environment' as const, label: t('Environnement', 'Environment'), icon: Settings2 },
+    { key: 'mail' as const, label: t('E-mails', 'Email'), icon: Mail },
     ...(!communityOnly ? [{ key: 'organizations' as const, label: t('Entreprises et offres', 'Organizations and plans'), icon: ShieldCheck },
     { key: 'contributions' as const, label: t('Contributions', 'Contributions'), icon: Activity }] : []),
   ];
-  const eventLabel = (action: string): string => ({ create: t('Compte créé', 'Account created'), update: t('Profil ou rôle modifié', 'Profile or role changed'), suspend: t('Compte suspendu', 'Account suspended'), activate: t('Compte réactivé', 'Account reactivated'), 'reset-password': t('Mot de passe réinitialisé', 'Password reset'), 'revoke-sessions': t('Sessions fermées', 'Sessions closed') })[action] ?? action;
+  const eventLabel = (action: string): string => ({ 'environment-update-requested': t('Modification de configuration demandée', 'Environment update requested'), create: t('Compte créé', 'Account created'), update: t('Profil ou rôle modifié', 'Profile or role changed'), suspend: t('Compte suspendu', 'Account suspended'), activate: t('Compte réactivé', 'Account reactivated'), 'reset-password': t('Mot de passe réinitialisé', 'Password reset'), 'revoke-sessions': t('Sessions fermées', 'Sessions closed') })[action] ?? action;
   const dialogTitle = !dialog ? '' : ({ create: t('Nouvel utilisateur', 'New user'), update: t('Modifier le compte', 'Edit account'), 'reset-password': t('Réinitialiser le mot de passe', 'Reset password'), suspend: t('Suspendre ce compte ?', 'Suspend this account?'), 'revoke-sessions': t('Fermer toutes les sessions ?', 'Close all sessions?') })[dialog.action];
 
   return <div className="space-y-5">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><h1 className="font-display text-2xl font-bold tracking-tight text-ink md:text-[28px]">{t('Utilisateurs et rôles', 'Users and roles')}</h1><p className="mt-1 text-[13.5px] text-subtle">{t('Pilotez les accès de votre équipe, ses rôles et la sécurité des comptes.', 'Manage your team’s access, roles and account security.')}</p></div>
-      <Button size="sm" onClick={() => openDialog({ action: 'create' })} disabled={api.loading || !!api.error}><Plus size={15} />{t('Nouvel utilisateur', 'New user')}</Button>
+      <div><h1 className="font-display text-2xl font-bold tracking-tight text-ink md:text-[28px]">{t('Administration Axly', 'Axly administration')}</h1><p className="mt-1 text-[13.5px] text-subtle">{t('Les membres, les accès et les services de votre plateforme, au même endroit.', 'Your platform’s members, access and services, all in one place.')}</p></div>
+      {tab === 'users' && <Button size="sm" onClick={() => openDialog({ action: 'create' })} disabled={api.loading || !!api.error}><Plus size={15} />{t('Nouvel utilisateur', 'New user')}</Button>}
     </div>
-    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-      {[{ label: t('Utilisateurs', 'Users'), value: users.length, icon: Users }, { label: t('Comptes actifs', 'Active accounts'), value: users.filter(u => u.status === 'active').length, icon: Check }, { label: t('Comptes suspendus', 'Suspended accounts'), value: users.filter(u => u.status === 'suspended').length, icon: Ban }, { label: t('Administrateurs actifs', 'Active administrators'), value: users.filter(u => u.role === 'Administrateur' && u.status === 'active').length, icon: ShieldCheck }].map(metric => <Card key={metric.label} className="p-4"><div className="flex items-center justify-between gap-2"><span className="text-xs text-subtle">{metric.label}</span><metric.icon size={17} className="text-brand" /></div><p className="mt-3 font-display text-2xl font-semibold text-ink tabular-nums">{api.loading ? '—' : metric.value}</p></Card>)}
-    </div>
-    <div className="overflow-x-auto border-b border-line"><div role="tablist" aria-label={t('Gestion des comptes', 'Account management')} className="flex min-w-max gap-1">{tabs.map(item => <button key={item.key} role="tab" aria-selected={tab === item.key} aria-controls="accounts-panel" onClick={() => setTab(item.key)} className={cn('inline-flex cursor-pointer items-center gap-2 border-b-2 px-3 py-2.5 text-[13px] font-semibold focus-visible:outline focus-visible:outline-brand', tab === item.key ? 'border-brand text-brand' : 'border-transparent text-subtle hover:text-ink')}><item.icon size={15} />{item.label}</button>)}</div></div>
+    <div className="overflow-x-auto border-b border-line"><div role="tablist" onKeyDown={event => {
+      const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+      if (!keys.includes(event.key)) return;
+      event.preventDefault();
+      const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+      const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
+      const index = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (current + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length;
+      buttons[index]?.focus(); buttons[index]?.click();
+    }} aria-label={t('Gestion des comptes', 'Account management')} className="flex min-w-max gap-1">{tabs.map(item => <button key={item.key} id={`admin-tab-${item.key}`} role="tab" tabIndex={tab === item.key ? 0 : -1} aria-selected={tab === item.key} aria-controls="accounts-panel" onClick={() => selectTab(item.key)} className={cn('inline-flex cursor-pointer items-center gap-2 border-b-2 px-3 py-2.5 text-[13px] font-semibold focus-visible:outline focus-visible:outline-brand', tab === item.key ? 'border-brand text-brand' : 'border-transparent text-subtle hover:text-ink')}><item.icon size={15} />{item.label}</button>)}</div></div>
     {notice && <p role="status" className="rounded-lg border border-[#B9D8C5] bg-[#F0F9F3] p-3 text-sm text-[#245D3B]">{notice}</p>}
     {!dialog && error && <p role="alert" className="rounded-lg border border-bad/30 bg-bad/5 p-3 text-sm text-bad">{error}</p>}
-    {api.error ? <Card className="p-6 text-center"><p role="alert" className="mb-4 text-sm text-bad">{t('Impossible de charger les comptes. Vérifiez votre accès administrateur.', 'Cannot load accounts. Check your administrator access.')}</p><Button variant="outline" onClick={() => api.reload()}>{t('Réessayer', 'Try again')}</Button></Card> : <div id="accounts-panel" role="tabpanel">
+    {api.error ? <Card className="p-6 text-center"><p role="alert" className="mb-4 text-sm text-bad">{t('Impossible de charger les comptes. Vérifiez votre accès administrateur.', 'Cannot load accounts. Check your administrator access.')}</p><Button variant="outline" onClick={() => api.reload()}>{t('Réessayer', 'Try again')}</Button></Card> : <div id="accounts-panel" className="space-y-5" role="tabpanel" aria-labelledby={`admin-tab-${tab}`}>
       {tab === 'organizations' && <PlatformOrganizationsPanel />}
       {tab === 'contributions' && <ContributionsView />}
+      {tab === 'environment' && <EnvironmentPanel />}
+      {tab === 'mail' && <MailAdminView />}
+    {tab === 'users' && <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      {[{ label: t('Utilisateurs', 'Users'), value: users.length, icon: Users }, { label: t('Comptes actifs', 'Active accounts'), value: users.filter(u => u.status === 'active').length, icon: Check }, { label: t('Comptes suspendus', 'Suspended accounts'), value: users.filter(u => u.status === 'suspended').length, icon: Ban }, { label: t('Administrateurs actifs', 'Active administrators'), value: users.filter(u => u.role === 'Administrateur' && u.status === 'active').length, icon: ShieldCheck }].map(metric => <Card key={metric.label} className="p-4"><div className="flex items-center justify-between gap-2"><span className="text-xs text-subtle">{metric.label}</span><metric.icon size={17} className="text-brand" /></div><p className="mt-3 font-display text-2xl font-semibold text-ink tabular-nums">{api.loading ? '—' : metric.value}</p></Card>)}
+    </div>}
       {tab === 'users' && <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
           <div className="relative min-w-[180px] flex-1"><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle" /><input aria-label={t('Rechercher un utilisateur', 'Search users')} placeholder={t('Rechercher un nom, un e-mail, une équipe…', 'Search a name, email or team…')} className={cn(inputClass, '!pl-9')} value={search} onChange={e => setSearch(e.target.value)} /></div>

@@ -131,7 +131,7 @@ const PERSONAL_VIEWS = new Set<string>(['mine', 'pepites', 'badges']);
 const isPersonalView = (view: string): view is 'mine' | 'pepites' | 'badges' => PERSONAL_VIEWS.has(view);
 const STUDIO_NAV = { key: "studio" as ViewKey, fr: "Badge Studio", en: "Badge Studio", icon: Medal };
 const ANALYTICS_NAV = { key: "analytics" as ViewKey, fr: "Analytique", en: "Analytics", icon: BarChart3 };
-const ACCOUNTS_NAV = { key: "accounts" as ViewKey, fr: "Utilisateurs et rôles", en: "Users and roles", icon: UsersRound };
+const ACCOUNTS_NAV = { key: "accounts" as ViewKey, fr: "Administration", en: "Administration", icon: UsersRound };
 const MEMBERS_NAV = { key: 'members' as ViewKey, fr: 'Membres', en: 'Members', icon: UsersRound };
 
 const NAV: { key: ViewKey; fr: string; en: string; icon: React.ElementType }[] = [
@@ -215,6 +215,8 @@ function HomeInner() {
     firstSync.current = false;
     // Keep Stripe's return hint until the billing panel can display server confirmation.
     const checkout = new URLSearchParams(window.location.search).get('checkout');
+    const adminTab = new URLSearchParams(window.location.search).get('tab');
+    if (view === 'accounts' && ['users', 'roles', 'history', 'environment', 'mail', 'organizations', 'contributions'].includes(adminTab ?? '')) url += `?tab=${adminTab}`;
     if (first && view === 'billing' && ['complete', 'canceled'].includes(checkout ?? '')) url += `?checkout=${checkout}`;
     if (url === current) return;
     if (first) window.history.replaceState(window.history.state, "", url);
@@ -528,7 +530,7 @@ function HomeInner() {
               </summary>
               <div className="absolute right-0 top-11 z-50 hidden w-60 rounded-2xl border border-line bg-panel p-2 shadow-xl group-open:block">
                 <button onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); navigate('settings'); }} className="block w-full rounded-xl p-3 text-left text-xs font-semibold hover:bg-raised">{t('Paramètres du compte', 'Account settings')}</button>
-                {isAdmin && !isWorkspace && <a href="/email-admin" className="block rounded-xl p-3 text-xs font-semibold hover:bg-raised">{t('Administration des e-mails', 'Email administration')}</a>}
+                {isAdmin && !isWorkspace && <a href="/accounts?tab=mail" className="block rounded-xl p-3 text-xs font-semibold hover:bg-raised">{t('Administration des e-mails', 'Email administration')}</a>}
                 {!communityOnly && <a href="/support" className="block rounded-xl p-3 text-xs font-semibold text-brand hover:bg-raised">☕ {t('Offrir un café à Axly', 'Buy Axly a coffee')}</a>}
                 {!communityOnly && isAdmin && !isWorkspace && <a href="/contributions" className="block rounded-xl p-3 text-xs font-semibold hover:bg-raised">{t('Administration des contributions', 'Contribution administration')}</a>}
               </div>
