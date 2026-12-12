@@ -670,36 +670,20 @@ function HomeInner() {
       </main>
 
       {/* ---------------- MOBILE DOCK ---------------- */}
-      <nav className="axly-dock fixed inset-x-0 bottom-0 z-30 border-t border-line bg-panel/95 backdrop-blur-sm lg:hidden">
-        <div className="mx-auto flex max-w-md items-stretch justify-around px-2 py-1.5">
-          {(isAdmin
-            ? [...NAV, ANALYTICS_NAV, ...(isWorkspace ? [MEMBERS_NAV] : [ACCOUNTS_NAV])]
-            : [...NAV, ...(isWorkspace ? [MEMBERS_NAV] : [])]
-          ).filter(n => signedIn || !PERSONAL_VIEWS.has(n.key)).map((n) => (
-            <button
-              key={n.key}
-              onClick={() => navigate(n.key)}
-              className={cn(
-                "flex min-w-0 flex-1 cursor-pointer flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 transition-colors",
-                view === n.key && !openPromptId ? "text-brand" : "text-subtle",
-              )}
-              aria-label={t(n.fr, n.en)}
-            >
-              <span
-                className={cn(
-                  "inline-flex h-8 w-10 items-center justify-center rounded-full transition-all",
-                  view === n.key && !openPromptId && "bg-brand/15",
-                )}
-              >
-                <n.icon size={19} className={view === n.key && !openPromptId ? "stroke-[2.4]" : ""} />
-              </span>
-              <span className="w-full truncate text-center text-[10px] font-semibold leading-none">
-                {t(n.fr, n.en)}
-              </span>
-            </button>
-          ))}
+      <div className="axly-dock fixed inset-x-0 bottom-0 z-30 border-t border-line bg-panel/95 backdrop-blur-sm lg:hidden">
+        <div className="mx-auto flex max-w-6xl px-2">
+          <AdaptiveNavigation
+            variant="dock"
+            mobileIconsOnly={signedIn}
+            items={(isAdmin
+              ? [...NAV, ANALYTICS_NAV, ...(isWorkspace ? [MEMBERS_NAV] : [ACCOUNTS_NAV])]
+              : [...NAV, ...(isWorkspace ? [MEMBERS_NAV] : [])]
+            ).filter(item => signedIn || !PERSONAL_VIEWS.has(item.key)).map(item => ({ key: item.key, label: t(item.fr, item.en), icon: item.icon }))}
+            activeKey={openPromptId ? null : view}
+            onNavigate={navigate}
+          />
         </div>
-      </nav>
+      </div>
 
       {/* first prompt celebration */}
       <FirstPromptCelebration
