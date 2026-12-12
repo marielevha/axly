@@ -151,7 +151,11 @@ Côté Caddy, les mêmes paramètres et segments sont masqués, et les en-têtes
 plus 90 jours. journald est limité par `/etc/systemd/journald.conf.d/axly.conf`
 (`SystemMaxUse=2G`, `MaxRetentionSec=90day`) — réglage commun à tout le VPS.
 
-Configuration Caddy (dans `/etc/caddy/Caddyfile`, importée par chaque site Axly) :
+Configuration Caddy (dans `/etc/caddy/Caddyfile`, importée par chaque site Axly).
+`/var/log/caddy/` et `axly-access.log` doivent appartenir à `caddy:caddy` : un
+`caddy validate` lancé en root peut créer le fichier au nom de root et faire échouer
+le rechargement (`chown caddy:caddy /var/log/caddy/axly-access.log`). Ne pas
+recharger Caddy pendant un déploiement (voir la maintenance ci-dessus).
 
 ```caddy
 (axly_access_log) {
