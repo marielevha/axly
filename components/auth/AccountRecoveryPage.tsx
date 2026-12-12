@@ -1,11 +1,16 @@
 ﻿"use client";
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { AxlyLogo, AxlyMascot } from '@/components/axly/AxlyMascot';
 import { Button, Card } from '@/components/axly/ui';
 import { readApi } from '@/lib/api-request';
+import { notifyToast } from '@/lib/toasts';
+
+const VERIFIED_MESSAGE='Votre adresse e-mail est vérifiée. Merci !';
 
 export function AccountRecoveryPage({mode}:{mode:'forgot'|'reset'|'verify'}) {
+  const router=useRouter();
   const readMode=useRef<string|null>(null);
   const [token,setToken]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[done,setDone]=useState(false),[ready,setReady]=useState(false);
   useEffect(()=>{
@@ -24,8 +29,10 @@ export function AccountRecoveryPage({mode}:{mode:'forgot'|'reset'|'verify'}) {
       const endpoint=mode==='forgot'?'forgot-password':mode==='reset'?'reset-password':'verify-email';
       const data=await readApi<{message?:string}>(fetch,'/api/auth/'+endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(mode==='forgot'?{email:form.get('email')}:{token,password:form.get('password')})});
       setDone(true);setToken('');
+      // Verified address: back to the home page; the toast survives client-side navigation.
+      if(mode==='verify'){setNotice(VERIFIED_MESSAGE);notifyToast('success',VERIFIED_MESSAGE);router.replace('/');return;}
       if(mode==='reset'){try{localStorage.removeItem('axly:dev-login');}catch{}}
-      setNotice(mode==='forgot'?(data.message??'Si un compte actif correspond, un lien vous sera envoyé.'):mode==='verify'?'Votre adresse e-mail est vérifiée. Merci !':'Votre mot de passe a été changé. Reconnectez-vous avec votre nouveau mot de passe.');
+      setNotice(mode==='forgot'?(data.message??'Si un compte actif correspond, un lien vous sera envoyé.'):'Votre mot de passe a été changé. Reconnectez-vous avec votre nouveau mot de passe.');
     }catch(e){setError(e instanceof Error?e.message:'Action impossible.');}finally{setBusy(false);}
   }
   const title=mode==='forgot'?'Mot de passe oublié ?':mode==='reset'?'Un nouveau mot de passe':'Vérifier votre e-mail';
