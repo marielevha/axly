@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "migrations": {
+    "0000_curly_grey_gargoyle": {
+      "strategy": "restore",
+      "reason": "Historical migration: no reviewed lossless inverse. Recover from verified pre-deployment archive."
+    },
+    "0001_shocking_warstar": {
+      "strategy": "restore",
+      "reason": "Historical migration: no reviewed lossless inverse. Recover from verified pre-deployment archive."
+    },
+    "0002_boring_kang": {
+      "strategy": "restore",
+      "reason": "Historical migration: no reviewed lossless inverse. Recover from verified pre-deployment archive."
+    },
+    "0003_gray_shocker": {
+      "strategy": "restore",
+      "reason": "Historical migration: no reviewed lossless inverse. Recover from verified pre-deployment archive."
+    },
+    "0004_yummy_swordsman": {
+      "strategy": "restore",
+      "reason": "Historical migration: no reviewed lossless inverse. Recover from verified pre-deployment archive."
+    },
+    "0005_axly_teams": {
+      "strategy": "restore",
+      "reason": "Historical migration: no reviewed lossless inverse. Recover from verified pre-deployment archive."
+    },
+    "0006_support_contributions": {
+      "strategy": "restore",
+      "reason": "Historical migration: no reviewed lossless inverse. Recover from verified pre-deployment archive."
+    },
+    "0007_stripe_billing": {
+      "strategy": "restore",
+      "reason": "Historical migration: no reviewed lossless inverse. Recover from verified pre-deployment archive."
+    },
+    "0008_account_security": {
+      "strategy": "restore",
+      "reason": "Historical migration: no reviewed lossless inverse. Recover from verified pre-deployment archive."
+    },
+    "0009_mcp_oauth": {
+      "strategy": "restore",
+      "reason": "Historical migration: no reviewed lossless inverse. Recover from verified pre-deployment archive."
+    },
+    "0010_mcp_writes_teams": {
+      "strategy": "restore",
+      "reason": "Historical migration: no reviewed lossless inverse. Recover from verified pre-deployment archive."
+    },
+    "0011_transactional_mail": {
+      "strategy": "restore",
+      "reason": "Historical migration: no reviewed lossless inverse. Recover from verified pre-deployment archive."
+    },
+    "0012_entity_timestamps": {
+      "strategy": "restore",
+      "reason": "Historical migration: no reviewed lossless inverse. Recover from verified pre-deployment archive."
+    },
+    "0013_content_trash": {
+      "strategy": "restore",
+      "reason": "Historical migration: no reviewed lossless inverse. Recover from verified pre-deployment archive."
+    }
+  }
+}

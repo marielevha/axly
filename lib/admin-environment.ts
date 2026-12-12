@@ -1,5 +1,10 @@
-/** Explicit allowlist: never serialize process.env or credentials to the browser. */
-export function environmentSummary(env: Record<string, string | undefined> = process.env) {
+/** Only known safe values are displayed; custom file variables expose metadata only. */
+export function canManageCustomEnvironmentName(name: string) {
+  if (!/^[A-Z][A-Z0-9_]{0,127}$/.test(name)) return false;
+  if (/^(NODE_|NEXT_PRIVATE_|AXLY_TEST_|AXLY_AGENT_|AXLY_SANDBOX_|LD_|DYLD_|NPM_|UV_|PYTHON|GIT_|BASH)/.test(name)) return false;
+  return !['PATH', 'PATHEXT', 'COMSPEC', 'SYSTEMROOT', 'WINDIR', 'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'TMP', 'TEMP', 'TMPDIR', 'SHELL', 'ENV', 'OPENSSL_CONF', 'OPENSSL_MODULES', 'SSL_CERT_FILE', 'SSL_CERT_DIR', 'NEXT_RUNTIME'].includes(name);
+}
+export function environmentSummary(env: Record<string, string | undefined> = process.env, customNames: string[] = []) {
   const settings = [
     ['application', 'NODE_ENV', 'mode', 'development'],
     ['application', 'NEXT_PUBLIC_APP_URL', 'url', ''],
@@ -30,7 +35,7 @@ export function environmentSummary(env: Record<string, string | undefined> = pro
     ['support', 'SUPPORT_STRIPE_WEBHOOK_SECRET', 'secret', ''],
     ['support', 'SUPPORT_STRIPE_ELIGIBILITY_CONFIRMED', 'boolean', 'false'],
   ] as const;
-  return settings.map(([group, name, type, fallback]) => {
+  const known = settings.map(([group, name, type, fallback]) => {
     const configured = Boolean(env[name]?.trim());
     const raw = env[name] || fallback;
     let value: string | null = null;
@@ -49,6 +54,12 @@ export function environmentSummary(env: Record<string, string | undefined> = pro
     return { group, name, secret: type === 'secret', configured, value, defaulted: !configured && Boolean(fallback),
       editable: !['NODE_ENV', 'AXLY_MAIL_ENCRYPTION_KEY'].includes(name), type, options: type === 'boolean' ? ['true', 'false'] : options[name] ?? null };
   });
+  const names = new Set(known.map(row => row.name as string));
+  const custom = [...new Set(customNames)].filter(name => !names.has(name)).sort().map(name => ({
+    group: 'custom' as const, name, secret: true, configured: Boolean(env[name]?.trim()), value: null,
+    defaulted: false, editable: canManageCustomEnvironmentName(name), type: 'secret' as const, options: null,
+  }));
+  return [...known, ...custom];
 }
 
 export class EnvironmentError extends Error {
@@ -63,7 +74,8 @@ export function validateEnvironmentChanges(input: unknown): Record<string, strin
   const definitions = environmentSummary({});
   for (const [name, value] of entries) {
     const definition = definitions.find(row => row.name === name);
-    if (!definition?.editable || typeof value !== 'string' || value.length > 4096 || /[\x00-\x1f\x7f]/.test(value) || (value.includes("'") && value.includes('"'))) throw new EnvironmentError('invalid');
+    if ((definition ? !definition.editable : !canManageCustomEnvironmentName(name)) || typeof value !== 'string' || value.length > 4096 || /[\x00-\x1f\x7f]/.test(value) || (value.includes("'") && value.includes('"'))) throw new EnvironmentError('invalid');
+    if (!definition) continue;
     if (definition.options && !definition.options.includes(value)) throw new EnvironmentError('invalid');
     if (name === 'NEXT_PUBLIC_APP_URL' || name === 'AXLY_MAIL_URL') {
       try { const url = new URL(value); if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.search || url.hash || (name === 'NEXT_PUBLIC_APP_URL' && url.pathname !== '/') || (process.env.NODE_ENV === 'production' && name === 'NEXT_PUBLIC_APP_URL' && url.protocol !== 'https:')) throw Error(); }

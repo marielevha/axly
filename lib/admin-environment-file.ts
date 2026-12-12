@@ -28,7 +28,7 @@ export async function readEnvironmentFile(file = environmentFilePath(), runtime 
   let writable = true;
   try { await fs.access(file, constants.W_OK); await fs.access(path.dirname(file), constants.W_OK); }
   catch { writable = false; }
-  const variables = environmentSummary({ ...saved, NODE_ENV: runtime.NODE_ENV }).map(row => ({ ...row, pendingRestart: row.name !== 'NODE_ENV' && (saved[row.name] ?? '') !== (runtime[row.name] ?? '') }));
+  const variables = environmentSummary({ ...saved, NODE_ENV: runtime.NODE_ENV }, Object.keys(saved)).map(row => ({ ...row, present: Object.hasOwn(saved, row.name), pendingRestart: row.name !== 'NODE_ENV' && ((saved[row.name] ?? '') !== (runtime[row.name] ?? '') || (Object.hasOwn(saved, row.name) && runtime[row.name] === undefined)) }));
   return { variables, revision: revision(source), writable, restartRequired: variables.some(row => row.pendingRestart) };
 }
 
@@ -55,8 +55,9 @@ export function updateEnvironmentSource(source: string, input: unknown) {
   return next;
 }
 
-export async function writeEnvironmentFile(input: unknown, expectedRevision: string, file = environmentFilePath()) {
+export async function writeEnvironmentFile(input: unknown, expectedRevision: string, file = environmentFilePath(), createOnly = false) {
   const changes = validateEnvironmentChanges(input);
+  if (createOnly && Object.keys(changes).length !== 1) throw new EnvironmentError('invalid');
   const lockPath = `${file}.lock`;
   let lock;
   try { lock = await fs.open(lockPath, 'wx', 0o600); }
@@ -65,8 +66,10 @@ export async function writeEnvironmentFile(input: unknown, expectedRevision: str
   try {
     const source = await read(file);
     if (revision(source) !== expectedRevision) throw new EnvironmentError('conflict', 409);
+    if (createOnly && Object.hasOwn(parse(source), Object.keys(changes)[0])) throw new EnvironmentError('exists', 409);
     await fs.access(file, constants.W_OK);
     const next = updateEnvironmentSource(source, changes);
+    if (Buffer.byteLength(next, 'utf8') > 131072) throw new EnvironmentError('invalid');
     const backupDir = path.join(path.dirname(file), '.data', 'environment-backups');
     await fs.mkdir(backupDir, { recursive: true, mode: 0o700 });
     await fs.chmod(backupDir, 0o700);

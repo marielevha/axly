@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict'), path = require('node:path');
-const { randomUUID, randomBytes, createHmac } = require('node:crypto');
+const { randomUUID, randomBytes, createHmac, createHash } = require('node:crypto');
 module.exports = async ({ base, pool, connectionString, configuration }) => {
   const database = new URL(connectionString).pathname.slice(1);
   assert(/^axly_test_[a-f0-9]{24}$/.test(database), 'Dedicated temporary database required');
@@ -49,6 +49,30 @@ module.exports = async ({ base, pool, connectionString, configuration }) => {
     assert(audits.length>=2);assert(!JSON.stringify(audits).includes(replacement));assert(!JSON.stringify(audits).includes(admin.password));checks++;
     check((await patch({...edit,revision:afterSecret.data.revision,password:'incorrect-password'})).status,403,'fifth confirmation attempt counted');
     check((await patch({...edit,revision:afterSecret.data.revision})).status,429,'confirmation attempts rate limited');
+    const adminId=(await pool.query('SELECT id FROM internal_users WHERE email=$1',[admin.email])).rows[0].id;
+    await pool.query('DELETE FROM internal_auth_limits WHERE key_hash=$1',[createHash('sha256').update('environment:'+adminId).digest('hex')]);
+    const createVariable=(body,options={})=>request('/api/admin/environment',{cookie:admin.cookie,method:'POST',body,...options});
+    const customValue='custom-token-$literal#not-public';
+    const newVariable={changes:{AXLY_CUSTOM_TOKEN:customValue},revision:afterSecret.data.revision,password:admin.password};
+    check((await createVariable(newVariable,{cookie:''})).status,401,'variable creation requires authentication');
+    check((await createVariable(newVariable,{cookie:member.cookie})).status,403,'contributors cannot create variables');
+    check((await createVariable(newVariable,{headers:{origin:'https://evil.invalid'}})).status,403,'variable creation blocks CSRF');
+    check((await createVariable({...newVariable,changes:{NODE_OPTIONS:'--require=bad'}})).status,400,'system variable creation blocked');
+    check((await createVariable({...newVariable,changes:{lowercase:'bad'}})).status,400,'invalid variable names blocked');
+    check((await createVariable({...newVariable,password:'incorrect-password'})).status,403,'creation requires password confirmation');
+    const createdVariable=await createVariable(newVariable);
+    check(createdVariable.status,201,'custom variable created');
+    assert(!JSON.stringify(createdVariable.data).includes(customValue));checks++;
+    const afterCreate=await request('/api/admin/environment',{cookie:admin.cookie});
+    const customRow=afterCreate.data.variables.find(row=>row.name==='AXLY_CUSTOM_TOKEN');
+    check(customRow.group,'custom','new variable appears in custom group');
+    check(customRow.value,null,'new custom value never exposed');
+    check(customRow.pendingRestart,true,'new variable requires service restart');
+    check((await createVariable({...newVariable,revision:afterCreate.data.revision})).status,409,'creation never overwrites an existing variable');
+    check((await createVariable({...newVariable,changes:{ANOTHER_SETTING:'value'}})).status,409,'stale creation rejected');
+    check((await createVariable({...newVariable,changes:{FIRST_SETTING:'one',SECOND_SETTING:'two'}})).status,400,'creation accepts one variable at a time');
+    const creationAudits=(await pool.query("SELECT detail FROM internal_account_events WHERE action='environment-create-requested'")).rows;
+    assert(creationAudits.some(row=>row.detail==='AXLY_CUSTOM_TOKEN'));assert(!JSON.stringify(creationAudits).includes(customValue));checks++;
     check((await request('/email-admin',{cookie:admin.cookie})).headers.get('location'),'/accounts?tab=mail','legacy mail page opens integrated administration tab');
     check((await request('/api/mail/admin')).status,401,'anonymous denied');
     check((await request('/api/mail/admin',{cookie:member.cookie})).status,403,'regular member denied');

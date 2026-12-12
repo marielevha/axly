@@ -18,6 +18,7 @@ function failure(req: Request, error: unknown) {
     authentication: ['Connexion requise.', 'Sign-in required.'], forbidden: ['Accès administrateur global ou origine refusée.', 'Global administrator access required or origin refused.'],
     invalid: ['Une valeur est invalide ou ce réglage est protégé.', 'A value is invalid or this setting is protected.'],
     password: ['Mot de passe administrateur incorrect.', 'Incorrect administrator password.'],
+    exists: ['Cette variable existe déjà. Modifiez-la dans la liste.', 'This variable already exists. Edit it in the list.'],
     conflict: ['La configuration a changé ou une sauvegarde est en cours. Actualisez avant de réessayer.', 'Configuration changed or another save is in progress. Refresh before trying again.'],
     readonly: ['Enregistrement impossible. Vérifiez les droits du fichier .env et de son dossier. Un montage Docker en lecture seule doit être adapté.', 'Unable to save. Check permissions for .env and its directory. A read-only Docker mount must be adjusted.'],
     limited: ['Trop de tentatives. Réessayez dans quinze minutes.', 'Too many attempts. Try again in fifteen minutes.'],
@@ -31,13 +32,14 @@ export async function GET(req: Request) {
     return NextResponse.json(await readEnvironmentFile(), { headers });
   } catch (error) { return failure(req, error); }
 }
-export async function PATCH(req: Request) {
+async function save(req: Request, create: boolean) {
   try {
     const admin = await mailAdmin(req);
     if (!isSameOrigin(req)) throw new EnvironmentError('forbidden', 403);
     const body = await readMailJson(req, 32768);
     if (typeof body.password !== 'string' || body.password.length > 128 || !body.password || typeof body.revision !== 'string' || !/^[a-f0-9]{64}$/.test(body.revision)) throw new EnvironmentError('invalid');
     const changes = validateEnvironmentChanges(body.changes);
+    if (create && Object.keys(changes).length !== 1) throw new EnvironmentError('invalid');
     const pool = getIdentityPool(), now = new Date().toISOString();
     const limit = await pool.query(`INSERT INTO internal_auth_limits (key_hash,attempts,window_end) VALUES ($1,1,$2)
       ON CONFLICT(key_hash) DO UPDATE SET attempts=CASE WHEN internal_auth_limits.window_end<$3 THEN 1 ELSE internal_auth_limits.attempts+1 END,
@@ -47,8 +49,10 @@ export async function PATCH(req: Request) {
     const actor = (await pool.query('SELECT password_hash FROM internal_users WHERE id=$1', [admin.sub])).rows[0];
     if (!actor || !await verifyPassword(body.password, actor.password_hash)) throw new EnvironmentError('password', 403);
     await pool.query('INSERT INTO internal_account_events (id,actor_email,target_email,action,detail,created_at) VALUES ($1,$2,$2,$3,$4,$5)',
-      [randomUUID(), admin.email, 'environment-update-requested', Object.keys(changes).sort().join(', '), now]);
-    const result = await writeEnvironmentFile(changes, body.revision);
-    return NextResponse.json(result, { headers });
+      [randomUUID(), admin.email, create ? 'environment-create-requested' : 'environment-update-requested', Object.keys(changes).sort().join(', '), now]);
+    const result = await writeEnvironmentFile(changes, body.revision, undefined, create);
+    return NextResponse.json(result, { headers, status: create ? 201 : 200 });
   } catch (error) { return failure(req, error); }
 }
+export async function PATCH(req: Request) { return save(req, false); }
+export async function POST(req: Request) { return save(req, true); }

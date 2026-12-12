@@ -1,5 +1,22 @@
 # Axly en local
 
+La base PostgreSQL de développement est `axly_dev`. Le `.env` local doit cibler
+cette base dans `DATABASE_URL` ; la production conserve `axly` dans son propre
+`.env` sur le VPS. Les identifiants restent dans les fichiers non versionnés.
+Appliquer `npm run db:migrate` sur une nouvelle base, puis redémarrer le serveur
+local après un changement de connexion. Les comptes et contenus des deux bases
+sont indépendants.
+
+## Variables personnalisées dans l'administration
+
+Dans `/accounts?tab=environment`, les administrateurs globaux peuvent utiliser
+« Ajouter une variable ». Saisir son nom en majuscules et sa valeur, puis confirmer
+avec le mot de passe administrateur. L'ajout écrit dans le `.env` de cette instance,
+crée une sauvegarde privée et refuse d'écraser une variable existante. Les valeurs
+personnalisées sont ensuite masquées ; les variables système sensibles sont
+protégées. Redémarrer les services pour charger la nouvelle configuration et
+recompiler si nécessaire pour les variables `NEXT_PUBLIC_` exposées au navigateur.
+
 ## E-mails réels : Resend et OVH pour axly-prompt.com
 
 L’envoi transactionnel utilise Resend, une file PostgreSQL/SQLite persistante et un processus `mail-worker`. Les corps en attente sont chiffrés avec AES-256-GCM, puis effacés après acceptation par Resend ou échec définitif. L’application peut fonctionner sans e-mails, mais la récupération et le renvoi de vérification sont alors indisponibles. Les invitations conservent leur lien de partage manuel.
