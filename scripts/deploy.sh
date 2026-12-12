@@ -10,6 +10,7 @@ WORKER_SERVICE="${AXLY_WORKER_SERVICE:-axly-mail-worker}"
 PG_CONTAINER="${AXLY_PG_CONTAINER:-axly-postgres-postgres-1}"
 BACKUP_DIR="${AXLY_BACKUP_DIR:-/var/backups/axly}"
 BACKUP_KEEP="${AXLY_BACKUP_KEEP:-14}"
+LOG_DIR="${AXLY_LOG_DIR:-/var/log/axly}"
 HEALTH_URL="${AXLY_HEALTH_URL:-http://127.0.0.1:3100/login}"
 BRANCH="${AXLY_BRANCH:-main}"
 FORCE=0
@@ -22,10 +23,60 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 if [[ "${AXLY_DEPLOY_PRIVATE_COPY:-0}" != 1 ]]; then
   RUN_DIR="$(mktemp -d /var/tmp/axly-deploy-XXXXXX)"
   cp -- "$0" "$RUN_DIR/deploy.sh"
+  cp -- "$APP_DIR/scripts/deploy-log.cjs" "$RUN_DIR/deploy-log.cjs"
   trap 'rm -rf -- "$RUN_DIR"' EXIT
-  AXLY_DEPLOY_PRIVATE_COPY=1 bash "$RUN_DIR/deploy.sh" "$@"
+  AXLY_DEPLOY_LOG_HELPER="$RUN_DIR/deploy-log.cjs" AXLY_DEPLOY_PRIVATE_COPY=1 bash "$RUN_DIR/deploy.sh" "$@"
   exit $?
 fi
+# Start durable tracing before preflight, including skipped/failed deployments.
+LOG_SOURCE="${AXLY_DEPLOY_LOG_HELPER:-$APP_DIR/scripts/deploy-log.cjs}"
+LOG_RUN="$(node "$LOG_SOURCE" init "$LOG_DIR" "$APP_DIR" "$BRANCH")"
+cp -- "$LOG_SOURCE" "$LOG_RUN/deploy-log.cjs"
+cp -- "$0" "$LOG_RUN/deploy.sh"
+LOG_HELPER="$LOG_RUN/deploy-log.cjs"
+logtool() { node "$LOG_HELPER" "$@"; }
+CURRENT_STAGE=preflight
+STEP_NUMBER=0
+DEPLOY_RESULT=running
+exec 3>&1 4>&2
+exec > >(logtool stream "$LOG_RUN/deployment.log" "$APP_DIR/.env") 2>&1
+LOG_PID=$!
+finish_logging() {
+  local code="$1"
+  trap - EXIT
+  if [[ "$DEPLOY_RESULT" == running ]]; then DEPLOY_RESULT=failed; fi
+  log "DEPLOYMENT END status=$DEPLOY_RESULT exit=$code stage=$CURRENT_STAGE"
+  logtool finish "$LOG_RUN" "$APP_DIR/.env" "$code" "$DEPLOY_RESULT" "$CURRENT_STAGE" || code=74
+  exec 1>&3 2>&4
+  if ! wait "$LOG_PID"; then printf 'Deployment log writer failed: %s\n' "$LOG_RUN" >&2; code=74; fi
+  exit "$code"
+}
+trap 'finish_logging $?' EXIT
+step() {
+  local name="$1" started="$SECONDS" code=0 file
+  local -a statuses
+  shift
+  CURRENT_STAGE="$name"
+  STEP_NUMBER=$((STEP_NUMBER + 1))
+  printf -v file '%s/steps/%02d-%s.log' "$LOG_RUN" "$STEP_NUMBER" "$name"
+  log "STEP START $name"
+  logtool event "$LOG_RUN" "$APP_DIR/.env" step-start "$name" running 0 0 || return 74
+  if "$@" 2>&1 | logtool stream "$file" "$APP_DIR/.env" plain; then
+    statuses=("${PIPESTATUS[@]}")
+  else
+    statuses=("${PIPESTATUS[@]}")
+  fi
+  code="${statuses[0]}"
+  if [[ "${statuses[1]}" -ne 0 ]]; then code=74; fi
+  local status=success
+  if [[ "$code" -ne 0 ]]; then status=failed; fi
+  log "STEP END $name status=$status exit=$code duration=$((SECONDS - started))s"
+  logtool event "$LOG_RUN" "$APP_DIR/.env" step-end "$name" "$status" "$code" "$((SECONDS - started))" || return 74
+  return "$code"
+}
+log "DEPLOYMENT START branch=$BRANCH force=$FORCE logs=$LOG_RUN"
+logtool event "$LOG_RUN" "$APP_DIR/.env" deployment-start preflight running 0 0
+logtool metadata "$LOG_RUN" "$APP_DIR/.env" forced "$FORCE" operator "${SUDO_USER:-root}" deploymentPid "$$"
 [[ "$BACKUP_KEEP" =~ ^[1-9][0-9]*$ ]] || die 'Invalid backup retention.'
 [[ -d "$APP_DIR/.git" && -f "$APP_DIR/.env" && ! -L "$APP_DIR/.env" ]] || die 'Repository or regular .env missing.'
 for command in sudo git docker node npm flock curl systemctl mktemp ss; do command -v "$command" >/dev/null || die "Missing command: $command"; done
@@ -46,18 +97,19 @@ if systemctl is-active --quiet "$WORKER_SERVICE" || systemctl is-enabled --quiet
   systemctl cat "$WORKER_SERVICE" >/dev/null || die 'Worker service missing.'
 fi
 PREVIOUS="$(as_app git rev-parse HEAD)"
-as_app git fetch --quiet origin "$BRANCH"
+step git-fetch as_app git fetch --quiet origin "$BRANCH"
 TARGET="$(as_app git rev-parse "refs/remotes/origin/$BRANCH")"
-as_app git merge-base --is-ancestor "$PREVIOUS" "$TARGET" || die 'Divergent history.'
-if [[ "$PREVIOUS" == "$TARGET" && $FORCE -eq 0 ]]; then log 'Already current (--force to rebuild).'; exit 0; fi
+logtool metadata "$LOG_RUN" "$APP_DIR/.env" previousCommit "$PREVIOUS" targetCommit "$TARGET" applicationService "$SERVICE" workerService "$WORKER_SERVICE"
+step git-history as_app git merge-base --is-ancestor "$PREVIOUS" "$TARGET" || die 'Divergent history.'
+if [[ "$PREVIOUS" == "$TARGET" && $FORCE -eq 0 ]]; then DEPLOY_RESULT=skipped; log 'Already current (--force to rebuild).'; exit 0; fi
 [[ ! -L "$BACKUP_DIR" ]] || die 'Backup directory cannot be a symlink.'
 mkdir -p "$BACKUP_DIR"
 chown root:root "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
 RELEASE_DIR="$(mktemp -d "$BACKUP_DIR/release-$(date +%Y%m%d-%H%M%S)-XXXXXX")"
 BACKUP="$RELEASE_DIR/database.dump"
-BUILD_LOG="$RELEASE_DIR/build.log"
-ROLLBACK_LOG="$RELEASE_DIR/rollback.log"
+printf '%s\n' "$LOG_RUN" > "$RELEASE_DIR/logs.path"
+logtool metadata "$LOG_RUN" "$APP_DIR/.env" recoveryDirectory "$RELEASE_DIR"
 STATE="$RELEASE_DIR/migrations.json"
 GATE_STATE="$RELEASE_DIR/maintenance.json"
 PAUSE_FILE="$APP_DIR/.data/deploy-maintenance"
@@ -77,6 +129,15 @@ assert_quiet() {
 }
 dump_db() { docker exec "$PG_CONTAINER" sh -c 'db="$1"; shift; exec pg_dump -U "$POSTGRES_USER" -d "$db" "$@"' sh "$DB_NAME" "$@"; }
 fingerprint_db() { dump_db "$@" | helper deploy-fingerprint; }
+backup_database() {
+  dump_db --create -Fc > "$BACKUP" || return 1
+  log "Database archive created: $BACKUP ($(wc -c < "$BACKUP") bytes)"
+}
+snapshot_fingerprints() {
+  fingerprint_db --schema-only --create > "$RELEASE_DIR/schema.sha256" || return 1
+  fingerprint_db --data-only > "$RELEASE_DIR/data.sha256" || return 1
+  log 'Schema, data and sequence fingerprints saved.'
+}
 verify_database() {
   local actual_schema actual_data
   gate assert || return 1
@@ -106,8 +167,8 @@ stop_services() {
 # The worker runs paused during candidate checks: heartbeat, no delivery.
 start_app() { systemctl restart "$SERVICE"; }
 open_release() {
-  gate assert || return 1
-  health_check 0 || return 1
+  step check-maintenance gate assert || return 1
+  step application-health health_check 0 || return 1
   if [[ $WORKER_EXPECTED -eq 1 ]]; then
     if [[ "${1:-candidate}" == candidate ]]; then
       grep -Fq 'const DEPLOY_PAUSE_PROTOCOL = 1;' scripts/mail-worker.cjs || { log 'Candidate worker does not support safe deployment pause.'; return 1; }
@@ -115,10 +176,10 @@ open_release() {
     # Recovered historical workers may not support pause. Recovery never
     # restores the database again after this point, avoiding duplicate mail.
     WORKER_STARTED="$(date +%s%3N)"
-    systemctl restart "$WORKER_SERVICE" || return 1
-    health_check 1 || return 1
+    step start-worker systemctl restart "$WORKER_SERVICE" || return 1
+    step worker-health health_check 1 || return 1
   fi
-  gate off || return 1
+  step disable-maintenance gate off || return 1
   # From this point database rollback is forbidden: public writes may resume.
   RECOVERY_REQUIRED=0
   rm -f -- "$PAUSE_FILE" || return 1
@@ -129,47 +190,51 @@ restore_archive() {
   # --create/--clean drops and recreates the DATABASE, including objects absent
   # from the backup. --clean alone would leave newly added tables behind.
   [[ "$DB_NAME" != postgres && "$DB_NAME" != template0 && "$DB_NAME" != template1 ]] || return 1
-  docker exec -i "$PG_CONTAINER" sh -c 'exec pg_restore -U "$POSTGRES_USER" --clean --if-exists --create --exit-on-error -d postgres' < "$BACKUP" >> "$ROLLBACK_LOG" 2>&1 || return 1
+  docker exec -i "$PG_CONTAINER" sh -c 'exec pg_restore -U "$POSTGRES_USER" --clean --if-exists --create --exit-on-error -d postgres' < "$BACKUP" || return 1
   verify_database
 }
 RECOVERY_REQUIRED=0
 DATABASE_TOUCHED=0
 BACKUP_READY=0
-exec 3>&1 4>&2
 recover() {
   local code="$1" restored=0
+  DEPLOY_RESULT=failed
+  log "ERROR stage=$CURRENT_STAGE exit=$code line=${2:-unknown}"
   trap - ERR INT TERM
   set +e
   if [[ $RECOVERY_REQUIRED -eq 1 ]]; then
-    log "Failure: recovering ${PREVIOUS:0:7}. Protected logs: $RELEASE_DIR"
-    if ! gate assert || ! stop_services; then die 'Cannot guarantee maintenance and stopped services; manual recovery required.'; fi
+    log "Failure: recovering ${PREVIOUS:0:7}. Logs: $LOG_RUN; recovery files: $RELEASE_DIR"
+    if ! step recovery-maintenance gate assert || ! step recovery-stop-services stop_services; then DEPLOY_RESULT=recovery_failed; die 'Cannot guarantee maintenance and stopped services; manual recovery required.'; fi
     if [[ $DATABASE_TOUCHED -eq 1 ]]; then
       if [[ $BACKUP_READY -ne 1 ]]; then die 'No verified archive: maintenance retained.'; fi
-      if assert_quiet && helper deploy-db down "$STATE" "$RELEASE_DIR/migrations" >> "$ROLLBACK_LOG" 2>&1 && verify_database; then
+      if step recovery-database-quiescence assert_quiet && step inverse-migrations helper deploy-db down "$STATE" "$RELEASE_DIR/migrations" && step verify-inverse-database verify_database; then
         log 'Database restored using inverse migrations.'
+        logtool metadata "$LOG_RUN" "$APP_DIR/.env" recoveryMethod inverse-migrations
         restored=1
       else
         log 'Inverse unavailable, failed or baseline mismatch: restoring full database archive.'
-        if restore_archive; then restored=1; fi
+        if step restore-database-archive restore_archive; then restored=1; logtool metadata "$LOG_RUN" "$APP_DIR/.env" recoveryMethod database-archive; fi
       fi
-      if [[ $restored -ne 1 ]]; then die 'Database recovery failed. Services stopped, maintenance retained; manual intervention required.'; fi
+      if [[ $restored -ne 1 ]]; then DEPLOY_RESULT=recovery_failed; die 'Database recovery failed. Services stopped, maintenance retained; manual intervention required.'; fi
     fi
     if cp "$RELEASE_DIR/app.env" .env && chown "$APP_USER:$APP_GROUP" .env && chmod 600 .env &&
-       as_app git reset --hard "$PREVIOUS" >> "$ROLLBACK_LOG" 2>&1 &&
-       as_app npm ci --include=dev --no-audit --no-fund >> "$ROLLBACK_LOG" 2>&1 &&
-       as_app npm run build >> "$ROLLBACK_LOG" 2>&1 &&
-       as_app git restore -- next-env.d.ts && start_app && open_release recovered; then
+       step restore-code as_app git reset --hard "$PREVIOUS" &&
+       step recovery-dependencies as_app npm ci --include=dev --no-audit --no-fund &&
+       step recovery-build as_app npm run build &&
+       as_app git restore -- next-env.d.ts && step recovery-start-application start_app && open_release recovered; then
+      DEPLOY_RESULT=rolled_back
       log 'Previous code, environment and database restored; application reopened.'
     else
-      if [[ $RECOVERY_REQUIRED -eq 1 ]]; then stop_services; fi
-      log 'Recovery incomplete; inspect protected rollback.log. Maintenance is retained unless the release was already reopened.'
+      DEPLOY_RESULT=recovery_failed
+      if [[ $RECOVERY_REQUIRED -eq 1 ]]; then step recovery-final-stop stop_services; fi
+      log 'Recovery incomplete; inspect the deployment step logs. Maintenance is retained unless the release was already reopened.'
     fi
   fi
   exit "$code"
 }
-trap 'recover $? >&3 2>&4' ERR
-trap 'recover 130 >&3 2>&4' INT
-trap 'recover 143 >&3 2>&4' TERM
+trap 'recover $? "$LINENO"' ERR
+trap 'recover 130 "$LINENO"' INT
+trap 'recover 143 "$LINENO"' TERM
 log 'Verifying database identity and loopback-only application listener'
 DB_NAME="$(check_app database-name)"
 [[ "$DB_NAME" != postgres && "$DB_NAME" != template0 && "$DB_NAME" != template1 ]] || die 'A dedicated application database is required.'
@@ -182,48 +247,50 @@ LISTENERS="$(ss -H -lnt "sport = :$APP_PORT")"
 while read -r _ _ _ address _; do
   [[ "$address" == "127.0.0.1:$APP_PORT" || "$address" == "[::1]:$APP_PORT" ]] || die 'Application must listen on loopback only; otherwise Caddy maintenance can be bypassed.'
 done <<< "$LISTENERS"
+logtool metadata "$LOG_RUN" "$APP_DIR/.env" database "$DB_NAME" backupArchive "$BACKUP"
 log 'Enabling host-scoped Caddy maintenance'
 log "Recovery files: $RELEASE_DIR"
-gate on
+step enable-maintenance gate on
 RECOVERY_REQUIRED=1
 if [[ ! -d "$APP_DIR/.data" ]]; then install -d -m 700 -o "$APP_USER" -g "$APP_GROUP" "$APP_DIR/.data"; fi
 printf '%s\n' "$RELEASE_DIR" > "$PAUSE_FILE"
 chmod 644 "$PAUSE_FILE"
 log 'Stopping services and draining database clients'
-stop_services
-assert_quiet
+step stop-services stop_services
+step database-quiescence assert_quiet
 log 'Backing up the quiescent database, registry, schema and data'
-dump_db --create -Fc > "$BACKUP"
-docker exec -i "$PG_CONTAINER" pg_restore --list < "$BACKUP" >/dev/null
-docker exec -i "$PG_CONTAINER" pg_restore --file=/dev/null < "$BACKUP"
-helper deploy-db snapshot "$STATE"
-fingerprint_db --schema-only --create > "$RELEASE_DIR/schema.sha256"
-fingerprint_db --data-only > "$RELEASE_DIR/data.sha256"
+step backup-database backup_database
+step verify-backup-catalog docker exec -i "$PG_CONTAINER" pg_restore --list < "$BACKUP"
+step verify-backup-payload docker exec -i "$PG_CONTAINER" pg_restore --file=/dev/null < "$BACKUP"
+step snapshot-migration-registry helper deploy-db snapshot "$STATE"
+step snapshot-database-fingerprints snapshot_fingerprints
 BACKUP_READY=1
 log "Verified recovery archive: $BACKUP"
-as_app git merge --ff-only --quiet "$TARGET"
+step update-code as_app git merge --ff-only --quiet "$TARGET"
 # Preserve the NEW inverse files before resetting Git in any recovery path.
 cp -a db/migrations "$RELEASE_DIR/migrations"
 log 'Installing dependencies and preparing mail settings'
-as_app npm ci --include=dev --no-audit --no-fund >> "$BUILD_LOG" 2>&1
-as_app npm run -s mail:setup >> "$BUILD_LOG" 2>&1
+step install-dependencies as_app npm ci --include=dev --no-audit --no-fund
+step prepare-mail as_app npm run -s mail:setup
 chown "$APP_USER:$APP_GROUP" .env
 chmod 600 .env
 gate assert
 assert_quiet
 log 'Applying migrations'
 DATABASE_TOUCHED=1
-as_app npm run -s db:migrate >> "$BUILD_LOG" 2>&1
+step apply-migrations as_app npm run -s db:migrate
 log 'Building'
-as_app npm run build >> "$BUILD_LOG" 2>&1
+step build as_app npm run build
 as_app git restore -- next-env.d.ts
 gate assert
 log 'Checking candidate privately before reopening public traffic'
-start_app
+step start-application start_app
 open_release
+DEPLOY_RESULT=success
 trap - ERR INT TERM
+logtool metadata "$LOG_RUN" "$APP_DIR/.env" deployedCommit "$TARGET"
 mapfile -d '' RELEASES < <(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d -name 'release-*' -print0 | sort -zr)
 for ((i=BACKUP_KEEP; i<${#RELEASES[@]}; i++)); do
   [[ "${RELEASES[i]}" == "$RELEASE_DIR" ]] || rm -rf -- "${RELEASES[i]}"
 done
-log "Deployed ${TARGET:0:7}. Backups and logs: $RELEASE_DIR"
+log "Deployed ${TARGET:0:7}. Backups: $RELEASE_DIR; logs: $LOG_RUN"

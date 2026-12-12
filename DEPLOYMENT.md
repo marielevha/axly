@@ -12,7 +12,7 @@ Le dépôt doit être sur `main`, propre et sans modifications locales. `.env` d
 être ignoré par Git. Le script refuse une divergence Git, une base système ou un
 serveur applicatif exposé hors boucle locale. Les paramètres `AXLY_APP_DIR`,
 `AXLY_APP_USER`, `AXLY_SERVICE`, `AXLY_WORKER_SERVICE`, `AXLY_PG_CONTAINER`,
-`AXLY_BACKUP_DIR`, `AXLY_BACKUP_KEEP`, `AXLY_HEALTH_URL` et `AXLY_BRANCH` restent
+`AXLY_BACKUP_DIR`, `AXLY_BACKUP_KEEP`, `AXLY_LOG_DIR`, `AXLY_HEALTH_URL` et `AXLY_BRANCH` restent
 configurables. PostgreSQL doit être une base dédiée à Axly et le compte Docker
 `POSTGRES_USER` doit pouvoir la sauvegarder, la supprimer et la recréer avec ses
 propriétaires et permissions.
@@ -45,8 +45,8 @@ root privé `/var/backups/axly/release-*` contient :
   vérifier sa décompression ;
 - `migrations.json`, registre Drizzle et état de sa séquence ;
 - `schema.sha256` et `data.sha256`, empreintes logiques avant migration ;
-- les nouveaux fichiers de migration et les journaux protégés `build.log` et
-  `rollback.log`.
+- les nouveaux fichiers de migration et `logs.path`, qui indique le dossier
+  persistant des journaux de ce déploiement.
 
 Les 14 derniers répertoires sont conservés par défaut, après un déploiement réussi.
 Les anciens fichiers `axly-*.dump` ne sont pas supprimés par cette rotation.
@@ -54,6 +54,64 @@ Les empreintes couvrent schéma, fonctions, politiques, métadonnées de base,
 permissions, données et séquences exportées par pg_dump, sans dépendre de l'ordre
 physique des lignes. Leur calcul lit l'intégralité de la base et peut être coûteux
 sur de grosses bases ; ces traitements ont lieu pendant la maintenance.
+
+## Journaux persistants du déploiement
+
+Le script prépare `/var/log/axly/` (`AXLY_LOG_DIR` permet un autre chemin absolu).
+Si le dossier est absent, il est créé avec le propriétaire root et les droits
+`0750`. S'il existe déjà, son contenu, son propriétaire et ses permissions ne sont
+pas modifiés. Un lien symbolique, un dossier non détenu par root ou accessible en
+écriture au groupe/aux autres provoque un refus, sans correction automatique.
+
+Chaque invocation produit un nouveau dossier privé `0700`, même si le dépôt est
+déjà à jour ou si les vérifications préalables échouent :
+
+```text
+/var/log/axly/
+└── deploy-20261212T180000Z-a1b2c3d4/
+    ├── deployment.log       # déroulement complet horodaté, erreurs incluses
+    ├── summary.json         # résultat, durées, commits, services, base, sauvegarde
+    ├── events.jsonl         # événements structurés début/fin d'étape
+    ├── deploy.sh            # copie du script réellement exécuté
+    ├── deploy-log.cjs       # outil de journalisation figé pour cette exécution
+    └── steps/
+        ├── 01-git-fetch.log
+        ├── 02-git-history.log
+        └── ...             # sauvegarde, migrations, build, santé, récupération
+```
+
+Les fichiers sont privés (`0600`). Les sorties standard et d'erreur sont réunies,
+horodatées en UTC et affichées aussi dans le terminal. Chaque étape exécutée
+enregistre son nom, sa durée et son code de sortie. Le résumé contient les commits
+précédent/cible, la machine, la version Node, les chemins de sauvegarde et, le cas
+échéant, la méthode de récupération utilisée. Les états finaux sont `success`,
+`skipped`, `failed`, `rolled_back` et `recovery_failed` ; une version restaurée
+conserve le code de sortie non nul de l'échec initial.
+
+Les secrets connus du `.env`, les valeurs personnalisées longues et les
+identifiants présents dans les URL sont filtrés avant enregistrement et affichage.
+Les valeurs de configuration et les commandes avec leurs arguments ne sont pas
+déversées dans les journaux. Les archives binaires et les données SQL ne sont pas
+envoyées dans la capture des étapes. Le catalogue de l'archive peut toutefois
+contenir des noms de tables ou de workspaces : ces journaux restent réservés à root.
+
+Exemples de consultation (remplacer le nom du dossier) :
+
+```bash
+sudo tail -f /var/log/axly/deploy-.../deployment.log
+sudo cat /var/log/axly/deploy-.../summary.json
+sudo cat /var/log/axly/deploy-.../events.jsonl
+sudo less /var/log/axly/deploy-.../steps/XX-build.log
+```
+
+Les journaux restent hors du dépôt et survivent aux mises à jour ainsi qu'à la
+rotation des sauvegardes. Ce script ne les purge pas automatiquement. Les services
+applicatifs continuent d'utiliser journald (`journalctl -u axly`,
+`journalctl -u axly-mail-worker`, `journalctl -u caddy`) : cette évolution concerne
+la trace du déploiement, pas une redirection de tous les services.
+Si l'initialisation du journal échoue, aucune modification de l'application n'est
+entreprise. Les erreurs précédant le démarrage du journal (arguments invalides,
+absence de Node, échec de copie initiale) restent affichées dans le terminal.
 
 ## Retour arrière : inverse, puis archive
 
@@ -119,6 +177,7 @@ Même un inverse déclaré sans perte est vérifié contre la sauvegarde réelle
 
 ```bash
 npm run test:deploy                    # composants, Caddy simulé, pause worker
+npm run test:deploy:logs               # création du dossier, capture et secrets
 python scripts/check-deploy.py         # orchestration, erreurs, bascules down/archive
 npm run test:deploy:postgres           # base PostgreSQL jetable, inverses réels
 node scripts/check-deploy-caddy.cjs    # Caddy installé : instance/ports isolés
@@ -133,7 +192,8 @@ existant : il utilise un processus, une API, des ports et un répertoire sépar�
 ## Intervention manuelle après échec irrécupérable
 
 Conserver la maintenance et arrêter les services avant toute intervention. Lire
-`rollback.log` et vérifier l'identité de la base et de l'archive. Ne jamais rouvrir
+le `deployment.log` indiqué par `logs.path`, les fichiers `steps/` et vérifier
+l'identité de la base et de l'archive. Ne jamais rouvrir
 les accès tant que la version et la base ne sont pas cohérentes. Les outils figés
 dans le répertoire `release-*` permettent de vérifier ou retirer la maintenance :
 
