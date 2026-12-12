@@ -8,6 +8,7 @@ import { and, eq, or } from "drizzle-orm";
 import { getCurrentUser, errText } from "@/lib/server-user";
 
 import { promptAccessResponse } from "@/lib/prompt-access";
+import { requireVerifiedEmail } from "@/lib/auth/verification";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,10 @@ export async function PATCH(req: Request, { params }: Params) {
   if (col.ownerEmail !== user.email) return NextResponse.json({ error: errText(req, "Seul le propriétaire peut modifier.", "Only the owner can edit.") }, { status: 403 });
 
   const b = (await req.json()) as { name?: string; description?: string; isShared?: boolean };
+  if (b.isShared === true && !col.isShared) {
+    const unverified = await requireVerifiedEmail(req, user.email, "collection.share");
+    if (unverified) return unverified;
+  }
   const updates: Record<string, unknown> = {};
   if (b.name !== undefined && b.name.trim()) updates.name = b.name.trim().slice(0, 80);
   if (b.description !== undefined) updates.description = b.description.trim().slice(0, 300);

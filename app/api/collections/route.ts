@@ -6,6 +6,7 @@ import { ensureSeeded } from "@/lib/seed";
 import { getCurrentUser, errText } from "@/lib/server-user";
 import { toIso } from "@/lib/queries";
 import { promptAccessResponse } from "@/lib/prompt-access";
+import { requireVerifiedEmail } from "@/lib/auth/verification";
 
 export const dynamic = "force-dynamic";
 
@@ -62,6 +63,10 @@ export async function POST(req: Request) {
   const b = (await req.json()) as { name?: string; description?: string; isShared?: boolean; promptIds?: string[] };
   const name = (b.name ?? "").trim();
   if (!name) return NextResponse.json({ error: errText(req, "Le nom de la collection est obligatoire.", "Collection name is required.") }, { status: 400 });
+  if (b.isShared ?? true) {
+    const unverified = await requireVerifiedEmail(req, user.email, "collection.share");
+    if (unverified) return unverified;
+  }
   for (const id of b.promptIds ?? []) {
     if (typeof id !== 'string' || (await promptAccessResponse(req, id))) return NextResponse.json({ error: 'Prompt inaccessible.' }, { status: 404 });
   }

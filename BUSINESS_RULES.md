@@ -36,8 +36,8 @@
 
 ## Confirmation de l'adresse e-mail (Community)
 
-- Sans adresse confirmée, un membre connecté peut explorer, copier et réutiliser des prompts, gérer ses favoris et collections, et écrire des brouillons.
-- Une adresse confirmée est exigée pour : publier un prompt (création publiée, passage d'un brouillon à « publié », publication via MCP), commenter ou modifier un commentaire, réagir à un commentaire, évaluer un prompt, et gagner des badges. Le classement ne compte que les prompts publiés, il n'inclut donc que des membres confirmés.
+- Sans adresse confirmée, un membre connecté peut explorer, copier et réutiliser des prompts, gérer ses favoris, créer des collections privées et écrire des brouillons.
+- Une adresse confirmée est exigée pour : publier un prompt (création publiée, passage d'un brouillon à « publié », publication via MCP), commenter ou modifier un commentaire, réagir à un commentaire, évaluer un prompt, créer une collection partagée ou rendre partagée une collection privée (les collections sont partagées par défaut : sans confirmation, il faut choisir « Privée »), et gagner des badges. Le classement ne compte que les prompts publiés, il n'inclut donc que des membres confirmés.
 - Après la création du compte, un écran indique qu'un e-mail de vérification a été envoyé (ou qu'il n'a pas pu l'être) avant la connexion. Connecté sans confirmation, le membre voit un bandeau avec « Renvoyer l'e-mail ».
 - Après confirmation du lien, le membre est redirigé vers l'Accueil avec un message de confirmation.
 - Exemptions : Modérateurs et Administrateurs ; workspaces Teams (l'accès passe par une invitation envoyée par e-mail).
