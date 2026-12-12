@@ -3,34 +3,51 @@ import { isSameOrigin, publicUrl } from '@/lib/request-origin';
 import { getSessionFromRequest } from '@/lib/auth/session';
 import { englishPagePath } from '@/lib/route-aliases';
 import { communityOnlyEnabled, isExtendedFeaturePath } from '@/lib/app-features';
+import { logger, newRequestId, requestFields, REQUEST_ID_HEADER } from '@/lib/logger';
+// Every request gets an id, forwarded to route handlers and returned to the client
+// (and thus to the Caddy access log) to correlate application and HTTP logs.
 export async function proxy(req: NextRequest) {
+  const requestId = newRequestId();
+  const headers = new Headers(req.headers);
+  headers.set(REQUEST_ID_HEADER, requestId);
+  const response = await route(req, headers);
+  response.headers.set(REQUEST_ID_HEADER, requestId);
+  return response;
+}
+async function route(req: NextRequest, headers: Headers): Promise<NextResponse> {
+  const pass = () => NextResponse.next({ request: { headers } });
+  const context = () => requestFields({ headers, method: req.method, url: req.url });
   const path = req.nextUrl.pathname;
-  if ((path === '/api/mail/webhook' || path === '/api/mail/unsubscribe') && req.method === 'POST') return NextResponse.next();
-  if (path === '/mail/unsubscribe' && ['GET','HEAD'].includes(req.method)) return NextResponse.next();
+  if ((path === '/api/mail/webhook' || path === '/api/mail/unsubscribe') && req.method === 'POST') return pass();
+  if (path === '/mail/unsubscribe' && ['GET','HEAD'].includes(req.method)) return pass();
   // MCP is anonymous/read-only and validates Origin in its own transport handler.
-  if (path === '/api/mcp' || path === '/api/mcp/personal' || path.startsWith('/api/oauth/') || path.startsWith('/.well-known/oauth-')) return NextResponse.next();
+  if (path === '/api/mcp' || path === '/api/mcp/personal' || path.startsWith('/api/oauth/') || path.startsWith('/.well-known/oauth-')) return pass();
   if (communityOnlyEnabled() && isExtendedFeaturePath(englishPagePath(path) ?? path)) {
     return path.startsWith('/api/')
       ? NextResponse.json({ error: 'Fonctionnalité indisponible en mode Community.' }, { status: 404 })
       : NextResponse.redirect(publicUrl('/', req));
   }
-  if (path === '/api/billing/webhook' && req.method === 'POST') return NextResponse.next();
-  if (/^\/api\/support\/webhooks\/[a-z]+$/.test(path) && req.method === 'POST') return NextResponse.next();
+  if (path === '/api/billing/webhook' && req.method === 'POST') return pass();
+  if (/^\/api\/support\/webhooks\/[a-z]+$/.test(path) && req.method === 'POST') return pass();
   const canonical = englishPagePath(path);
   if (canonical && ['GET', 'HEAD'].includes(req.method)) {
     return NextResponse.redirect(publicUrl(canonical + req.nextUrl.search, req), 308);
   }
-  if (['/login','/register','/forgot-password','/reset-password','/verify-email','/unavailable'].includes(path) || path.startsWith('/api/auth/') || path.startsWith('/_next/') || ['/favicon.ico', '/axly-notif.svg'].includes(path)) return NextResponse.next();
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !isSameOrigin(req)) return NextResponse.json({ error: 'Origine refusée.' }, { status: 403 });
-  if ((['GET', 'HEAD'].includes(req.method) && ['/support', '/support/thanks', '/api/support', '/api/support/receipt'].includes(path)) || (req.method === 'POST' && ['/api/support/checkout', '/api/support/capture'].includes(path))) return NextResponse.next();
+  if (['/login','/register','/forgot-password','/reset-password','/verify-email','/unavailable'].includes(path) || path.startsWith('/api/auth/') || path.startsWith('/_next/') || ['/favicon.ico', '/axly-notif.svg'].includes(path)) return pass();
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !isSameOrigin(req)) {
+    logger.warn('security.origin_rejected', context());
+    return NextResponse.json({ error: 'Origine refusée.' }, { status: 403 });
+  }
+  if ((['GET', 'HEAD'].includes(req.method) && ['/support', '/support/thanks', '/api/support', '/api/support/receipt'].includes(path)) || (req.method === 'POST' && ['/api/support/checkout', '/api/support/capture'].includes(path))) return pass();
   const publicPage = /^\/(?:explore(?:\/[^/]+)?|leaderboard|community|prompts\/[0-9a-f-]{36})?\/?$/i.test(path);
   const publicApi = /^\/api\/(?:me|stats|community|categories|ai-models|top|prompts(?:\/(?:random|[0-9a-f-]{36}(?:\/(?:comments|reviews))?))?)$/i.test(path);
-  if (['GET','HEAD'].includes(req.method) && (publicPage || publicApi || path === '/api/community/catalog' || /^\/api\/prompts\/[0-9a-f-]{36}\/reuse$/i.test(path) || path.startsWith('/invite/') || path.startsWith('/api/invitations/'))) return NextResponse.next();
-  try { if (await getSessionFromRequest(req)) return NextResponse.next(); }
-  catch {
+  if (['GET','HEAD'].includes(req.method) && (publicPage || publicApi || path === '/api/community/catalog' || /^\/api\/prompts\/[0-9a-f-]{36}\/reuse$/i.test(path) || path.startsWith('/invite/') || path.startsWith('/api/invitations/'))) return pass();
+  try { if (await getSessionFromRequest(req)) return pass(); }
+  catch (error) {
+    logger.error('proxy.session_unavailable', { ...context(), error });
     if (path.startsWith('/api/')) return NextResponse.json({error:'Le service est temporairement indisponible. Réessayez dans un instant.'},{status:503,headers:{'cache-control':'no-store','retry-after':'5'}});
     const unavailable = new URL('/unavailable',req.url);
-    return NextResponse.rewrite(unavailable,{status:503,headers:{'cache-control':'no-store','retry-after':'5'}});
+    return NextResponse.rewrite(unavailable,{request:{headers},status:503,headers:{'cache-control':'no-store','retry-after':'5'}});
   }
   if (path.startsWith('/api/')) return NextResponse.json({ error: 'Authentification requise.' }, { status: 401 });
   const login = publicUrl('/login', req);

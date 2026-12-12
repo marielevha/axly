@@ -1,4 +1,5 @@
 import { checkAppAccess } from "@/lib/authz";
+import { logger } from '@/lib/logger';
 
 // Whether this email may use the app, as the owner set it in Axly
 // (Access & roles): the owner and org admins always, anyone else only with
@@ -8,7 +9,7 @@ export async function hasAppAccess(email: string | null): Promise<boolean> {
   try {
     return await checkAppAccess(email);
   } catch (e) {
-    console.error("[auth] access check failed, refusing:", e);
+    logger.error("auth.access_check_failed", { error: e });
     return false;
   }
 }

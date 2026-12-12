@@ -6,6 +6,7 @@ import { getIdentityPool as getDatabasePool } from '@/lib/db';
 import { ensureInternalAuth, passwordHash } from '@/lib/auth/internal';
 import { ACCOUNT_ROLES, type AccountRole } from '@/lib/account-types';
 import { AccountError, mutateAccount, type AccountMutation } from '@/lib/account-management';
+import { logger } from '@/lib/logger';
 
 const response = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { 'cache-control': 'no-store' } });
 async function administrator(req: Request) {
@@ -18,7 +19,7 @@ function failure(error: unknown) {
   if (error instanceof AccountError) return response({ error: error.message }, error.status);
   const dbError = error as { code?: string; errcode?: number };
   if (dbError.code === '23505' || dbError.errcode === 2067 || dbError.errcode === 1555) return response({ error: 'Un compte utilise déjà cette adresse e-mail.' }, 409);
-  console.error('[accounts]', error);
+  logger.error('accounts.failure', { error });
   return response({ error: 'La modification a échoué. Réessayez.' }, 500);
 }
 async function input(req: Request): Promise<Record<string, unknown>> {

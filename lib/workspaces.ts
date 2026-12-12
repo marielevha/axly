@@ -5,6 +5,7 @@ import { ensureInternalAuth } from '@/lib/auth/internal';
 import { getSessionFromRequest } from '@/lib/auth/session';
 import { identityTransaction, type IdentityQuery, type IdentityResult } from '@/lib/identity-transaction';
 import type { WorkspaceSummary, WorkspacePlan, PlanKey } from '@/lib/workspace-types';
+import { logger } from '@/lib/logger';
 
 export class WorkspaceError extends Error { constructor(message: string, readonly status = 400) { super(message); } }
 let ready: Promise<void> | undefined;
@@ -91,7 +92,7 @@ export function workspaceFailure(error: unknown): Response {
   if (error instanceof WorkspaceError) return Response.json({ error: error.message }, { status: error.status });
   const duplicate = error as { code?: string; errcode?: number };
   if (duplicate.code === '23505' || duplicate.errcode === 2067) return Response.json({ error: 'Cette adresse, invitation ou équipe existe déjà.' }, { status: 409 });
-  console.error('[workspaces]', error);
+  logger.error('workspaces.failure', { error });
   return Response.json({ error: 'Opération impossible. Réessayez.' }, { status: 500 });
 }
 

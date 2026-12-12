@@ -123,6 +123,76 @@ Si l'initialisation du journal échoue, aucune modification de l'application n'e
 entreprise. Les erreurs précédant le démarrage du journal (arguments invalides,
 absence de Node, échec de copie initiale) restent affichées dans le terminal.
 
+## Journaux de l'application
+
+Trois sources complémentaires, reliées par l'identifiant de requête `x-request-id` :
+
+| Source | Contenu | Où |
+|--------|---------|----|
+| Accès HTTP (Caddy) | chaque requête : date, IP, méthode, URL, code, durée, taille, user-agent, `x-request-id` | `/var/log/caddy/axly-access.log` (JSON) |
+| Application (`lib/logger.ts`) | démarrage, erreurs non gérées de toutes les routes (`instrumentation.ts`), connexions réussies/échouées, déconnexions, refus d'origine, pannes de session, e-mails (accepté, réessai, échec), webhooks, MCP, OAuth, Stripe | journald, `journalctl -u axly` |
+| Worker mail | démarrage/arrêt, pause de déploiement, lots envoyés, pannes (au plus 1 ligne / 5 min) et rétablissement | journald, `journalctl -u axly-mail-worker` |
+
+Chaque entrée applicative est un objet JSON sur une ligne :
+`ts`, `level` (`debug`/`info`/`warn`/`error`), `service`, `event` (ex. `auth.login_failed`),
+puis le contexte : `requestId`, `method`, `path` (sans query string), `ip`, `userId`,
+`mailId`, `error` (`name`, `message`, `code`, `stack`)… Le seuil se règle avec
+`AXLY_LOG_LEVEL` dans `.env` (`info` par défaut), puis redémarrage du service.
+
+**Données sensibles.** Ne sont jamais écrits : mots de passe, tokens, clés, cookies,
+en-têtes `Authorization`, valeurs secrètes du `.env`, identifiants dans les URL,
+segments `/invite/<token>` et `/api/invitations/<token>`, paramètres `token`, `code`,
+`state`, `ref`, `code_verifier`. Les e-mails ne sont pas journalisés : un échec de
+connexion porte un `emailRef` (empreinte SHA-256 tronquée) et les envois un `mailId`.
+Côté Caddy, les mêmes paramètres et segments sont masqués, et les en-têtes `Cookie`,
+`Authorization`, `Referer` et `Set-Cookie` sont supprimés du journal.
+
+**Conservation.** Caddy fait tourner le fichier à 50 Mio, garde 20 fichiers et au
+plus 90 jours. journald est limité par `/etc/systemd/journald.conf.d/axly.conf`
+(`SystemMaxUse=2G`, `MaxRetentionSec=90day`) — réglage commun à tout le VPS.
+
+Configuration Caddy (dans `/etc/caddy/Caddyfile`, importée par chaque site Axly) :
+
+```caddy
+(axly_access_log) {
+	log {
+		output file /var/log/caddy/axly-access.log {
+			roll_size 50MiB
+			roll_keep 20
+			roll_keep_for 2160h
+		}
+		format filter {
+			wrap json
+			request>uri regexp "((?:/invit(?:e|ations)/)|(?:[?&](?:token|code|state|ref|code_verifier)=))[^/?&#]+" "${1}REDACTED"
+			request>headers>Cookie delete
+			request>headers>Authorization delete
+			request>headers>Referer delete
+			resp_headers>Set-Cookie delete
+		}
+	}
+}
+axly-prompt.com {
+	import axly_access_log
+	…
+}
+```
+
+Consultation :
+
+```bash
+journalctl -u axly -f                                   # application en direct
+journalctl -u axly --since "1 hour ago" -p warning      # avertissements et erreurs
+journalctl -u axly -o cat | grep '"level":"error"'      # erreurs uniquement
+journalctl -u axly -o cat | grep '<request-id>'         # suivre une requête
+journalctl -u axly-mail-worker --since today
+sudo tail -f /var/log/caddy/axly-access.log             # accès HTTP en direct
+sudo grep '"status":5' /var/log/caddy/axly-access.log   # réponses 5xx
+```
+
+Avec `jq` installé, `journalctl -u axly -o cat | jq -c 'select(.level=="error")'`
+filtre proprement. Les traces métier (comptes, connexions, e-mails, workspaces,
+paiements) restent en plus enregistrées en base dans leurs tables d'historique.
+
 ## Retour arrière : inverse, puis archive
 
 En cas d'échec des migrations, de la compilation ou des contrôles privés :

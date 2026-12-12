@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 // ---------------------------------------------------------------------------
 // Badge Studio — server engine: metrics on real data, evaluation, awarding,
 // simulation, catalog bootstrap. Rules are interpreted, never executed.
@@ -524,7 +525,7 @@ export async function maybeRunPeriodicEvaluation(): Promise<void> {
     if (at && Date.now() - at.getTime() < PERIODIC_MS) return;
     await evaluateUsers(null, { trigger: "periodic" });
   } catch (e) {
-    console.error("[badges] periodic evaluation failed", e);
+    logger.error("badges.periodic_evaluation_failed", { error: e });
   } finally {
     periodicRunning.delete(key);
   }
@@ -965,7 +966,7 @@ let catalogPromise: Promise<void> | null = null;
 export function ensureBadgeCatalog(): Promise<void> {
   if (activeWorkspace()) return Promise.resolve();
   catalogPromise ??= bootstrapCatalog().catch((e) => {
-    console.error("[badges] catalog bootstrap failed", e);
+    logger.error("badges.catalog_bootstrap_failed", { error: e });
     catalogPromise = null;
   });
   return catalogPromise;

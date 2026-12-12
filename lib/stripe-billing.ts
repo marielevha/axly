@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import { WorkspaceError } from '@/lib/workspaces';
 import type { WorkspacePlan } from '@/lib/workspace-types';
 
@@ -35,7 +36,7 @@ export async function stripeBillingRequest(path: string, body?: URLSearchParams,
       method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`, 'Stripe-Version': STRIPE_BILLING_API_VERSION, ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}), ...(idempotency ? { 'Idempotency-Key': idempotency } : {}) },
       body, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000),
     });
-  } catch { throw new WorkspaceError('Stripe est momentanément injoignable. Vous pouvez réessayer sans créer un second paiement.', 502); }
+  } catch (error) { logger.error('stripe.unreachable', { resource: path.split('/')[0], error }); throw new WorkspaceError('Stripe est momentanément injoignable. Vous pouvez réessayer sans créer un second paiement.', 502); }
   if (!response.ok) {
     if ([401, 403].includes(response.status)) throw new WorkspaceError('Vérifiez la clé Stripe et ses autorisations côté serveur.', 503);
     if (response.status === 404) throw new WorkspaceError('Cette ressource Stripe est introuvable dans le mode configuré.', 409);

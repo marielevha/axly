@@ -6,6 +6,7 @@ import { ensureMailSchema } from '@/lib/mail-schema';
 import { mailConfiguration } from '@/lib/mail-config';
 import { decryptMail, deliverResend, type MailPayload } from '@/lib/mail-delivery';
 import { mailPreferences } from '@/lib/mail-preferences';
+import { logger } from '@/lib/logger';
 import { communityOnlyEnabled } from '@/lib/app-features';
 
 const now = () => new Date().toISOString();
@@ -74,20 +75,22 @@ export async function processMailQueue(limit = 10, fetcher: typeof fetch = fetch
   for (let i = 0; i < Math.max(1, Math.min(limit, 50)); i++) {
     const job = await claim(); if (!job) break; processed++;
     if (!await allowed(job)) {
-      await pool.query("UPDATE internal_mail_outbox SET status='canceled',payload=NULL,lease_id=NULL,lease_until=NULL,last_error='recipient_or_reference_inactive' WHERE id=$1 AND lease_id=$2", [job.id, job.lease_id]); continue;
+      await pool.query("UPDATE internal_mail_outbox SET status='canceled',payload=NULL,lease_id=NULL,lease_until=NULL,last_error='recipient_or_reference_inactive' WHERE id=$1 AND lease_id=$2", [job.id, job.lease_id]); logger.info('mail.canceled', { mailId: String(job.id), reason: 'recipient_or_reference_inactive' }); continue;
     }
     let payload: MailPayload;
     try { payload = decryptMail(String(job.id), String(job.payload)); }
-    catch { await pool.query("UPDATE internal_mail_outbox SET status='queued',attempts=attempts-1,next_attempt_at=$1,lease_id=NULL,lease_until=NULL,last_error='payload_unreadable' WHERE id=$2 AND lease_id=$3", [new Date(Date.now()+60000).toISOString(), job.id, job.lease_id]); continue; }
+    catch (error) { logger.error('mail.payload_unreadable', { mailId: String(job.id), error, hint: 'AXLY_MAIL_ENCRYPTION_KEY differs from the key used to queue this message' }); await pool.query("UPDATE internal_mail_outbox SET status='queued',attempts=attempts-1,next_attempt_at=$1,lease_id=NULL,lease_until=NULL,last_error='payload_unreadable' WHERE id=$2 AND lease_id=$3", [new Date(Date.now()+60000).toISOString(), job.id, job.lease_id]); continue; }
     const result = await deliverResend(String(job.id), payload, fetcher);
     if (result.accepted) {
       await pool.query("UPDATE internal_mail_outbox SET status='accepted',provider_id=$1,accepted_at=$2,payload=NULL,lease_id=NULL,lease_until=NULL,last_error=NULL WHERE id=$3 AND lease_id=$4", [result.providerId, now(), job.id, job.lease_id]);
+      logger.info('mail.accepted', { mailId: String(job.id), providerId: result.providerId, attempts: Number(job.attempts) });
       await applyMailEvents(result.providerId);
     } else {
       const retry = result.retry && Number(job.attempts) < 8;
       const delay = result.delay ?? Math.min(21600000, 30000 * 2 ** Number(job.attempts));
       await pool.query('UPDATE internal_mail_outbox SET status=$1,last_error=$2,next_attempt_at=$3,payload=CASE WHEN $1=\'queued\' THEN payload ELSE NULL END,lease_id=NULL,lease_until=NULL WHERE id=$4 AND lease_id=$5',
         [retry ? 'queued' : 'failed', result.error, new Date(Date.now() + delay).toISOString(), job.id, job.lease_id]);
+      (retry ? logger.warn : logger.error)(retry ? 'mail.retry_scheduled' : 'mail.failed', { mailId: String(job.id), reason: result.error, attempts: Number(job.attempts), nextAttemptInMs: retry ? delay : undefined });
     }
   }
   // Keep operational metadata for 90 days; message bodies are discarded on acceptance or terminal failure.

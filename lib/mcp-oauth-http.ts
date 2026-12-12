@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import { OAuthError, oauthOrigin, personalResource, oauthScopes, registerClient, prepareConsent, completeConsent, exchangeToken, revokeToken, connections, revokeConnection } from '@/lib/mcp-oauth';
 import { availableOAuthScopes } from '@/lib/mcp-oauth';
 import { mcpLanguage, oauthDescription } from '@/lib/mcp-localization';
@@ -14,7 +15,7 @@ export function oauthMetadata(kind: 'server' | 'resource', req?: Request) {
       response_types_supported: ['code'], grant_types_supported: ['authorization_code', 'refresh_token'],
       token_endpoint_auth_methods_supported: ['none'], code_challenge_methods_supported: ['S256'], scopes_supported: availableOAuthScopes(),
     } : { resource: personalResource(), authorization_servers: [issuer], scopes_supported: availableOAuthScopes(), bearer_methods_supported: ['header'], resource_name: lang === 'fr' ? 'Axly · assistants autorisés' : 'Axly authorized MCP' }, { headers });
-  } catch { return Response.json({ error: 'server_not_configured', error_description: oauthDescription('server_not_configured', lang) }, { status: 503, headers }); }
+  } catch (error) { logger.error('oauth.not_configured', { error }); return Response.json({ error: 'server_not_configured', error_description: oauthDescription('server_not_configured', lang) }, { status: 503, headers }); }
 }
 async function readBody(req: Request): Promise<Record<string, unknown>> {
   const reader = req.body?.getReader(); if (!reader) throw new OAuthError('invalid_request');
@@ -46,6 +47,7 @@ export async function oauthRoute(req: Request, action: string) {
     if (action === 'connections') { if (typeof b.id !== 'string' || b.id.length > 100) throw new OAuthError('invalid_request'); await revokeConnection(req, b.id); return Response.json({ ok: true }, { headers }); }
     throw new OAuthError('invalid_request');
   } catch (e) {
+    if (!(e instanceof OAuthError)) logger.error('oauth.failure', { error: e });
     const status = e instanceof OAuthError ? e.status : 503;
     const code = e instanceof OAuthError ? e.code : 'temporarily_unavailable';
     return Response.json({ error: code, error_description: oauthDescription(code, mcpLanguage(req)) }, { status, headers: { ...headers, ...(status === 429 ? { 'retry-after': '60' } : {}) } });

@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import { communityTools, validateTool, McpArgumentsError } from '@/lib/mcp-community';
 import { McpToolError, type McpTool } from '@/lib/mcp-tool-types';
 import { mcpLanguage, mcpText, oauthDescription, localizeMcpFeedback, toolDescriptionsFr } from '@/lib/mcp-localization';
@@ -63,6 +64,7 @@ export async function handleMcp(req: Request, call: (name: string, args: Record<
     const result = await call(String(p.name), args);
     return reply({ content: [{ type: 'text', text: JSON.stringify(localizeMcpFeedback(result, lang)) }], isError: false });
   } catch (e) {
+    if (!(e instanceof McpToolError)) logger.error('mcp.tool_failed', { tool: String(p.name), error: e });
     return reply({ content: [{ type: 'text', text: mcpText(e instanceof McpToolError ? e.message : 'Axly is temporarily unavailable. Please retry later.', lang) }], isError: true });
   }
 }

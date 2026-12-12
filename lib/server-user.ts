@@ -8,6 +8,7 @@ import { getAccess } from "@/lib/authz";
 import { activeWorkspace } from '@/lib/workspace-context';
 import { DEFAULT_LANG } from '@/lib/language';
 import { ensureBadgeCatalog, evaluateUsers } from "@/lib/badge-engine";
+import { logger } from '@/lib/logger';
 
 export interface CurrentUser {
   email: string;
@@ -93,7 +94,7 @@ export async function refreshBadges(
     });
     return res.get(userEmail) ?? [];
   } catch (e) {
-    console.error("[badges] evaluation failed", e);
+    logger.error("badges.evaluation_failed", { error: e });
     return [];
   }
 }
@@ -109,7 +110,7 @@ export async function maybeAwardTop3(userEmail: string, promptId: string): Promi
     });
     return (res.get(userEmail) ?? []).includes("top3_winner");
   } catch (e) {
-    console.error("[badges] top3 evaluation failed", e);
+    logger.error("badges.top3_evaluation_failed", { error: e });
     return false;
   }
 }

@@ -6,6 +6,7 @@ import { identityTransaction, type IdentityQuery, type IdentityResult } from '@/
 import { ensureSupport } from '@/lib/support-schema';
 import { supportAdapter, SupportError, type VerifiedPayment } from '@/lib/support-payment';
 import { SUPPORT_CURRENCIES, SUPPORT_STATUSES } from '@/lib/support-types';
+import { logger } from '@/lib/logger';
 
 export const supportHash = (value: string) => createHash('sha256').update(value).digest('hex');
 export async function supportSettings() {
@@ -41,7 +42,8 @@ export async function supportInput(req: Request): Promise<Record<string, unknown
 }
 export function supportFailure(error: unknown): Response {
   if (error instanceof SupportError) return Response.json({ error: error.message }, { status: error.status, headers: { 'cache-control': 'no-store' } });
-  console.error('[support] Operation failed', error instanceof Error ? error.name : 'unknown');
+  // Payment providers may echo customer data in messages: log the error type only.
+  logger.error('support.failure', { errorName: error instanceof Error ? error.name : 'unknown', errorCode: (error as { code?: unknown })?.code });
   return Response.json({ error: 'Le petit café a rencontré un souci. Réessayez dans un instant.' }, { status: 500 });
 }
 export async function requireSupportAdmin(req: Request) {

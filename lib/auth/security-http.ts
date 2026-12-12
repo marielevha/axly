@@ -1,4 +1,5 @@
-﻿import { NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
+import { NextResponse } from 'next/server';
 import { isSameOrigin } from '@/lib/request-origin';
 import { getSessionFromRequest, SESSION_COOKIE } from '@/lib/auth/session';
 import { after } from 'next/server';
@@ -32,7 +33,7 @@ export async function securityRoute(req: Request,action: Action): Promise<Respon
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)throw new SecurityError('Adresse e-mail invalide.');
       if(!securityMailReady())throw new SecurityError('La récupération par e-mail est momentanément indisponible. Contactez un administrateur.',503);
       await limitAccountLinkRequests('reset',email);
-      after(async()=>{try{await requestAccountLink('reset',email,true,requestLanguage(req));}catch{/* Never expose account presence, mail errors or secrets. */}});
+      after(async()=>{try{await requestAccountLink('reset',email,true,requestLanguage(req));}catch(error){/* Never expose account presence, mail errors or secrets to the client. */logger.error('auth.reset_link_failed',{error});}});
       return NextResponse.json({message:'Si un compte actif correspond à cette adresse, un lien de réinitialisation vous sera envoyé.'},{headers});
     }else await consumeAccountLink(action==='reset'?'reset':'verify',body.token,body.password);
     const response=NextResponse.json({ok:true},{headers});
@@ -40,6 +41,7 @@ export async function securityRoute(req: Request,action: Action): Promise<Respon
     return response;
   }catch(error){
     if(error instanceof SecurityError)return NextResponse.json({error:error.message},{status:error.status,headers});
+    logger.error('auth.account_action_failed',{action,error});
     return NextResponse.json({error:'Action impossible. Réessayez plus tard.'},{status:500,headers});
   }
 }

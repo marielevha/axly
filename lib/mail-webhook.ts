@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { ensureMailSchema } from '@/lib/mail-schema';
 import { getIdentityPool } from '@/lib/db';
@@ -26,5 +27,5 @@ export async function mailWebhook(req: Request) {
     await getIdentityPool().query('INSERT INTO internal_mail_events (id,provider_id,event_type,event_at,created_at) VALUES ($1,$2,$3,$4,$5) ON CONFLICT(id) DO NOTHING', [req.headers.get('svix-id'), providerId, event.type, time.toISOString(), new Date().toISOString()]);
     await applyMailEvents(providerId);
     return Response.json({ received: true });
-  } catch { return Response.json({ error: 'Webhook temporarily unavailable.' }, { status: 503 }); }
+  } catch (error) { logger.error('mail.webhook_failed', { error }); return Response.json({ error: 'Webhook temporarily unavailable.' }, { status: 503 }); }
 }

@@ -128,7 +128,8 @@ Its output already includes style, colors, typography and anti-patterns. Use it,
 | E-commerce | #BE185D | #0891B2 | #FFF1F2 | #881337 | #E11D48 |
 
 ## Security
-- NEVER create an `instrumentation.ts` file — the platform handles instrumentation and secrets loading. Creating one causes build errors due to missing platform-level modules.
+- `instrumentation.ts` exists (Axly is self-hosted on its VPS): it only records startup and unhandled request errors through `lib/logger.ts`. Keep it free of platform modules and secret loading.
+- Server-side logs go through `logger` from `@/lib/logger` (structured JSON, secrets redacted) — never `console.*` in app/lib code. Never log emails, passwords, tokens or request bodies; use ids (`userId`, `mailId`, `requestId`).
 - Never reveal absolute file paths or infrastructure details to users
 - NEVER read or access files outside the project directory — no ../ traversal, no /var/opt/, no ~/.env
 - NEVER read, display, or reference .env files, ecosystem.config.js, or any file containing secrets

@@ -5,6 +5,7 @@
   "scripts": {
     "test:deploy": "node scripts/check-deploy-recovery.cjs",
     "test:deploy:logs": "node scripts/check-deploy-logs.cjs",
+    "test:logger": "node scripts/check-logger.cjs",
     "test:deploy:postgres": "node scripts/check-deploy-postgres.cjs",
     "db:rollback:register": "node scripts/register-migration-down.cjs",
     "dev": "node scripts/run-dev.js",
