@@ -14,14 +14,15 @@ export function actionFeedback(url:string,method:string,body:unknown,result:unkn
    return input.status==='published'?t('Prompt publié','Prompt published'):t('Brouillon enregistré','Draft saved');
  }
  if(/^\/api\/prompts\/[^/]+$/.test(path)){
-   if(method==='DELETE')return t('Prompt supprimé','Prompt deleted');
+   if(method==='DELETE')return t('Prompt mis à la corbeille','Prompt moved to trash');
    if(data.versionCreated)return t('Nouvelle version enregistrée','New version saved');
    if(data.justPublished)return t('Prompt publié','Prompt published');
    if(input.status==='archived')return t('Prompt archivé','Prompt archived');
    return t('Prompt modifié','Prompt updated');
  }
  if(path==='/api/collections')return t('Collection créée','Collection created');
- if(/^\/api\/collections\/[^/]+$/.test(path))return method==='DELETE'?t('Collection supprimée','Collection deleted'):method==='PATCH'?t('Collection modifiée','Collection updated'):data.inCollection===false?t('Prompt retiré de la collection','Prompt removed from collection'):t('Prompt ajouté à la collection','Prompt added to collection');
+ if(/^\/api\/collections\/[^/]+$/.test(path))return method==='DELETE'?t('Collection mise à la corbeille','Collection moved to trash'):method==='PATCH'?t('Collection modifiée','Collection updated'):data.inCollection===false?t('Prompt retiré de la collection','Prompt removed from collection'):t('Prompt ajouté à la collection','Prompt added to collection');
+ if(path==='/api/trash')return t('Élément restauré','Item restored');
  if(path==='/api/profile')return t('Profil enregistré','Profile saved');
  if(path==='/api/accounts')return input.action==='suspend'?t('Compte suspendu','Account suspended'):input.action==='activate'?t('Compte réactivé','Account reactivated'):input.action==='reset-password'?t('Mot de passe réinitialisé','Password reset'):input.action==='revoke-sessions'?t('Sessions déconnectées','Sessions revoked'):method==='POST'?t('Utilisateur créé','User created'):t('Compte mis à jour','Account updated');
  if(/\/simulate$/.test(path))return t('Simulation terminée','Simulation complete');

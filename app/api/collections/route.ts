@@ -26,13 +26,13 @@ export async function GET(req: Request) {
     prompts: { id: string; title: string }[];
   }>(sql`
     SELECT col.id, col.name, col.description, col.owner_email, col.owner_name, col.is_shared, col.created_at,
-      (SELECT count(*)::int FROM collection_prompts cp JOIN prompts p ON p.id=cp.prompt_id WHERE cp.collection_id = col.id AND (p.author_email=${user.email} OR (p.status='published' AND p.visibility='team'))) AS prompt_count,
+      (SELECT count(*)::int FROM (SELECT * FROM collection_prompts WHERE collection_id IN (SELECT id FROM collections WHERE deleted_at IS NULL) AND prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) cp JOIN (SELECT * FROM prompts WHERE deleted_at IS NULL) p ON p.id=cp.prompt_id WHERE cp.collection_id = col.id AND (p.author_email=${user.email} OR (p.status='published' AND p.visibility='team'))) AS prompt_count,
       COALESCE((
         SELECT json_agg(json_build_object('id', p.id, 'title', p.title) ORDER BY cp.added_at DESC)
-        FROM collection_prompts cp JOIN prompts p ON p.id = cp.prompt_id
+        FROM (SELECT * FROM collection_prompts WHERE collection_id IN (SELECT id FROM collections WHERE deleted_at IS NULL) AND prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) cp JOIN (SELECT * FROM prompts WHERE deleted_at IS NULL) p ON p.id = cp.prompt_id
         WHERE cp.collection_id = col.id AND (p.author_email=${user.email} OR (p.status = 'published' AND p.visibility='team'))
       ), '[]'::json) AS prompts
-    FROM collections col
+    FROM (SELECT * FROM collections WHERE deleted_at IS NULL) col
     WHERE col.owner_email = ${user.email} OR (col.is_shared = true AND col.owner_email <> ${user.email})
     ORDER BY col.created_at DESC
   `);
@@ -83,6 +83,7 @@ export async function POST(req: Request) {
 
   await db.insert(activities).values({
     type: "collection",
+    collectionId: row.id,
     actorEmail: user.email,
     actorName: user.name,
     promptId: null,

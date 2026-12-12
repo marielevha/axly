@@ -21,7 +21,7 @@ export async function GET(req: Request) {
     participants: number;
   }>(sql`
     SELECT ch.id, ch.title, ch.description, ch.category_id, c.name AS category_name, ch.starts_at, ch.ends_at,
-      (SELECT count(DISTINCT p.author_email)::int FROM prompts p WHERE p.challenge_id = ch.id AND p.status = 'published') AS participants
+      (SELECT count(DISTINCT p.author_email)::int FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p WHERE p.challenge_id = ch.id AND p.status = 'published') AS participants
     FROM challenges ch LEFT JOIN categories c ON c.id = ch.category_id
     WHERE ch.status = 'active' AND ch.starts_at <= now() AND ch.ends_at >= now()
     ORDER BY ch.ends_at ASC

@@ -21,37 +21,37 @@ export async function GET(req: Request) {
     await Promise.all([
       db.execute<{ day: string; n: number }>(sql`
         SELECT to_char(d.day, 'YYYY-MM-DD') AS day,
-          (SELECT count(*)::int FROM prompts p WHERE p.status = 'published' AND date_trunc('day', p.created_at) = d.day) AS n
+          (SELECT count(*)::int FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p WHERE p.status = 'published' AND date_trunc('day', p.created_at) = d.day) AS n
         FROM generate_series(date_trunc('day', now()) - ${`${days - 1} days`}::interval, date_trunc('day', now()), '1 day') AS d(day)
         ORDER BY d.day
       `),
       db.execute<{ day: string; n: number }>(sql`
         SELECT to_char(d.day, 'YYYY-MM-DD') AS day,
-          (SELECT count(*)::int FROM prompt_copies c WHERE date_trunc('day', c.created_at) = d.day) AS n
+          (SELECT count(*)::int FROM (SELECT * FROM prompt_copies WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) c WHERE date_trunc('day', c.created_at) = d.day) AS n
         FROM generate_series(date_trunc('day', now()) - ${`${days - 1} days`}::interval, date_trunc('day', now()), '1 day') AS d(day)
         ORDER BY d.day
       `),
       db.execute<{ day: string; n: number }>(sql`
         SELECT to_char(d.day, 'YYYY-MM-DD') AS day,
-          (SELECT count(*)::int FROM reviews r WHERE date_trunc('day', r.created_at) = d.day) AS n
+          (SELECT count(*)::int FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) r WHERE date_trunc('day', r.created_at) = d.day) AS n
         FROM generate_series(date_trunc('day', now()) - ${`${days - 1} days`}::interval, date_trunc('day', now()), '1 day') AS d(day)
         ORDER BY d.day
       `),
       db.execute<{ day: string; n: number }>(sql`
         SELECT to_char(d.day, 'YYYY-MM-DD') AS day,
-          (SELECT count(*)::int FROM comments c WHERE date_trunc('day', c.created_at) = d.day) AS n
+          (SELECT count(*)::int FROM (SELECT * FROM comments WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) c WHERE date_trunc('day', c.created_at) = d.day) AS n
         FROM generate_series(date_trunc('day', now()) - ${`${days - 1} days`}::interval, date_trunc('day', now()), '1 day') AS d(day)
         ORDER BY d.day
       `),
       db.execute<{ name: string; value: number }>(sql`
-        SELECT c.name, (SELECT count(*)::int FROM prompts p WHERE p.category_id = c.id AND p.status = 'published' AND p.visibility = 'team') AS value
+        SELECT c.name, (SELECT count(*)::int FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p WHERE p.category_id = c.id AND p.status = 'published' AND p.visibility = 'team') AS value
         FROM categories c WHERE c.status = 'approved' ORDER BY value DESC
       `),
       db.execute<{ name: string; prompt_count: number; copies: number; reviews: number }>(sql`
         SELECT pr.name,
-          (SELECT count(*)::int FROM prompts p WHERE p.author_email = pr.email AND p.status = 'published') AS prompt_count,
-          (SELECT count(*)::int FROM prompt_copies c JOIN prompts p ON p.id = c.prompt_id WHERE p.author_email = pr.email) AS copies,
-          (SELECT count(*)::int FROM reviews r JOIN prompts p ON p.id = r.prompt_id WHERE p.author_email = pr.email) AS reviews
+          (SELECT count(*)::int FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p WHERE p.author_email = pr.email AND p.status = 'published') AS prompt_count,
+          (SELECT count(*)::int FROM (SELECT * FROM prompt_copies WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) c JOIN (SELECT * FROM prompts WHERE deleted_at IS NULL) p ON p.id = c.prompt_id WHERE p.author_email = pr.email) AS copies,
+          (SELECT count(*)::int FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) r JOIN (SELECT * FROM prompts WHERE deleted_at IS NULL) p ON p.id = r.prompt_id WHERE p.author_email = pr.email) AS reviews
         FROM profiles pr ORDER BY prompt_count DESC LIMIT 10
       `),
       listPrompts({ viewerEmail: user?.email ?? null, sort: "popular", limit: 6 }),

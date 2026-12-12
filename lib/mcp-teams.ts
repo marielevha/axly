@@ -44,11 +44,11 @@ export async function callTeamsTool(name: string, args: Record<string, unknown>,
     const readable = `(p.status='published' AND p.visibility='team' OR (p.author_email=$1 AND $2=true AND p.status IN ('draft','published') AND p.visibility IN ('team','private')))`;
     const columns = 'p.id,p.title,p.description,p.body,p.author_name,p.status,p.visibility,p.access_team_id,p.category_id,p.ai_model,p.updated_at,p.variables,p.variable_types,p.variable_options';
     if (name === 'get_workspace_prompt') {
-      const r = await pool.query(`SELECT ${columns} FROM prompts p WHERE p.id=$3 AND ${readable}`, [identity.email, identity.scopes.includes('private:read'), args.id]);
+      const r = await pool.query(`SELECT ${columns} FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p WHERE p.id=$3 AND ${readable}`, [identity.email, identity.scopes.includes('private:read'), args.id]);
       return r.rows[0] ? { found: true, workspace: context.slug, prompt: { ...r.rows[0], revision: promptRevision(r.rows[0]) } } : { found: false };
     }
     const limit = Number(args.limit ?? 10);
-    const r = await pool.query(`SELECT ${columns} FROM prompts p WHERE ${readable} AND ($3::text IS NULL OR CAST(p.id AS text)<$3) ORDER BY p.id DESC LIMIT $4`,
+    const r = await pool.query(`SELECT ${columns} FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p WHERE ${readable} AND ($3::text IS NULL OR CAST(p.id AS text)<$3) ORDER BY p.id DESC LIMIT $4`,
       [identity.email, identity.scopes.includes('private:read'), args.cursor ?? null, limit + 1]);
     return { workspace: context.slug, prompts: r.rows.slice(0, limit), nextCursor: r.rows.length > limit ? r.rows[limit - 1].id : null };
   });

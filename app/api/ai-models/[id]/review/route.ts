@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { detachPromptReference } from '@/lib/trash';
 import { db } from "@/lib/db";
 import { aiModels, prompts, notifications } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
@@ -58,7 +59,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
 
   if (body.action === "reject") {
-    await db.update(prompts).set({ aiModel: ANY_MODEL }).where(eq(prompts.aiModel, m.name));
+    await detachPromptReference(req, 'ai_model', m.name, ANY_MODEL);
     await db.delete(aiModels).where(eq(aiModels.id, id));
     if (m.proposedByEmail) {
       await db.insert(notifications).values({

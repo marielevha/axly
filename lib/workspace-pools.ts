@@ -7,6 +7,8 @@ import { databaseProvider } from '@/lib/database-config';
 import { getIdentityPool } from '@/lib/db';
 import { SqlitePool } from '@/lib/sqlite-pool';
 import { activeWorkspace } from '@/lib/workspace-context';
+import { installPostgresTimestamps } from '@/lib/entity-timestamps';
+import { restorePromptScope } from '@/lib/soft-delete-schema';
 
 const pools = new Map<string, Pool>();
 const provisioning = new Map<string, Promise<void>>();
@@ -50,6 +52,8 @@ async function provisionPostgres(id: string): Promise<void> {
         if (names.length) await client.query(`CREATE ${config.unique ? 'UNIQUE ' : ''}INDEX IF NOT EXISTS ${q(config.name!)} ON ${q(namespace)}.${q(table.name)} (${names.join(',')})`);
       }
     }
+    await installPostgresTimestamps(client, namespace);
+    const policies: string[] = [];
     for (const table of tables) {
       for (const foreignKey of table.foreignKeys) {
         const name = foreignKey.getName(), reference = foreignKey.reference();
@@ -66,15 +70,32 @@ async function provisionPostgres(id: string): Promise<void> {
       if (table.name === 'notifications') visible = `user_email=current_setting('axly.user_email',true)`;
       if (table.name === 'activities') visible = `(prompt_id IS NULL OR prompt_id IN (SELECT id FROM ${q(namespace)}.prompts))`;
       const relation = `${q(namespace)}.${q(table.name)}`;
-      await client.query(`ALTER TABLE ${relation} ENABLE ROW LEVEL SECURITY; ALTER TABLE ${relation} FORCE ROW LEVEL SECURITY`);
-      for (const name of ['read_scope','insert_scope','update_scope','delete_scope']) await client.query(`DROP POLICY IF EXISTS ${name} ON ${relation}`);
-      await client.query(`CREATE POLICY read_scope ON ${relation} FOR SELECT USING ((${base}) AND (${visible}))`);
+      policies.push(`ALTER TABLE ${relation} ENABLE ROW LEVEL SECURITY; ALTER TABLE ${relation} FORCE ROW LEVEL SECURITY`);
+      for (const name of ['read_scope','insert_scope','update_scope','delete_scope']) policies.push(`DROP POLICY IF EXISTS ${name} ON ${relation}`);
+      policies.push(`CREATE POLICY read_scope ON ${relation} FOR SELECT USING ((${base}) AND (${visible}))`);
+      if (table.name === 'activities') {
+        policies.push(`DROP POLICY IF EXISTS live_collection_activity ON ${relation}`);
+        policies.push(`CREATE POLICY live_collection_activity ON ${relation} AS RESTRICTIVE FOR SELECT USING (type<>'collection' OR collection_id IN (SELECT id FROM ${q(namespace)}.collections WHERE deleted_at IS NULL))`);
+      }
+      if (table.name === 'prompts' || table.name === 'collections') {
+        const owner = table.name === 'prompts' ? 'author_email' : 'owner_email';
+        policies.push(`DO $check$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='${namespace}.${table.name}'::regclass AND conname='${table.name}_trash_pair') THEN ALTER TABLE ${relation} ADD CONSTRAINT ${table.name}_trash_pair CHECK ((deleted_at IS NULL)=(deleted_by IS NULL)); END IF; END $check$`);
+        const moderation = table.name === 'prompts' ? ` OR (current_setting('axly.role',true) IN ('owner','admin','manager') AND status='published' AND visibility='team')` : '';
+        policies.push(`DROP POLICY IF EXISTS live_content ON ${relation}`);
+        policies.push(`CREATE POLICY live_content ON ${relation} AS RESTRICTIVE FOR SELECT USING (deleted_at IS NULL OR (current_setting('axly.trash_mode',true)='1' AND (${owner}=current_setting('axly.user_email',true)${moderation})))`);
+        if (table.name === 'prompts') {
+          policies.push(`DROP POLICY IF EXISTS restore_content ON ${relation}`);
+          policies.push(`CREATE POLICY restore_content ON ${relation} FOR SELECT USING (${restorePromptScope})`);
+        }
+      }
       const writable = `(${base}) AND current_setting('axly.role',true)<>'viewer'`;
       const insertable = table.name === 'profiles' ? `(${base}) AND email=current_setting('axly.user_email',true)` : table.name === 'prompt_views' ? `(${base}) AND user_email=current_setting('axly.user_email',true)` : writable;
-      await client.query(`CREATE POLICY insert_scope ON ${relation} FOR INSERT WITH CHECK ((${insertable})${['reviews','comments','favorites','prompt_versions','prompt_copies','prompt_views','comment_reactions','collection_prompts'].includes(table.name) ? ` AND (${visible})` : ''})`);
-      await client.query(`CREATE POLICY update_scope ON ${relation} FOR UPDATE USING ((${writable}) AND (${visible})) WITH CHECK (${writable})`);
-      await client.query(`CREATE POLICY delete_scope ON ${relation} FOR DELETE USING ((${writable}) AND (${visible}))`);
+      policies.push(`CREATE POLICY insert_scope ON ${relation} FOR INSERT WITH CHECK ((${insertable})${['reviews','comments','favorites','prompt_versions','prompt_copies','prompt_views','comment_reactions','collection_prompts'].includes(table.name) ? ` AND (${visible})` : ''})`);
+      policies.push(`CREATE POLICY update_scope ON ${relation} FOR UPDATE USING ((${writable}) AND (${visible})) WITH CHECK (${writable})`);
+      policies.push(`CREATE POLICY delete_scope ON ${relation} FOR DELETE USING ((${writable}) AND (${visible}))`);
     }
+    // Preserve the same policies and transaction while avoiding hundreds of remote round trips.
+    await client.query(policies.join(';'));
     await client.query('COMMIT');
   } catch (error) { await client.query('ROLLBACK'); throw error; }
   finally { client.release(); }

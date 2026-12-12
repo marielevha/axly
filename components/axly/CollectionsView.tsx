@@ -10,6 +10,7 @@ import { useI18n } from "@/lib/i18n";
 import type { Collection, Prompt } from "@/lib/types";
 import { Button, Card, EmptyState, Modal, timeAgo } from "@/components/axly/ui";
 import { cn } from "@/lib/utils";
+import { TrashView } from '@/components/axly/TrashView';
 
 export function CollectionsView({
   signedIn,
@@ -32,6 +33,9 @@ export function CollectionsView({
   const [isShared, setIsShared] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showTrash, setShowTrash] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<Collection | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // add-prompt modal state
   const [addTo, setAddTo] = useState<Collection | null>(null);
@@ -89,11 +93,15 @@ export function CollectionsView({
   }
 
   async function removeCollection(col: Collection) {
+    if (deleting) return;
+    setDeleting(true);
     try {
     await apiSend(`/api/collections/${col.id}`, "DELETE");
+    setConfirmDelete(null);
     await reload();
     onChanged();
     } catch { /* Keep the collection visible when deletion fails. */ }
+    finally { setDeleting(false); }
   }
 
   const collections = data?.collections ?? [];
@@ -104,6 +112,8 @@ export function CollectionsView({
 
   return (
     <div className="space-y-4">
+      {signedIn && <div className="flex justify-end"><Button variant="ghost" size="sm" onClick={() => setShowTrash(v => !v)}><Trash2 size={14} />{showTrash ? t('Retour aux collections', 'Back to collections') : t('Corbeille', 'Trash')}</Button></div>}
+      {showTrash ? <TrashView onRestored={() => { void reload(); onChanged(); }} /> : <>
       {!embedded && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -185,7 +195,7 @@ export function CollectionsView({
                       <Plus size={13} /> {t("Ajouter un prompt", "Add prompt")}
                     </Button>
                     <button
-                      onClick={() => removeCollection(c)}
+                      onClick={() => setConfirmDelete(c)}
                       className="rounded-lg p-1.5 text-subtle hover:text-bad cursor-pointer"
                       aria-label={t("Supprimer la collection", "Delete collection")}
                     >
@@ -287,6 +297,8 @@ export function CollectionsView({
       </Modal>
 
       <span className="hidden">{sharedByOthers.length}</span>
+      </>}
+      <Modal open={!!confirmDelete} onClose={() => { if (!deleting) setConfirmDelete(null); }}><div className="space-y-4 p-6"><h3 className="font-display text-lg font-semibold text-ink">{t('Mettre cette collection à la corbeille ?', 'Move this collection to trash?')}</h3><p className="break-words text-sm text-ink">{confirmDelete?.name}</p><p className="text-sm text-subtle">{t('Ses associations seront conservées pour une restauration. Les prompts eux-mêmes ne seront pas supprimés.', 'Its associations will be preserved for restoration. The prompts themselves will not be deleted.')}</p><div className="flex justify-end gap-2"><Button variant="ghost" disabled={deleting} onClick={() => setConfirmDelete(null)}>{t('Annuler', 'Cancel')}</Button><Button disabled={deleting} onClick={() => { if (confirmDelete) void removeCollection(confirmDelete); }}>{deleting && <Loader2 size={14} className="animate-spin" />}{t('Mettre à la corbeille', 'Move to trash')}</Button></div></div></Modal>
     </div>
   );
 }

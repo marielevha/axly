@@ -1,3 +1,5 @@
+import { and as _liveAnd } from 'drizzle-orm';
+import { liveContent as _liveContent } from '@/lib/live-content';
 import { promptAccessResponse } from '@/lib/prompt-access';
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
@@ -27,7 +29,7 @@ export async function GET(req: Request, { params }: Params) {
     updated_at: Date;
   }>(sql`
     SELECT id, user_email, user_name, rating, comment, created_at, updated_at
-    FROM reviews WHERE prompt_id = ${id} ORDER BY created_at DESC
+    FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) reviews WHERE prompt_id = ${id} ORDER BY created_at DESC
   `);
   const dist = await getRatingDistribution(id);
   return NextResponse.json(
@@ -60,7 +62,7 @@ export async function POST(req: Request, { params }: Params) {
   const user = await getCurrentUser(req);
   if (!user) return NextResponse.json({ error: errText(req, "Connectez-vous pour évaluer des prompts.", "Sign in to review prompts.") }, { status: 401 });
 
-  const [prompt] = await db.select().from(prompts).where(eq(prompts.id, id)).limit(1);
+  const [prompt] = await db.select().from(prompts).where(_liveAnd(_liveContent('prompts'), eq(prompts.id, id))).limit(1);
   if (!prompt) return NextResponse.json({ error: errText(req, "Prompt introuvable.", "Prompt not found.") }, { status: 404 });
   if (prompt.authorEmail === user.email) {
     return NextResponse.json({ error: errText(req, "Vous ne pouvez pas évaluer votre propre prompt.", "You cannot review your own prompt.") }, { status: 403 });
@@ -76,7 +78,7 @@ export async function POST(req: Request, { params }: Params) {
   const existing = await db
     .select()
     .from(reviews)
-    .where(and(eq(reviews.promptId, id), eq(reviews.userEmail, user.email)))
+    .where(_liveAnd(_liveContent('reviews'), and(eq(reviews.promptId, id), eq(reviews.userEmail, user.email))))
     .limit(1);
 
   let isNew = false;
@@ -84,7 +86,7 @@ export async function POST(req: Request, { params }: Params) {
     await db
       .update(reviews)
       .set({ rating, comment, updatedAt: new Date() })
-      .where(eq(reviews.id, existing[0].id));
+      .where(_liveAnd(_liveContent('reviews'), eq(reviews.id, existing[0].id)));
   } else {
     isNew = true;
     await db.insert(reviews).values({
@@ -124,12 +126,12 @@ export async function POST(req: Request, { params }: Params) {
   let top3Reached = false;
   if (inTop3 && isNew) {
     const countRes = await db.execute<{ n: number }>(
-      sql`SELECT count(*)::int AS n FROM reviews WHERE prompt_id = ${id}`,
+      sql`SELECT count(*)::int AS n FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) reviews WHERE prompt_id = ${id}`,
     );
     const count = countRes.rows[0];
     if ((count?.n ?? 0) >= MIN_REVIEWS) {
       const wasRankedRes = await db.execute<{ n: number }>(
-        sql`SELECT count(*)::int AS n FROM notifications WHERE prompt_id = ${id} AND type = 'top3'`,
+        sql`SELECT count(*)::int AS n FROM (SELECT * FROM notifications WHERE (prompt_id IS NULL OR prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL))) notifications WHERE prompt_id = ${id} AND type = 'top3'`,
       );
       const wasRanked = wasRankedRes.rows[0];
       if ((wasRanked?.n ?? 0) === 0) {

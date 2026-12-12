@@ -63,7 +63,7 @@ export async function GET(req: Request) {
             SELECT count(*)::int AS total,
                    count(*) FILTER (WHERE is_read = false)::int AS unread,
                    max(created_at)::text AS latest
-            FROM notifications WHERE user_email = ${email}
+            FROM (SELECT * FROM notifications WHERE (prompt_id IS NULL OR prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL))) notifications WHERE user_email = ${email}
           `);
           const row = res.rows[0];
           const signature = `${row?.total ?? 0}|${row?.unread ?? 0}|${row?.latest ?? ""}`;

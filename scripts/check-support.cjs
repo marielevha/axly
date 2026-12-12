@@ -6,9 +6,10 @@ const { DatabaseSync } = require('node:sqlite');
 const ts = require('typescript');
 // An in-memory database and provider double. Never opens the application database.
 const database = new DatabaseSync(':memory:');
+database.function('now', () => new Date().toISOString());
 database.exec("PRAGMA foreign_keys=ON; CREATE TABLE internal_users (id text PRIMARY KEY,name text,email text,role text); CREATE TABLE internal_user_state (user_id text PRIMARY KEY,status text); INSERT INTO internal_users VALUES ('admin','Admin','admin@test.invalid','Administrateur'),('member','Member','member@test.invalid','Contributeur');");
 function querySync(sql, params = []) {
-  if (!params.length && /CREATE TABLE/.test(sql)) { database.exec(sql); return { rows: [], rowCount: 0 }; }
+  if (!params.length && /CREATE TABLE/.test(sql)) { database.exec(sql.replace(/DEFAULT now\(\)/g, 'DEFAULT (now())')); return { rows: [], rowCount: 0 }; }
   const values = [], converted = sql.replace(/\$(\d+)/g, (_, n) => { values.push(params[Number(n) - 1]); return '?'; });
   const statement = database.prepare(converted);
   if (statement.columns().length) { const rows = statement.all(...values); return { rows, rowCount: rows.length }; }

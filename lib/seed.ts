@@ -97,6 +97,7 @@ export function ensureSeeded(): Promise<void> {
 
 async function runSeed(): Promise<void> {
   try {
+    // Count physical rows, including trash, so deleting content never re-seeds demos.
     const existing = await db.select({ n: sql<number>`count(*)::int` }).from(prompts);
     if ((existing[0]?.n ?? 0) > 0) return; // already seeded
 

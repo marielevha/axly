@@ -34,7 +34,7 @@ export async function GET(req: Request) {
     prompt_count: number;
   }>(sql`
     SELECT m.id, m.name, m.slug, m.status, m.proposed_by_name, m.created_at,
-      (SELECT count(*)::int FROM prompts p WHERE p.ai_model = m.name AND p.status = 'published') AS prompt_count
+      (SELECT count(*)::int FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p WHERE p.ai_model = m.name AND p.status = 'published') AS prompt_count
     FROM ai_models m
     WHERE m.status = 'approved'
        OR (m.status = 'pending' AND (${manage && canReview} OR m.proposed_by_email = ${viewer}))

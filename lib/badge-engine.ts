@@ -197,14 +197,14 @@ async function computeMetric(c: RuleCondition, emails: string[] | null, periodFr
   switch (c.metric) {
     case "prompts_published":
     case "category_prompts":
-      q = sql`SELECT p.author_email AS email, count(*)::float AS n FROM prompts p
+      q = sql`SELECT p.author_email AS email, count(*)::float AS n FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p
         WHERE p.status = 'published' AND p.visibility='team'${cat}${since(sql`p.published_at`, from)}${emailIn(sql`p.author_email`, emails)}
         GROUP BY 1`;
       break;
     case "prompts_min_rating":
       q = sql`SELECT email, count(*)::float AS n FROM (
-          SELECT p.author_email AS email, p.id FROM prompts p
-          JOIN reviews r ON r.prompt_id = p.id AND r.user_email <> p.author_email
+          SELECT p.author_email AS email, p.id FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p
+          JOIN (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) r ON r.prompt_id = p.id AND r.user_email <> p.author_email
           WHERE p.status = 'published' AND p.visibility='team'${cat}${since(sql`p.published_at`, from)}${emailIn(sql`p.author_email`, emails)}
           GROUP BY p.author_email, p.id
           HAVING count(r.id) >= ${minReviews} AND avg(r.rating) >= ${minRating}
@@ -213,71 +213,71 @@ async function computeMetric(c: RuleCondition, emails: string[] | null, periodFr
     case "avg_rating":
       q = sql`SELECT p.author_email AS email,
           CASE WHEN count(r.id) >= ${minReviews} THEN round(avg(r.rating)::numeric, 2)::float ELSE 0 END AS n
-        FROM prompts p JOIN reviews r ON r.prompt_id = p.id AND r.user_email <> p.author_email
+        FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p JOIN (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) r ON r.prompt_id = p.id AND r.user_email <> p.author_email
         WHERE p.status = 'published' AND p.visibility='team'${since(sql`r.created_at`, from)}${emailIn(sql`p.author_email`, emails)}
         GROUP BY 1`;
       break;
     case "reviews_received":
       q = sql`SELECT p.author_email AS email, count(*)::float AS n
-        FROM reviews r JOIN prompts p ON p.id = r.prompt_id
+        FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) r JOIN (SELECT * FROM prompts WHERE deleted_at IS NULL) p ON p.id = r.prompt_id
         WHERE p.status = 'published' AND p.visibility='team' AND r.user_email <> p.author_email${since(sql`r.created_at`, from)}${emailIn(sql`p.author_email`, emails)}
         GROUP BY 1`;
       break;
     case "comments_written":
       q = sql`SELECT c.author_email AS email, count(*)::float AS n
-        FROM comments c JOIN prompts p ON p.id = c.prompt_id
+        FROM (SELECT * FROM comments WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) c JOIN (SELECT * FROM prompts WHERE deleted_at IS NULL) p ON p.id = c.prompt_id
         WHERE c.author_email <> p.author_email AND char_length(btrim(c.body)) >= 40${since(sql`c.created_at`, from)}${emailIn(sql`c.author_email`, emails)}
         GROUP BY 1`;
       break;
     case "reviews_given":
       q = sql`SELECT r.user_email AS email, count(*)::float AS n
-        FROM reviews r JOIN prompts p ON p.id = r.prompt_id
+        FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) r JOIN (SELECT * FROM prompts WHERE deleted_at IS NULL) p ON p.id = r.prompt_id
         WHERE r.user_email <> p.author_email${since(sql`r.created_at`, from)}${emailIn(sql`r.user_email`, emails)}
         GROUP BY 1`;
       break;
     case "feedback_given":
       q = sql`SELECT email, count(*)::float AS n FROM (
-          SELECT r.user_email AS email FROM reviews r JOIN prompts p ON p.id = r.prompt_id
+          SELECT r.user_email AS email FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) r JOIN (SELECT * FROM prompts WHERE deleted_at IS NULL) p ON p.id = r.prompt_id
           WHERE r.user_email <> p.author_email${since(sql`r.created_at`, from)}${emailIn(sql`r.user_email`, emails)}
           UNION ALL
-          SELECT c.author_email AS email FROM comments c JOIN prompts p ON p.id = c.prompt_id
+          SELECT c.author_email AS email FROM (SELECT * FROM comments WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) c JOIN (SELECT * FROM prompts WHERE deleted_at IS NULL) p ON p.id = c.prompt_id
           WHERE c.author_email <> p.author_email AND char_length(btrim(c.body)) >= 40${since(sql`c.created_at`, from)}${emailIn(sql`c.author_email`, emails)}
         ) x GROUP BY email`;
       break;
     case "copies_received":
       q = sql`SELECT p.author_email AS email, count(*)::float AS n
-        FROM prompt_copies pc JOIN prompts p ON p.id = pc.prompt_id
+        FROM (SELECT * FROM prompt_copies WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) pc JOIN (SELECT * FROM prompts WHERE deleted_at IS NULL) p ON p.id = pc.prompt_id
         WHERE pc.user_email <> p.author_email${since(sql`pc.created_at`, from)}${emailIn(sql`p.author_email`, emails)}
         GROUP BY 1`;
       break;
     case "favorites_received":
       q = sql`SELECT p.author_email AS email, count(*)::float AS n
-        FROM favorites f JOIN prompts p ON p.id = f.prompt_id
+        FROM (SELECT * FROM favorites WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) f JOIN (SELECT * FROM prompts WHERE deleted_at IS NULL) p ON p.id = f.prompt_id
         WHERE f.user_email <> p.author_email${since(sql`f.created_at`, from)}${emailIn(sql`p.author_email`, emails)}
         GROUP BY 1`;
       break;
     case "top3_prompts":
       q = sql`SELECT p.author_email AS email, count(DISTINCT a.prompt_id)::float AS n
-        FROM activities a JOIN prompts p ON p.id = a.prompt_id
+        FROM (SELECT * FROM activities WHERE (prompt_id IS NULL OR prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) AND (type<>'collection' OR collection_id IN (SELECT id FROM collections WHERE deleted_at IS NULL))) a JOIN (SELECT * FROM prompts WHERE deleted_at IS NULL) p ON p.id = a.prompt_id
         WHERE a.type = 'top3'${since(sql`a.created_at`, from)}${emailIn(sql`p.author_email`, emails)}
         GROUP BY 1`;
       break;
     case "active_days":
       q = sql`SELECT a.actor_email AS email, count(DISTINCT (a.created_at AT TIME ZONE 'UTC')::date)::float AS n
-        FROM activities a WHERE true${since(sql`a.created_at`, from)}${emailIn(sql`a.actor_email`, emails)}
+        FROM (SELECT * FROM activities WHERE (prompt_id IS NULL OR prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) AND (type<>'collection' OR collection_id IN (SELECT id FROM collections WHERE deleted_at IS NULL))) a WHERE true${since(sql`a.created_at`, from)}${emailIn(sql`a.actor_email`, emails)}
         GROUP BY 1`;
       break;
     case "challenge_participations":
       q = sql`SELECT p.author_email AS email, count(DISTINCT p.challenge_id)::float AS n
-        FROM prompts p WHERE p.status = 'published' AND p.visibility='team' AND p.challenge_id IS NOT NULL
+        FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p WHERE p.status = 'published' AND p.visibility='team' AND p.challenge_id IS NOT NULL
         ${p.challengeId ? sql`AND p.challenge_id = ${p.challengeId}::uuid` : sql``}${since(sql`p.published_at`, from)}${emailIn(sql`p.author_email`, emails)}
         GROUP BY 1`;
       break;
     case "best_launch_copies": {
       const days = p.days ?? PARAM_DEFAULTS.days ?? 7;
       q = sql`SELECT email, max(n)::float AS n FROM (
-          SELECT p.author_email AS email, p.id, count(pc.id) AS n FROM prompts p
-          JOIN prompt_copies pc ON pc.prompt_id = p.id AND pc.user_email <> p.author_email
+          SELECT p.author_email AS email, p.id, count(pc.id) AS n FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p
+          JOIN (SELECT * FROM prompt_copies WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) pc ON pc.prompt_id = p.id AND pc.user_email <> p.author_email
             AND pc.created_at <= p.published_at + make_interval(days => ${Math.round(days)}::int)
           WHERE p.status = 'published' AND p.visibility='team' AND p.published_at IS NOT NULL${since(sql`p.published_at`, from)}${emailIn(sql`p.author_email`, emails)}
           GROUP BY p.author_email, p.id
@@ -323,9 +323,9 @@ export async function realMembers(): Promise<string[]> {
   }
   const res = await db.execute<{ email: string }>(sql`
     SELECT email FROM profiles
-    UNION SELECT author_email FROM prompts
-    UNION SELECT user_email FROM reviews
-    UNION SELECT author_email FROM comments
+    UNION SELECT author_email FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) prompts
+    UNION SELECT user_email FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) reviews
+    UNION SELECT author_email FROM (SELECT * FROM comments WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) comments
   `);
   return res.rows.map((r) => r.email).filter((e) => e && !isDemoEmail(e));
 }

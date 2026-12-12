@@ -46,7 +46,7 @@ export async function GET(req: Request) {
     const [users, events] = await Promise.all([
       pool.query(`SELECT u.id,u.email,u.name,u.role,u.created_at,COALESCE(s.status,'active') AS status,s.last_login_at,
         p.team,p.title,(SELECT count(*) FROM internal_sessions sessions WHERE sessions.user_id=u.id AND sessions.expires_at > $1) AS session_count,
-        (SELECT count(*) FROM prompts WHERE author_email=u.email) AS prompt_count
+        (SELECT count(*) FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) prompts WHERE author_email=u.email) AS prompt_count
         FROM internal_users u LEFT JOIN internal_user_state s ON s.user_id=u.id LEFT JOIN profiles p ON p.email=u.email ORDER BY u.created_at DESC`, [new Date().toISOString()]),
       pool.query('SELECT id,actor_email,target_email,action,detail,created_at FROM internal_account_events ORDER BY created_at DESC LIMIT 100'),
     ]);

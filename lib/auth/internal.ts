@@ -9,12 +9,12 @@ export const tokenHash = (token: string): string => createHash('sha256').update(
 let ready: Promise<void> | undefined;
 export function ensureInternalAuth(): Promise<void> {
   ready ??= getDatabasePool().query(`
-    CREATE TABLE IF NOT EXISTS internal_users (id text PRIMARY KEY, email text UNIQUE NOT NULL, name text NOT NULL, password_hash text NOT NULL, role text NOT NULL, created_at text NOT NULL);
+    CREATE TABLE IF NOT EXISTS internal_users (id text PRIMARY KEY, email text UNIQUE NOT NULL, name text NOT NULL, password_hash text NOT NULL, role text NOT NULL, created_at text NOT NULL,updated_at timestamptz DEFAULT now());
     CREATE TABLE IF NOT EXISTS internal_sessions (token_hash text PRIMARY KEY, user_id text NOT NULL REFERENCES internal_users(id) ON DELETE CASCADE, expires_at text NOT NULL);
     CREATE TABLE IF NOT EXISTS internal_login_attempts (email text PRIMARY KEY, attempts integer NOT NULL, reset_at text NOT NULL);
-    CREATE TABLE IF NOT EXISTS internal_user_state (user_id text PRIMARY KEY REFERENCES internal_users(id) ON DELETE CASCADE, status text NOT NULL DEFAULT 'active', last_login_at text);
+    CREATE TABLE IF NOT EXISTS internal_user_state (user_id text PRIMARY KEY REFERENCES internal_users(id) ON DELETE CASCADE, status text NOT NULL DEFAULT 'active', last_login_at text,created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now());
     CREATE TABLE IF NOT EXISTS internal_account_events (id text PRIMARY KEY, actor_email text NOT NULL, target_email text NOT NULL, action text NOT NULL, detail text NOT NULL, created_at text NOT NULL);
-    CREATE TABLE IF NOT EXISTS internal_user_security (user_id text PRIMARY KEY REFERENCES internal_users(id) ON DELETE CASCADE,email_verified_at text);
+    CREATE TABLE IF NOT EXISTS internal_user_security (user_id text PRIMARY KEY REFERENCES internal_users(id) ON DELETE CASCADE,email_verified_at text,created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now());
     CREATE TABLE IF NOT EXISTS internal_auth_tokens (token_hash text PRIMARY KEY,user_id text NOT NULL REFERENCES internal_users(id) ON DELETE CASCADE,purpose text NOT NULL CHECK(purpose IN ('reset','verify')),email text NOT NULL,credential_hash text NOT NULL,expires_at text NOT NULL,created_at text NOT NULL,used_at text);
     CREATE INDEX IF NOT EXISTS internal_auth_tokens_user_idx ON internal_auth_tokens(user_id,purpose);
     CREATE TABLE IF NOT EXISTS internal_auth_limits (key_hash text PRIMARY KEY,attempts integer NOT NULL,window_end text NOT NULL);

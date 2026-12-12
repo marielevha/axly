@@ -17,8 +17,8 @@ export async function listStudioChallenges(): Promise<StudioChallenge[]> {
     prompts: number;
   }>(sql`
     SELECT ch.id, ch.title, ch.description, ch.category_id, c.name AS category_name, ch.starts_at, ch.ends_at, ch.status,
-      (SELECT count(DISTINCT p.author_email)::int FROM prompts p WHERE p.challenge_id = ch.id AND p.status = 'published') AS participants,
-      (SELECT count(*)::int FROM prompts p WHERE p.challenge_id = ch.id AND p.status = 'published') AS prompts
+      (SELECT count(DISTINCT p.author_email)::int FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p WHERE p.challenge_id = ch.id AND p.status = 'published') AS participants,
+      (SELECT count(*)::int FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p WHERE p.challenge_id = ch.id AND p.status = 'published') AS prompts
     FROM challenges ch LEFT JOIN categories c ON c.id = ch.category_id
     ORDER BY ch.status ASC, ch.ends_at DESC
   `);

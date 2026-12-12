@@ -28,24 +28,24 @@ export async function GET(req: Request) {
     }>(sql`
       WITH ranked AS (
         SELECT p.id, p.author_email,
-          CASE WHEN (SELECT count(*) FROM reviews r WHERE r.prompt_id = p.id) >= 3
-            THEN ((SELECT count(*)::float FROM reviews r WHERE r.prompt_id = p.id)
-                  / ((SELECT count(*) FROM reviews r WHERE r.prompt_id = p.id) + 5))
-                 * (SELECT avg(rating) FROM reviews r WHERE r.prompt_id = p.id)
-                 + (5.0 / ((SELECT count(*) FROM reviews r WHERE r.prompt_id = p.id) + 5))
-                 * (SELECT avg(public_review.rating) FROM reviews public_review JOIN prompts public_prompt ON public_prompt.id=public_review.prompt_id WHERE public_prompt.status='published' AND public_prompt.visibility='team')
+          CASE WHEN (SELECT count(*) FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) r WHERE r.prompt_id = p.id) >= 3
+            THEN ((SELECT count(*)::float FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) r WHERE r.prompt_id = p.id)
+                  / ((SELECT count(*) FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) r WHERE r.prompt_id = p.id) + 5))
+                 * (SELECT avg(rating) FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) r WHERE r.prompt_id = p.id)
+                 + (5.0 / ((SELECT count(*) FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) r WHERE r.prompt_id = p.id) + 5))
+                 * (SELECT avg(public_review.rating) FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) public_review JOIN (SELECT * FROM prompts WHERE deleted_at IS NULL) public_prompt ON public_prompt.id=public_review.prompt_id WHERE public_prompt.status='published' AND public_prompt.visibility='team')
             ELSE NULL END AS sc
-        FROM prompts p
+        FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p
         WHERE p.status = 'published' AND p.visibility = 'team'
       ),
       podium AS (
         SELECT id, author_email FROM ranked WHERE sc IS NOT NULL ORDER BY sc DESC LIMIT 3
       )
       SELECT pr.email, pr.name, pr.team, pr.title, pr.color, pr.created_at AS joined_at,
-        (SELECT count(*)::int FROM prompts p WHERE p.author_email = pr.email AND p.status = 'published' AND p.visibility='team') AS prompt_count,
-        COALESCE((SELECT avg(r.rating) FROM prompts p JOIN reviews r ON r.prompt_id = p.id WHERE p.author_email = pr.email AND p.status='published' AND p.visibility='team'), 0)::float AS avg_rating,
-        (SELECT count(*)::int FROM prompts p JOIN prompt_copies c ON c.prompt_id = p.id WHERE p.author_email = pr.email AND p.status='published' AND p.visibility='team') AS copies_received,
-        (SELECT count(*)::int FROM prompts p JOIN reviews r ON r.prompt_id = p.id WHERE p.author_email = pr.email AND p.status='published' AND p.visibility='team') AS reviews_received,
+        (SELECT count(*)::int FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p WHERE p.author_email = pr.email AND p.status = 'published' AND p.visibility='team') AS prompt_count,
+        COALESCE((SELECT avg(r.rating) FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p JOIN (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) r ON r.prompt_id = p.id WHERE p.author_email = pr.email AND p.status='published' AND p.visibility='team'), 0)::float AS avg_rating,
+        (SELECT count(*)::int FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p JOIN (SELECT * FROM prompt_copies WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) c ON c.prompt_id = p.id WHERE p.author_email = pr.email AND p.status='published' AND p.visibility='team') AS copies_received,
+        (SELECT count(*)::int FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p JOIN (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) r ON r.prompt_id = p.id WHERE p.author_email = pr.email AND p.status='published' AND p.visibility='team') AS reviews_received,
         COALESCE((SELECT json_agg(DISTINCT d.key) FROM badge_assignments ba JOIN badge_definitions d ON d.id = ba.badge_id WHERE ba.user_email = pr.email AND ba.status = 'active' AND d.status <> 'draft' AND d.visible_on_profile = true), '[]'::json) AS badges,
         (SELECT count(*)::int FROM podium pd WHERE pd.author_email = pr.email) AS top3_count
       FROM profiles pr
@@ -53,7 +53,7 @@ export async function GET(req: Request) {
     `),
     db.execute<{ id: string; type: string; actor_name: string; actor_email: string; prompt_id: string | null; prompt_title: string; detail: string; created_at: Date }>(sql`
       SELECT id, type, actor_name, actor_email, prompt_id, prompt_title, detail, created_at
-      FROM activities WHERE (prompt_id IN (SELECT id FROM prompts WHERE status='published' AND visibility='team') OR (prompt_id IS NULL AND (type IN ('badge','top3') OR (type='collection' AND detail='created a shared collection')))) ORDER BY created_at DESC LIMIT 30
+      FROM (SELECT * FROM activities WHERE (prompt_id IS NULL OR prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) AND (type<>'collection' OR collection_id IN (SELECT id FROM collections WHERE deleted_at IS NULL))) activities WHERE (prompt_id IN (SELECT id FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) prompts WHERE status='published' AND visibility='team') OR (prompt_id IS NULL AND (type IN ('badge','top3') OR (type='collection' AND detail='created a shared collection')))) ORDER BY created_at DESC LIMIT 30
     `),
   ]);
 

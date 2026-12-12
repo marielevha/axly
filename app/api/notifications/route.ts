@@ -1,3 +1,5 @@
+import { and as _liveAnd } from 'drizzle-orm';
+import { liveContent as _liveContent } from '@/lib/live-content';
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { notifications } from "@/db/schema";
@@ -12,7 +14,7 @@ export async function GET(req: Request) {
   const rows = await db
     .select()
     .from(notifications)
-    .where(eq(notifications.userEmail, user.email))
+    .where(_liveAnd(_liveContent('notifications'), eq(notifications.userEmail, user.email)))
     .orderBy(desc(notifications.createdAt))
     .limit(50);
   const ordered = rows;
@@ -41,14 +43,14 @@ export async function PATCH(req: Request) {
     await db
       .update(notifications)
       .set({ isRead: true })
-      .where(eq(notifications.userEmail, user.email));
+      .where(_liveAnd(_liveContent('notifications'), eq(notifications.userEmail, user.email)));
     return NextResponse.json({ ok: true });
   }
   if (b.id) {
     await db
       .update(notifications)
       .set({ isRead: true })
-      .where(and(eq(notifications.id, b.id), eq(notifications.userEmail, user.email)));
+      .where(_liveAnd(_liveContent('notifications'), and(eq(notifications.id, b.id), eq(notifications.userEmail, user.email))));
   }
   return NextResponse.json({ ok: true });
 }

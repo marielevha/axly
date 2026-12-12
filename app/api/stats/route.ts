@@ -35,10 +35,10 @@ export async function GET(req: Request) {
     // Trending: most copies in the last 7 days
     (async () => {
       const rows = await db.execute<{ id: string }>(sql`
-        SELECT p.id FROM prompts p
+        SELECT p.id FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p
         WHERE p.status = 'published' AND (p.visibility = 'team' OR p.author_email = ${viewer ?? ""})
-        ORDER BY (SELECT count(*) FROM prompt_copies c WHERE c.prompt_id = p.id AND c.created_at > now() - interval '7 days') DESC,
-                 (SELECT count(*) FROM prompt_copies c WHERE c.prompt_id = p.id) DESC
+        ORDER BY (SELECT count(*) FROM (SELECT * FROM prompt_copies WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) c WHERE c.prompt_id = p.id AND c.created_at > now() - interval '7 days') DESC,
+                 (SELECT count(*) FROM (SELECT * FROM prompt_copies WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) c WHERE c.prompt_id = p.id) DESC
         LIMIT 4
       `);
       const ids = rows.rows.map((r) => r.id);
@@ -50,7 +50,7 @@ export async function GET(req: Request) {
     getCategoriesWithCounts(),
     db.execute<{ id: string; type: string; actor_name: string; prompt_id: string | null; prompt_title: string; detail: string; created_at: Date }>(sql`
       SELECT id, type, actor_name, prompt_id, prompt_title, detail, created_at
-      FROM activities WHERE (prompt_id IN (SELECT id FROM prompts WHERE status='published' AND visibility='team') OR (prompt_id IS NULL AND (type IN ('badge','top3') OR (type='collection' AND detail='created a shared collection')))) ORDER BY created_at DESC LIMIT 8
+      FROM (SELECT * FROM activities WHERE (prompt_id IS NULL OR prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) AND (type<>'collection' OR collection_id IN (SELECT id FROM collections WHERE deleted_at IS NULL))) activities WHERE (prompt_id IN (SELECT id FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) prompts WHERE status='published' AND visibility='team') OR (prompt_id IS NULL AND (type IN ('badge','top3') OR (type='collection' AND detail='created a shared collection')))) ORDER BY created_at DESC LIMIT 8
     `),
   ]);
 
@@ -60,18 +60,18 @@ export async function GET(req: Request) {
     if (!user) return [];
     const rows = await db.execute<{ id: string }>(sql`
       WITH my_signals AS (
-        SELECT p.category_id AS cid FROM prompt_copies c JOIN prompts p ON p.id = c.prompt_id WHERE c.user_email = ${user.email}
+        SELECT p.category_id AS cid FROM (SELECT * FROM prompt_copies WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) c JOIN (SELECT * FROM prompts WHERE deleted_at IS NULL) p ON p.id = c.prompt_id WHERE c.user_email = ${user.email}
         UNION ALL
-        SELECT p.category_id AS cid FROM reviews r JOIN prompts p ON p.id = r.prompt_id WHERE r.user_email = ${user.email}
+        SELECT p.category_id AS cid FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) r JOIN (SELECT * FROM prompts WHERE deleted_at IS NULL) p ON p.id = r.prompt_id WHERE r.user_email = ${user.email}
         UNION ALL
-        SELECT p.category_id AS cid FROM favorites f JOIN prompts p ON p.id = f.prompt_id WHERE f.user_email = ${user.email}
+        SELECT p.category_id AS cid FROM (SELECT * FROM favorites WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) f JOIN (SELECT * FROM prompts WHERE deleted_at IS NULL) p ON p.id = f.prompt_id WHERE f.user_email = ${user.email}
       )
-      SELECT p.id FROM prompts p
+      SELECT p.id FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p
       WHERE p.status = 'published' AND p.visibility = 'team'
         AND p.author_email <> ${user.email}
         AND p.category_id IN (SELECT cid FROM my_signals WHERE cid IS NOT NULL)
-        AND NOT EXISTS (SELECT 1 FROM prompt_copies c WHERE c.prompt_id = p.id AND c.user_email = ${user.email})
-      ORDER BY (SELECT avg(rating) FROM reviews r WHERE r.prompt_id = p.id) DESC NULLS LAST
+        AND NOT EXISTS (SELECT 1 FROM (SELECT * FROM prompt_copies WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) c WHERE c.prompt_id = p.id AND c.user_email = ${user.email})
+      ORDER BY (SELECT avg(rating) FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) r WHERE r.prompt_id = p.id) DESC NULLS LAST
       LIMIT 4
     `);
     if (rows.rows.length === 0) return [];

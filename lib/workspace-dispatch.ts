@@ -27,21 +27,22 @@ export async function dispatchWorkspace(req: Request, slug: string, path: string
     return await inWorkspace({ id: workspace.id, slug, name: workspace.name, role: workspace.role, userId: user.id, email: user.email, teamIds, pool, rankingTeamId }, async () => {
       const resourceId = params.id;
       if (resourceId && path[0] === 'prompts') {
-        const prompt = await getDatabasePool().query('SELECT id FROM prompts WHERE id=$1', [resourceId]);
+        const prompt = await getDatabasePool().query('SELECT id FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) prompts WHERE id=$1', [resourceId]);
         if (!prompt.rows.length) throw new WorkspaceError('Prompt introuvable.', 404);
       }
       if (resourceId && path[0] === 'comments') {
-        const comment = await getDatabasePool().query('SELECT id FROM comments WHERE id=$1', [resourceId]);
+        const comment = await getDatabasePool().query('SELECT id FROM (SELECT * FROM comments WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) comments WHERE id=$1', [resourceId]);
         if (!comment.rows.length) throw new WorkspaceError('Commentaire introuvable.', 404);
       }
       let body: Record<string, unknown> | undefined;
       if (['POST','PATCH','PUT'].includes(req.method)) {
         try { const value: unknown = await req.clone().json(); if (value && typeof value === 'object' && !Array.isArray(value)) body = value as Record<string, unknown>; } catch { /* Existing handlers validate malformed bodies. */ }
       }
+      if (path[0] === 'trash' && body?.kind === 'collection' && workspace.plan_key === 'starter') throw new WorkspaceError('Cette fonctionnalité nécessite une offre Team ou Business.', 402);
       const targetTeam = body?.accessTeamId;
       if (targetTeam && (typeof targetTeam !== 'string' || !teamIds.includes(targetTeam))) throw new WorkspaceError('Vous devez appartenir à l’équipe sélectionnée.', 403);
       if (body && resourceId && path[0] === 'prompts' && Object.prototype.hasOwnProperty.call(body, 'accessTeamId')) {
-        const owner = (await getDatabasePool().query('SELECT author_email FROM prompts WHERE id=$1', [resourceId])).rows[0];
+        const owner = (await getDatabasePool().query('SELECT author_email FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) prompts WHERE id=$1', [resourceId])).rows[0];
         if (owner?.author_email !== user.email) throw new WorkspaceError('Seul l’auteur peut changer le périmètre de diffusion.', 403);
       }
       if (body?.userEmail && path[0] === 'studio') {
@@ -50,7 +51,7 @@ export async function dispatchWorkspace(req: Request, slug: string, path: string
       }
       if (body && path[0] === 'collections') {
         const ids = [...(Array.isArray(body.promptIds) ? body.promptIds : []), ...(body.promptId ? [body.promptId] : [])];
-        for (const id of ids) if (typeof id !== 'string' || !(await getDatabasePool().query('SELECT id FROM prompts WHERE id=$1', [id])).rows.length) throw new WorkspaceError('Prompt inaccessible.', 404);
+        for (const id of ids) if (typeof id !== 'string' || !(await getDatabasePool().query('SELECT id FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) prompts WHERE id=$1', [id])).rows.length) throw new WorkspaceError('Prompt inaccessible.', 404);
       }
       const module = await route.load();
       const handler = (module as Record<string, unknown>)[req.method] as ((req: Request, context: { params: Promise<Record<string, string>> }) => Promise<Response>) | undefined;
@@ -60,9 +61,9 @@ export async function dispatchWorkspace(req: Request, slug: string, path: string
       const response = await handler(handlerRequest, { params: Promise.resolve(params) });
       if (response.ok && path[0] === 'prompts' && body && Object.prototype.hasOwnProperty.call(body, 'accessTeamId')) {
         const id = resourceId ?? (await response.clone().json()).id;
-        const existing = (await getDatabasePool().query('SELECT author_email FROM prompts WHERE id=$1', [id])).rows[0];
+        const existing = (await getDatabasePool().query('SELECT author_email FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) prompts WHERE id=$1', [id])).rows[0];
         if (existing?.author_email !== user.email) throw new WorkspaceError('Seul l’auteur peut changer le périmètre de diffusion.', 403);
-        await getDatabasePool().query('UPDATE prompts SET access_team_id=$1 WHERE id=$2', [targetTeam || null, id]);
+        await getDatabasePool().query('UPDATE prompts SET access_team_id=$1 WHERE id=$2 AND deleted_at IS NULL', [targetTeam || null, id]);
         if (createWithTeam && body.status === 'published') {
           const promptRoute = scopedRoutes.find(r => r.parts.join('/') === 'prompts/:id')!;
           const edit = await promptRoute.load() as { PATCH: (req: Request, ctx: { params: Promise<{ id: string }> }) => Promise<Response> };

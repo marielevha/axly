@@ -1,3 +1,5 @@
+import { and as _liveAnd } from 'drizzle-orm';
+import { liveContent as _liveContent } from '@/lib/live-content';
 import { promptAccessResponse } from '@/lib/prompt-access';
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
@@ -19,11 +21,11 @@ export async function POST(req: Request, { params }: Params) {
   const existing = await db
     .select()
     .from(favorites)
-    .where(and(eq(favorites.promptId, id), eq(favorites.userEmail, user.email)))
+    .where(_liveAnd(_liveContent('favorites'), and(eq(favorites.promptId, id), eq(favorites.userEmail, user.email))))
     .limit(1);
 
   if (existing.length > 0) {
-    await db.delete(favorites).where(and(eq(favorites.promptId, id), eq(favorites.userEmail, user.email)));
+    await db.delete(favorites).where(_liveAnd(_liveContent('favorites'), and(eq(favorites.promptId, id), eq(favorites.userEmail, user.email))));
     return NextResponse.json({ ok: true, isFavorite: false });
   }
   await db.insert(favorites).values({ promptId: id, userEmail: user.email });

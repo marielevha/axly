@@ -1,3 +1,5 @@
+import { and as _liveAnd } from 'drizzle-orm';
+import { liveContent as _liveContent } from '@/lib/live-content';
 import { getSessionFromRequest, type SessionPayload } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { profiles, favorites, notifications } from "@/db/schema";
@@ -116,11 +118,11 @@ export async function countUnreadNotifications(userEmail: string): Promise<numbe
   const [row] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(notifications)
-    .where(and(eq(notifications.userEmail, userEmail), eq(notifications.isRead, false)));
+    .where(_liveAnd(_liveContent('notifications'), and(eq(notifications.userEmail, userEmail), eq(notifications.isRead, false))));
   return row?.n ?? 0;
 }
 
 export async function getFavoriteIds(userEmail: string): Promise<Set<string>> {
-  const rows = await db.select().from(favorites).where(eq(favorites.userEmail, userEmail));
+  const rows = await db.select().from(favorites).where(_liveAnd(_liveContent('favorites'), eq(favorites.userEmail, userEmail)));
   return new Set(rows.map((f) => f.promptId));
 }

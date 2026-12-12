@@ -17,7 +17,7 @@ export async function POST(req: Request, { params }: Params) {
   if (!user) return NextResponse.json({ error: errText(req, "Connectez-vous pour copier des prompts.", "Sign in to copy prompts.") }, { status: 401 });
 
   const [exists] = await db.execute<{ title: string }>(
-    sql`SELECT title FROM prompts WHERE id = ${id} AND status = 'published'`,
+    sql`SELECT title FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) prompts WHERE id = ${id} AND status = 'published'`,
   ).then((r) => r.rows);
   if (!exists) return NextResponse.json({ error: errText(req, "Prompt introuvable.", "Prompt not found.") }, { status: 404 });
 
@@ -32,7 +32,7 @@ export async function POST(req: Request, { params }: Params) {
   });
 
   const [count] = await db.execute<{ n: number }>(
-    sql`SELECT count(*)::int AS n FROM prompt_copies WHERE prompt_id = ${id}`,
+    sql`SELECT count(*)::int AS n FROM (SELECT * FROM prompt_copies WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) prompt_copies WHERE prompt_id = ${id}`,
   ).then((r) => r.rows);
   return NextResponse.json({ ok: true, copyCount: count?.n ?? 1 });
 }

@@ -38,11 +38,11 @@ async function loadThread(promptId: string, viewerEmail: string | null) {
         (SELECT json_agg(json_build_object('emoji', x.emoji, 'users', x.users))
          FROM (
            SELECT cr.emoji, array_agg(cr.user_email ORDER BY cr.user_email) AS users
-           FROM comment_reactions cr WHERE cr.comment_id = c.id GROUP BY cr.emoji
+           FROM (SELECT * FROM comment_reactions WHERE comment_id IN (SELECT id FROM comments WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL))) cr WHERE cr.comment_id = c.id GROUP BY cr.emoji
          ) x),
         '[]'::json
       ) AS reactions
-    FROM comments c
+    FROM (SELECT * FROM comments WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) c
     WHERE c.prompt_id = ${promptId}
     ORDER BY c.created_at ASC
   `);
@@ -129,7 +129,7 @@ export async function POST(req: Request, { params }: Params) {
       return NextResponse.json({ error: errText(req, "Commentaire introuvable.", "Comment not found.") }, { status: 404 });
     }
     const parent = await db.execute<{ author_email: string }>(
-      sql`SELECT author_email FROM comments WHERE id = ${b.parentId}::uuid AND prompt_id = ${id}`,
+      sql`SELECT author_email FROM (SELECT * FROM comments WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) comments WHERE id = ${b.parentId}::uuid AND prompt_id = ${id}`,
     );
     if (!parent.rows[0]) {
       return NextResponse.json({ error: errText(req, "Le commentaire auquel vous répondez n'existe plus.", "The comment you are replying to no longer exists.") }, { status: 404 });
@@ -161,7 +161,7 @@ export async function POST(req: Request, { params }: Params) {
 
   // notify mentioned users + prompt author
   const [promptRow] = await db.execute<{ author_email: string; title: string }>(
-    sql`SELECT author_email, title FROM prompts WHERE id = ${id}`,
+    sql`SELECT author_email, title FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) prompts WHERE id = ${id}`,
   ).then((r) => r.rows);
   const lang = getRequestLang(req);
   if (promptRow) {

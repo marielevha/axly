@@ -19,6 +19,8 @@ import {
 export const profiles = pgTable(
   "profiles",
   {
+    // Historical dates may be unknown; defaults apply to new records.
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
     id: uuid("id").primaryKey().defaultRandom(),
     email: text("email").notNull(),
     name: text("name").notNull(),
@@ -36,6 +38,8 @@ export const profiles = pgTable(
 export const categories = pgTable(
   "categories",
   {
+    // Historical dates may be unknown; defaults apply to new records.
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
     id: uuid("id").primaryKey().defaultRandom(),
     name: text("name").notNull(),
     slug: text("slug").notNull(),
@@ -57,6 +61,8 @@ export const categories = pgTable(
 export const aiModels = pgTable(
   "ai_models",
   {
+    // Historical dates may be unknown; defaults apply to new records.
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
     id: uuid("id").primaryKey().defaultRandom(),
     name: text("name").notNull(),
     slug: text("slug").notNull(),
@@ -75,6 +81,8 @@ export const aiModels = pgTable(
 export const prompts = pgTable(
   "prompts",
   {
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    deletedBy: text('deleted_by'),
     id: uuid("id").primaryKey().defaultRandom(),
     title: text("title").notNull(),
     description: text("description").notNull().default(""),
@@ -144,6 +152,8 @@ export const reviews = pgTable(
 export const comments = pgTable(
   "comments",
   {
+    // Historical dates may be unknown; defaults apply to new records.
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
     id: uuid("id").primaryKey().defaultRandom(),
     promptId: uuid("prompt_id")
       .notNull()
@@ -190,6 +200,10 @@ export const favorites = pgTable(
 
 // Collections — private or shared thematic groupings
 export const collections = pgTable("collections", {
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    deletedBy: text('deleted_by'),
+    // Historical dates may be unknown; defaults apply to new records.
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
   description: text("description").notNull().default(""),
@@ -202,6 +216,8 @@ export const collections = pgTable("collections", {
 export const collectionPrompts = pgTable(
   "collection_prompts",
   {
+    // Historical dates may be unknown; defaults apply to new records.
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
     id: uuid("id").primaryKey().defaultRandom(),
     collectionId: uuid("collection_id")
       .notNull()
@@ -245,6 +261,7 @@ export const promptViews = pgTable(
 export const activities = pgTable(
   "activities",
   {
+    collectionId: uuid('collection_id'),
     id: uuid("id").primaryKey().defaultRandom(),
     type: text("type").notNull(), // publish | review | comment | copy | favorite | collection | top3 | badge
     actorEmail: text("actor_email").notNull(),
@@ -261,6 +278,8 @@ export const activities = pgTable(
 export const notifications = pgTable(
   "notifications",
   {
+    // Historical dates may be unknown; defaults apply to new records.
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
     id: uuid("id").primaryKey().defaultRandom(),
     userEmail: text("user_email").notNull(),
     type: text("type").notNull(), // top3 | badge | mention | review | comment
@@ -278,6 +297,8 @@ export const notifications = pgTable(
 export const badges = pgTable(
   "badges",
   {
+    // Historical dates may be unknown; defaults apply to new records.
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
     id: uuid("id").primaryKey().defaultRandom(),
     userEmail: text("user_email").notNull(),
     badgeKey: text("badge_key").notNull(), // first_prompt | top_contributor | community_favorite | top3_winner | knowledge_builder
@@ -323,6 +344,8 @@ export const badgeDefinitions = pgTable(
 export const badgeDesigns = pgTable(
   "badge_designs",
   {
+    // Historical dates may be unknown; defaults apply to new records.
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
     id: uuid("id").primaryKey().defaultRandom(),
     badgeId: uuid("badge_id")
       .notNull()
@@ -344,6 +367,8 @@ export const badgeDesigns = pgTable(
 export const badgeRuleSets = pgTable(
   "badge_rule_sets",
   {
+    // Historical dates may be unknown; defaults apply to new records.
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
     id: uuid("id").primaryKey().defaultRandom(),
     badgeId: uuid("badge_id")
       .notNull()
@@ -359,6 +384,9 @@ export const badgeRuleSets = pgTable(
 export const badgeRuleConditions = pgTable(
   "badge_rule_conditions",
   {
+    // Historical dates may be unknown; defaults apply to new records.
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
     id: uuid("id").primaryKey().defaultRandom(),
     ruleSetId: uuid("rule_set_id")
       .notNull()
@@ -396,6 +424,9 @@ export const badgeRuleVersions = pgTable(
 export const badgeAssignments = pgTable(
   "badge_assignments",
   {
+    // Historical dates may be unknown; defaults apply to new records.
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
     id: uuid("id").primaryKey().defaultRandom(),
     badgeId: uuid("badge_id")
       .notNull()
@@ -453,6 +484,8 @@ export const badgeEvaluationLogs = pgTable(
 export const challenges = pgTable(
   "challenges",
   {
+    // Historical dates may be unknown; defaults apply to new records.
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
     id: uuid("id").primaryKey().defaultRandom(),
     title: text("title").notNull(),
     description: text("description").notNull().default(""),

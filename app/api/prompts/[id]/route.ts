@@ -1,5 +1,8 @@
+import { and as _liveAnd } from 'drizzle-orm';
+import { liveContent as _liveContent } from '@/lib/live-content';
 import { promptAccessResponse } from '@/lib/prompt-access';
 import { NextResponse } from "next/server";
+import { moveToTrash } from '@/lib/trash';
 import { resolveChallenge } from "@/lib/challenges";
 import { checkCategoryUsable } from "@/lib/category-access";
 import { checkModelUsable } from "@/lib/ai-models";
@@ -27,8 +30,8 @@ export async function GET(req: Request, { params }: Params) {
 
   const versions = await db.execute<{ version_number: number; body: string; note: string; created_at: Date; author_name: string }>(sql`
     SELECT v.version_number, v.body, v.note, v.created_at, COALESCE(pr.name, v.author_email) AS author_name
-    FROM prompt_versions v
-    LEFT JOIN prompts p ON p.id = v.prompt_id
+    FROM (SELECT * FROM prompt_versions WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) v
+    LEFT JOIN (SELECT * FROM prompts WHERE deleted_at IS NULL) p ON p.id = v.prompt_id
     LEFT JOIN (SELECT email, name FROM profiles) pr ON pr.email = v.author_email
     WHERE v.prompt_id = ${id}
     ORDER BY v.version_number DESC
@@ -72,7 +75,7 @@ export async function PATCH(req: Request, { params }: Params) {
   const user = await getCurrentUser(req);
   if (!user) return NextResponse.json({ error: errText(req, "Connexion requise.", "Sign in required.") }, { status: 401 });
 
-  const [existing] = await db.select().from(prompts).where(eq(prompts.id, id)).limit(1);
+  const [existing] = await db.select().from(prompts).where(_liveAnd(_liveContent('prompts'), eq(prompts.id, id))).limit(1);
   if (!existing) return NextResponse.json({ error: errText(req, "Prompt introuvable.", "Prompt not found.") }, { status: 404 });
   if (existing.authorEmail !== user.email && !roleAtLeast(await getRole(req), "Modérateur")) {
     return NextResponse.json({ error: errText(req, "Seul l'auteur ou un modérateur peut modifier ce prompt.", "Only the author or a moderator can edit this prompt.") }, { status: 403 });
@@ -141,12 +144,13 @@ export async function PATCH(req: Request, { params }: Params) {
 
   const bodyChanged = b.body !== undefined && b.body.trim() !== existing.body;
 
-  await db.update(prompts).set(updates).where(eq(prompts.id, id));
+  const changed = await db.update(prompts).set(updates).where(_liveAnd(_liveContent('prompts'), eq(prompts.id, id))).returning({ id: prompts.id });
+  if (!changed.length) return NextResponse.json({ error: errText(req, 'Prompt introuvable.', 'Prompt not found.') }, { status: 404 });
 
   // new version when the body changed
   if (bodyChanged) {
     const [maxRow] = await db.execute<{ max: number }>(
-      sql`SELECT COALESCE(max(version_number), 0)::int AS max FROM prompt_versions WHERE prompt_id = ${id}`,
+      sql`SELECT COALESCE(max(version_number), 0)::int AS max FROM (SELECT * FROM prompt_versions WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) prompt_versions WHERE prompt_id = ${id}`,
     ).then((r) => r.rows);
     await db.insert(promptVersions).values({
       promptId: id,
@@ -171,11 +175,10 @@ export async function DELETE(req: Request, { params }: Params) {
   if (accessDenied) return accessDenied;
   const user = await getCurrentUser(req);
   if (!user) return NextResponse.json({ error: errText(req, "Connexion requise.", "Sign in required.") }, { status: 401 });
-  const [existing] = await db.select().from(prompts).where(eq(prompts.id, id)).limit(1);
+  const [existing] = await db.select().from(prompts).where(_liveAnd(_liveContent('prompts'), eq(prompts.id, id))).limit(1);
   if (!existing) return NextResponse.json({ error: errText(req, "Prompt introuvable.", "Prompt not found.") }, { status: 404 });
   if (existing.authorEmail !== user.email && !roleAtLeast(await getRole(req), "Modérateur")) {
     return NextResponse.json({ error: errText(req, "Seul l'auteur ou un modérateur peut supprimer ce prompt.", "Only the author or a moderator can delete this prompt.") }, { status: 403 });
   }
-  await db.delete(prompts).where(eq(prompts.id, id));
-  return NextResponse.json({ ok: true });
+  return NextResponse.json(await moveToTrash(req, id, 'prompt'));
 }

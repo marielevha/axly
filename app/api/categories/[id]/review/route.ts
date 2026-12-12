@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { detachPromptReference } from '@/lib/trash';
 import { db } from "@/lib/db";
 import { categories, prompts, notifications } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
@@ -62,7 +63,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
 
   if (body.action === "reject") {
-    await db.update(prompts).set({ categoryId: null }).where(eq(prompts.categoryId, id));
+    await detachPromptReference(req, 'category_id', id, null);
     await db.delete(categories).where(eq(categories.id, id));
     if (cat.proposedByEmail) {
       await db.insert(notifications).values({

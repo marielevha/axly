@@ -32,17 +32,17 @@ const promptSelect = (viewerEmail: string | null) => sql`
             + (${PRIOR_WEIGHT}::float / (COALESCE(r.n, 0) + ${PRIOR_WEIGHT})) * g.c
        ELSE NULL END::float AS score,
   CASE WHEN ${viewerEmail ?? ""} <> '' AND EXISTS (
-    SELECT 1 FROM favorites f WHERE f.prompt_id = p.id AND f.user_email = ${viewerEmail ?? ""}
+    SELECT 1 FROM (SELECT * FROM favorites WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) f WHERE f.prompt_id = p.id AND f.user_email = ${viewerEmail ?? ""}
   ) THEN true ELSE false END AS is_favorite,
   CASE WHEN ${viewerEmail ?? ""} <> '' THEN (
-    SELECT rr.rating FROM reviews rr WHERE rr.prompt_id = p.id AND rr.user_email = ${viewerEmail ?? ""} LIMIT 1
+    SELECT rr.rating FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) rr WHERE rr.prompt_id = p.id AND rr.user_email = ${viewerEmail ?? ""} LIMIT 1
   ) ELSE NULL END AS my_rating
-  FROM prompts p
+  FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p
   LEFT JOIN categories c ON c.id = p.category_id
   LEFT JOIN ai_models am ON am.name = p.ai_model
-  LEFT JOIN (SELECT prompt_id, count(*) AS n, avg(rating) AS avg FROM reviews GROUP BY prompt_id) r ON r.prompt_id = p.id
-  LEFT JOIN (SELECT prompt_id, count(*) AS n FROM prompt_copies GROUP BY prompt_id) cp ON cp.prompt_id = p.id
-  CROSS JOIN (SELECT COALESCE(avg(rr.rating), 0)::float AS c FROM reviews rr JOIN prompts eligible ON eligible.id=rr.prompt_id WHERE eligible.status='published' AND eligible.visibility='team'${rankingScope()}) g
+  LEFT JOIN (SELECT prompt_id, count(*) AS n, avg(rating) AS avg FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) reviews GROUP BY prompt_id) r ON r.prompt_id = p.id
+  LEFT JOIN (SELECT prompt_id, count(*) AS n FROM (SELECT * FROM prompt_copies WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) prompt_copies GROUP BY prompt_id) cp ON cp.prompt_id = p.id
+  CROSS JOIN (SELECT COALESCE(avg(rr.rating), 0)::float AS c FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) rr JOIN (SELECT * FROM prompts WHERE deleted_at IS NULL) eligible ON eligible.id=rr.prompt_id WHERE eligible.status='published' AND eligible.visibility='team'${rankingScope()}) g
 `;
 
 interface PromptRow {
@@ -123,7 +123,7 @@ function toPrompt(r: PromptRow): Prompt {
 
 export async function getGlobalAvgRating(): Promise<number> {
   const res = await db.execute<{ c: number }>(
-    sql`SELECT COALESCE(avg(rr.rating), 0)::float AS c FROM reviews rr JOIN prompts eligible ON eligible.id=rr.prompt_id WHERE eligible.status='published' AND eligible.visibility='team'${rankingScope()}`,
+    sql`SELECT COALESCE(avg(rr.rating), 0)::float AS c FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) rr JOIN (SELECT * FROM prompts WHERE deleted_at IS NULL) eligible ON eligible.id=rr.prompt_id WHERE eligible.status='published' AND eligible.visibility='team'${rankingScope()}`,
   );
   return res.rows[0]?.c ?? 0;
 }
@@ -164,7 +164,7 @@ export async function listPrompts(opts: ListOptions): Promise<Prompt[]> {
   if (opts.aiModel) conditions.push(sql`p.ai_model = ${opts.aiModel} AND (am.status IS NULL OR am.status = 'approved' OR am.proposed_by_email = ${opts.viewerEmail ?? ""})`);
   if (opts.favoritedBy) {
     conditions.push(
-      sql`EXISTS (SELECT 1 FROM favorites f2 WHERE f2.prompt_id = p.id AND f2.user_email = ${opts.favoritedBy})`,
+      sql`EXISTS (SELECT 1 FROM (SELECT * FROM favorites WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) f2 WHERE f2.prompt_id = p.id AND f2.user_email = ${opts.favoritedBy})`,
     );
   }
 
@@ -275,12 +275,12 @@ export async function getKpis(): Promise<{
     new_month: number;
   }>(sql`
     SELECT
-      (SELECT count(*) FROM prompts WHERE status = 'published' AND visibility = 'team')::int AS total_prompts,
-      (SELECT count(DISTINCT author_email) FROM prompts WHERE status = 'published' AND visibility='team')::int AS contributors,
-      (SELECT count(*) FROM prompt_copies pc JOIN prompts eligible ON eligible.id=pc.prompt_id WHERE eligible.status='published' AND eligible.visibility='team')::int AS copies,
-      (SELECT COALESCE(avg(rr.rating), 0) FROM reviews rr JOIN prompts eligible ON eligible.id=rr.prompt_id WHERE eligible.status='published' AND eligible.visibility='team')::float AS avg_rating,
-      (SELECT count(*) FROM reviews rr JOIN prompts eligible ON eligible.id=rr.prompt_id WHERE eligible.status='published' AND eligible.visibility='team')::int AS reviews,
-      (SELECT count(*) FROM prompts WHERE status = 'published' AND visibility='team' AND created_at > now() - interval '30 days')::int AS new_month
+      (SELECT count(*) FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) prompts WHERE status = 'published' AND visibility = 'team')::int AS total_prompts,
+      (SELECT count(DISTINCT author_email) FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) prompts WHERE status = 'published' AND visibility='team')::int AS contributors,
+      (SELECT count(*) FROM (SELECT * FROM prompt_copies WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) pc JOIN (SELECT * FROM prompts WHERE deleted_at IS NULL) eligible ON eligible.id=pc.prompt_id WHERE eligible.status='published' AND eligible.visibility='team')::int AS copies,
+      (SELECT COALESCE(avg(rr.rating), 0) FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) rr JOIN (SELECT * FROM prompts WHERE deleted_at IS NULL) eligible ON eligible.id=rr.prompt_id WHERE eligible.status='published' AND eligible.visibility='team')::float AS avg_rating,
+      (SELECT count(*) FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) rr JOIN (SELECT * FROM prompts WHERE deleted_at IS NULL) eligible ON eligible.id=rr.prompt_id WHERE eligible.status='published' AND eligible.visibility='team')::int AS reviews,
+      (SELECT count(*) FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) prompts WHERE status = 'published' AND visibility='team' AND created_at > now() - interval '30 days')::int AS new_month
   `);
   const r = res.rows[0];
   return {
@@ -305,7 +305,7 @@ export async function getCategoriesWithCounts(): Promise<
     prompt_count: number;
   }>(sql`
     SELECT c.id, c.name, c.slug, c.description, c.icon,
-      (SELECT count(*) FROM prompts p WHERE p.category_id = c.id AND p.status = 'published' AND p.visibility = 'team')::int AS prompt_count
+      (SELECT count(*) FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p WHERE p.category_id = c.id AND p.status = 'published' AND p.visibility = 'team')::int AS prompt_count
     FROM categories c WHERE c.status = 'approved' ORDER BY c.name
   `);
   return res.rows.map((r) => ({
@@ -321,7 +321,7 @@ export async function getCategoriesWithCounts(): Promise<
 /** Rating distribution [1..5] for a prompt */
 export async function getRatingDistribution(promptId: string): Promise<number[]> {
   const res = await db.execute<{ rating: number; n: number }>(sql`
-    SELECT rating, count(*)::int AS n FROM reviews WHERE prompt_id = ${promptId} GROUP BY rating
+    SELECT rating, count(*)::int AS n FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) reviews WHERE prompt_id = ${promptId} GROUP BY rating
   `);
   const dist = [0, 0, 0, 0, 0];
   for (const r of res.rows) if (r.rating >= 1 && r.rating <= 5) dist[r.rating - 1] = r.n;

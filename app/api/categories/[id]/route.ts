@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { countPromptReferences } from '@/lib/trash';
 import { db } from "@/lib/db";
 import { categories } from "@/db/schema";
 import { and, eq, ne, sql } from "drizzle-orm";
@@ -71,10 +72,8 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
 
   const { id } = await params;
 
-  const used = await db.execute<{ count: number }>(sql`
-    SELECT count(*)::int AS count FROM prompts WHERE category_id = ${id}
-  `);
-  if ((used.rows[0]?.count ?? 0) > 0) {
+  const used = await countPromptReferences(req, 'category_id', id);
+  if (used > 0) {
     return NextResponse.json(
       {
         error: errText(

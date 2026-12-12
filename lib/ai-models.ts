@@ -42,7 +42,7 @@ export function ensureAiModels(): Promise<void> {
       await db.execute(sql`
         INSERT INTO ai_models (name, slug, status)
         SELECT DISTINCT p.ai_model, COALESCE(NULLIF(trim(both '-' from regexp_replace(lower(p.ai_model), '[^a-z0-9]+', '-', 'g')), ''), 'modele'), 'approved'
-        FROM prompts p
+        FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p
         WHERE p.ai_model <> ${ANY_MODEL}
           AND NOT EXISTS (SELECT 1 FROM ai_models m WHERE m.name = p.ai_model)
         ON CONFLICT DO NOTHING

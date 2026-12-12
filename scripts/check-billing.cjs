@@ -5,13 +5,14 @@ const { DatabaseSync } = require('node:sqlite');
 const ts = require('typescript');
 // All state and payments are in-memory doubles; no application data or Stripe account is accessed.
 const database = new DatabaseSync(':memory:');
+database.function('now', () => new Date().toISOString());
 database.exec("PRAGMA foreign_keys=ON; CREATE TABLE internal_users (id text PRIMARY KEY,email text,name text); CREATE TABLE internal_user_state (user_id text PRIMARY KEY,status text); INSERT INTO internal_users VALUES ('owner','owner@test.invalid','Owner'),('viewer','viewer@test.invalid','Viewer');");
 function querySync(sql, params = []) {
   if (!params.length && /CREATE TABLE/.test(sql)) {
     for (const part of sql.split(';').map(v => v.trim()).filter(Boolean)) {
       const alter = part.match(/^ALTER TABLE (\w+) ADD COLUMN IF NOT EXISTS (\w+) (.+)$/);
       if (alter) { if (!database.prepare(`PRAGMA table_info(${alter[1]})`).all().some(c => c.name === alter[2])) database.exec(`ALTER TABLE ${alter[1]} ADD COLUMN ${alter[2]} ${alter[3]}`); }
-      else database.exec(part);
+      else database.exec(part.replace(/DEFAULT now\(\)/g, 'DEFAULT (now())'));
     }
     return { rows: [], rowCount: 0 };
   }
@@ -57,7 +58,7 @@ const event = (id, type = 'customer.subscription.updated', created = 100) => ({ 
 const local = () => database.prepare('SELECT * FROM subscriptions WHERE organization_id=?').get('org');
 async function main() {
   await ensureWorkspaces(); await ensureWorkspaces();
-  database.exec("INSERT INTO organizations (id,name,slug,created_at) VALUES ('org','Fixture','fixture','now'); INSERT INTO organization_memberships VALUES ('org','owner','owner','active','now'),('org','viewer','viewer','active','now'); INSERT INTO subscriptions (organization_id,plan_key,updated_at) VALUES ('org','starter','now'); UPDATE subscription_plans SET monthly_price_id='price_starter' WHERE key='starter';");
+  database.exec("INSERT INTO organizations (id,name,slug,created_at) VALUES ('org','Fixture','fixture','now'); INSERT INTO organization_memberships (organization_id,user_id,role,status,joined_at) VALUES ('org','owner','owner','active','now'),('org','viewer','viewer','active','now'); INSERT INTO subscriptions (organization_id,plan_key,updated_at) VALUES ('org','starter','now'); UPDATE subscription_plans SET monthly_price_id='price_starter' WHERE key='starter';");
   const raw = Buffer.from('{"id":"evt_fixture"}'), stamp = Math.floor(Date.now() / 1000), sig = createHmac('sha256','whsec_fixture').update(stamp + '.').update(raw).digest('hex');
   assert.equal(verifyStripeSignature(raw, `t=${stamp},v1=bad,v1=${sig}`, 'whsec_fixture'), true);
   assert.equal(verifyStripeSignature(Buffer.from('{}'), `t=${stamp},v1=${sig}`, 'whsec_fixture'), false);

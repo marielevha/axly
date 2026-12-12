@@ -1,3 +1,5 @@
+import { and as _liveAnd } from 'drizzle-orm';
+import { liveContent as _liveContent } from '@/lib/live-content';
 ﻿import { randomUUID } from 'node:crypto';
 import { db, getIdentityPool, getDatabasePool } from '@/lib/db';
 import { prompts } from '@/db/schema';
@@ -20,11 +22,11 @@ export async function transferContext(slug: string, user: { id: string; email: s
 }
 async function provenanceTable(workspace: WorkspaceSummary): Promise<void> {
   const pool = getDatabasePool();
-  await pool.query(`CREATE TABLE IF NOT EXISTS prompt_provenance (prompt_id text PRIMARY KEY REFERENCES prompts(id) ON DELETE CASCADE,source_prompt_id text NOT NULL,source_author_email text NOT NULL,source_author_name text NOT NULL,imported_by text NOT NULL,imported_at text NOT NULL,organization_id text NOT NULL DEFAULT '${workspace.id}' CHECK(organization_id='${workspace.id}'));
+  await pool.query(`CREATE TABLE IF NOT EXISTS prompt_provenance (prompt_id text PRIMARY KEY REFERENCES prompts(id) ON DELETE CASCADE,source_prompt_id text NOT NULL,source_author_email text NOT NULL,source_author_name text NOT NULL,imported_by text NOT NULL,imported_at text NOT NULL,organization_id text NOT NULL DEFAULT '${workspace.id}' CHECK(organization_id='${workspace.id}'),created_at timestamptz DEFAULT now());
     CREATE UNIQUE INDEX IF NOT EXISTS prompt_provenance_source_idx ON prompt_provenance(source_prompt_id,imported_by);`);
   if (databaseProvider === 'postgres') {
     await pool.query(`ALTER TABLE prompt_provenance ENABLE ROW LEVEL SECURITY; ALTER TABLE prompt_provenance FORCE ROW LEVEL SECURITY; DROP POLICY IF EXISTS provenance_scope ON prompt_provenance;
-      CREATE POLICY provenance_scope ON prompt_provenance USING (organization_id=current_setting('axly.organization_id',true) AND prompt_id IN (SELECT id FROM prompts)) WITH CHECK (organization_id=current_setting('axly.organization_id',true) AND prompt_id IN (SELECT id FROM prompts));`);
+      CREATE POLICY provenance_scope ON prompt_provenance USING (organization_id=current_setting('axly.organization_id',true) AND prompt_id IN (SELECT id FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) prompts)) WITH CHECK (organization_id=current_setting('axly.organization_id',true) AND prompt_id IN (SELECT id FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) prompts));`);
   }
 }
 interface CopySource { title: string; description: string; body: string; tags: unknown; variables: unknown; variableTypes: unknown; variableOptions: unknown; aiModel: string; difficulty: string }
@@ -36,7 +38,7 @@ function* copyQueries(id: string, source: CopySource, user: { email: string; nam
 export async function importCommunityPrompt(slug: string, user: { id: string; email: string; name: string }, body: Record<string, unknown>) {
   const { workspace, context } = await transferContext(slug, user);
   if (typeof body.promptId !== 'string') throw new WorkspaceError('Prompt invalide.');
-  const original = (await getIdentityPool().query("SELECT p.*,COALESCE(r.reuse_allowed,0) AS reuse_allowed FROM prompts p LEFT JOIN prompt_reuse_permissions r ON r.prompt_id=p.id WHERE p.id=$1 AND p.status='published' AND p.visibility='team'", [body.promptId])).rows[0];
+  const original = (await getIdentityPool().query("SELECT p.*,COALESCE(r.reuse_allowed,0) AS reuse_allowed FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p LEFT JOIN prompt_reuse_permissions r ON r.prompt_id=p.id WHERE p.id=$1 AND p.status='published' AND p.visibility='team'", [body.promptId])).rows[0];
   if (!original) throw new WorkspaceError('Prompt public introuvable.', 404);
   if (!original.reuse_allowed && original.author_email !== user.email) throw new WorkspaceError('L’auteur n’a pas autorisé la réutilisation de ce prompt dans Teams.', 403);
   if (body.confirmAttribution !== true) throw new WorkspaceError('Confirmez que l’attribution à l’auteur original sera conservée.');
@@ -49,7 +51,7 @@ export async function importCommunityPrompt(slug: string, user: { id: string; em
       const targetId = previous ? String(previous.prompt_id) : id;
       if (body.collectionId) {
         if (workspace.plan_key === 'starter') throw new WorkspaceError('Les collections partagées nécessitent Team ou Business.', 402);
-        const target = (yield { sql: 'SELECT owner_email FROM collections WHERE id=$1', params: [body.collectionId] }).rows[0];
+        const target = (yield { sql: 'SELECT owner_email FROM (SELECT * FROM collections WHERE deleted_at IS NULL) collections WHERE id=$1', params: [body.collectionId] }).rows[0];
         if (!target || target.owner_email !== user.email) throw new WorkspaceError('Collection inaccessible.', 404);
       }
       if (!previous) {
@@ -75,7 +77,7 @@ export async function publishWorkspacePrompt(slug: string, user: { id: string; e
     await provenanceTable(workspace);
     const attributed = await getDatabasePool().query('SELECT prompt_id FROM prompt_provenance WHERE prompt_id=$1', [body.promptId]);
     if (attributed.rows.length) throw new WorkspaceError('Ce contenu possède déjà une source publique : partagez le lien de l’auteur original.');
-    return (await db.select().from(prompts).where(eq(prompts.id, String(body.promptId))).limit(1))[0];
+    return (await db.select().from(prompts).where(_liveAnd(_liveContent('prompts'), eq(prompts.id, String(body.promptId)))).limit(1))[0];
   });
   if (!source || source.authorEmail !== user.email || source.status !== 'published') throw new WorkspaceError('Seul l’auteur habilité peut publier une copie de ce prompt.', 403);
   if (/(?:sk_(?:live|test)_[a-z0-9]+|AKIA[A-Z0-9]{16}|-----BEGIN.*PRIVATE KEY|(?:password|secret|token|api[_ -]?key)\s*[:=]\s*[^\s{][^\s]{5,})/i.test(`${source.title}\n${source.description}\n${source.body}`)) throw new WorkspaceError('La vérification de confidentialité a détecté un secret potentiel. Retirez-le avant publication.');

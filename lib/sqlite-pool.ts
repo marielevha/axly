@@ -6,6 +6,8 @@ import { is } from 'drizzle-orm';
 import { PgTable, getTableConfig, PgDialect } from 'drizzle-orm/pg-core';
 import * as schema from '@/db/schema';
 import { activeWorkspace } from '@/lib/workspace-context';
+import { installSqliteTimestamps } from '@/lib/entity-timestamps';
+import { installSqliteSoftDelete } from '@/lib/soft-delete-schema';
 
 const quote = (name: string): string => `"${name.replaceAll('"', '""')}"`;
 const jsonColumns = new Set<string>();
@@ -50,6 +52,8 @@ export class SqlitePool {
     this.database.function('concat_ws', { varargs: true }, (separator, ...args) => args.filter(v => v !== null).join(String(separator)));
     this.database.function('regexp_replace', { varargs: true }, (value, pattern, replacement, flags) => String(value).replace(new RegExp(String(pattern), String(flags ?? '')), String(replacement)));
     this.initializeSchema();
+    installSqliteSoftDelete(this.database);
+    installSqliteTimestamps(this.database);
     if (organizationId) this.initializeWorkspace();
   }
 
@@ -76,12 +80,13 @@ export class SqlitePool {
       const member = global.__sqlitePool?.database.prepare('SELECT user_id FROM team_memberships WHERE organization_id=? AND team_id=? AND user_id=?').get(id, String(teamId), context.userId);
       return member ? 1 : 0;
     });
+    this.database.function('workspace_trash', () => activeWorkspace()?.trashMode ? 1 : 0);
     this.database.exec(`CREATE TEMP VIEW prompts AS SELECT * FROM main.prompts WHERE
-      author_email=workspace_user() OR (status='published' AND visibility='team' AND (access_team_id IS NULL OR workspace_team(access_team_id)));`);
+      (deleted_at IS NULL OR workspace_trash()) AND (author_email=workspace_user() OR (status='published' AND visibility='team' AND (access_team_id IS NULL OR workspace_team(access_team_id))));`);
     const children = ['reviews', 'comments', 'prompt_versions', 'favorites', 'prompt_copies', 'prompt_views'];
     for (const name of children) this.database.exec(`CREATE TEMP VIEW ${quote(name)} AS SELECT * FROM main.${quote(name)} WHERE prompt_id IN (SELECT id FROM temp.prompts);`);
     this.database.exec(`CREATE TEMP VIEW comment_reactions AS SELECT * FROM main.comment_reactions WHERE comment_id IN (SELECT id FROM temp.comments);
-      CREATE TEMP VIEW collections AS SELECT * FROM main.collections WHERE is_shared OR owner_email=workspace_user();
+      CREATE TEMP VIEW collections AS SELECT * FROM main.collections WHERE (deleted_at IS NULL OR workspace_trash()) AND (is_shared OR owner_email=workspace_user());
       CREATE TEMP VIEW collection_prompts AS SELECT * FROM main.collection_prompts WHERE collection_id IN (SELECT id FROM temp.collections) AND prompt_id IN (SELECT id FROM temp.prompts);
       CREATE TEMP VIEW notifications AS SELECT * FROM main.notifications WHERE user_email=workspace_user();
       CREATE TEMP VIEW activities AS SELECT * FROM main.activities WHERE prompt_id IS NULL OR prompt_id IN (SELECT id FROM temp.prompts);`);
@@ -170,6 +175,7 @@ export class SqlitePool {
           if (!cols.some(c => c.name === alter[2])) this.database.exec(`ALTER TABLE ${quote(alter[1])} ADD COLUMN ${quote(alter[2])} ${alter[3]}`);
         } else this.database.exec(part.replace(/DEFAULT (gen_random_uuid\(\)|now\(\))/gi, 'DEFAULT ($1)'));
       }
+      if (/\bCREATE TABLE\b/i.test(original)) installSqliteTimestamps(this.database);
       return { rows: [], rowCount: 0 };
     }
     const params: SQLInputValue[] = [];
@@ -180,7 +186,7 @@ export class SqlitePool {
     });
     const statement = this.database.prepare(sql);
     const columns = statement.columns();
-    if (!columns.length) { const result = statement.run(...params); return { rows: [], rowCount: Number(result.changes) }; }
+    if (!columns.length) { const result = statement.run(...params); if (/\bCREATE TABLE\b/i.test(original)) installSqliteTimestamps(this.database); return { rows: [], rowCount: Number(result.changes) }; }
     const arrayMode = typeof config !== 'string' && config.rowMode === 'array';
     statement.setReturnArrays(true);
     const rows = (statement.all(...params) as unknown as SQLInputValue[][]).map(row => {

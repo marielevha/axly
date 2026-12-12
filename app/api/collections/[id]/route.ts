@@ -1,4 +1,7 @@
+import { and as _liveAnd } from 'drizzle-orm';
+import { liveContent as _liveContent } from '@/lib/live-content';
 import { NextResponse } from "next/server";
+import { moveToTrash } from '@/lib/trash';
 import { db } from "@/lib/db";
 import { collections, collectionPrompts } from "@/db/schema";
 import { and, eq, or } from "drizzle-orm";
@@ -14,7 +17,7 @@ export async function PATCH(req: Request, { params }: Params) {
   const { id } = await params;
   const user = await getCurrentUser(req);
   if (!user) return NextResponse.json({ error: errText(req, "Connexion requise.", "Sign in required.") }, { status: 401 });
-  const [col] = await db.select().from(collections).where(eq(collections.id, id)).limit(1);
+  const [col] = await db.select().from(collections).where(_liveAnd(_liveContent('collections'), eq(collections.id, id))).limit(1);
   if (!col) return NextResponse.json({ error: errText(req, "Collection introuvable.", "Collection not found.") }, { status: 404 });
   if (col.ownerEmail !== user.email) return NextResponse.json({ error: errText(req, "Seul le propriétaire peut modifier.", "Only the owner can edit.") }, { status: 403 });
 
@@ -24,7 +27,8 @@ export async function PATCH(req: Request, { params }: Params) {
   if (b.description !== undefined) updates.description = b.description.trim().slice(0, 300);
   if (b.isShared !== undefined) updates.isShared = b.isShared;
   if (Object.keys(updates).length > 0) {
-    await db.update(collections).set(updates).where(eq(collections.id, id));
+    const changed = await db.update(collections).set(updates).where(_liveAnd(_liveContent('collections'), eq(collections.id, id))).returning({ id: collections.id });
+    if (!changed.length) return NextResponse.json({ error: errText(req, 'Collection introuvable.', 'Collection not found.') }, { status: 404 });
   }
   return NextResponse.json({ ok: true });
 }
@@ -37,7 +41,7 @@ export async function POST(req: Request, { params }: Params) {
   const [col] = await db
     .select()
     .from(collections)
-    .where(or(eq(collections.id, id), eq(collections.id, id)))
+    .where(_liveAnd(_liveContent('collections'), or(eq(collections.id, id), eq(collections.id, id))))
     .limit(1);
   if (!col) return NextResponse.json({ error: errText(req, "Collection introuvable.", "Collection not found.") }, { status: 404 });
   // Only the owner (or anyone, for shared collections) can curate
@@ -55,13 +59,13 @@ export async function POST(req: Request, { params }: Params) {
   const existing = await db
     .select()
     .from(collectionPrompts)
-    .where(and(eq(collectionPrompts.collectionId, id), eq(collectionPrompts.promptId, promptId)))
+    .where(_liveAnd(_liveContent('collectionPrompts'), and(eq(collectionPrompts.collectionId, id), eq(collectionPrompts.promptId, promptId))))
     .limit(1);
 
   if (b.action === "remove" && existing.length > 0) {
     await db
       .delete(collectionPrompts)
-      .where(and(eq(collectionPrompts.collectionId, id), eq(collectionPrompts.promptId, promptId)));
+      .where(_liveAnd(_liveContent('collectionPrompts'), and(eq(collectionPrompts.collectionId, id), eq(collectionPrompts.promptId, promptId))));
     return NextResponse.json({ ok: true, inCollection: false });
   }
   if (existing.length === 0) {
@@ -74,9 +78,8 @@ export async function DELETE(req: Request, { params }: Params) {
   const { id } = await params;
   const user = await getCurrentUser(req);
   if (!user) return NextResponse.json({ error: errText(req, "Connexion requise.", "Sign in required.") }, { status: 401 });
-  const [col] = await db.select().from(collections).where(eq(collections.id, id)).limit(1);
+  const [col] = await db.select().from(collections).where(_liveAnd(_liveContent('collections'), eq(collections.id, id))).limit(1);
   if (!col) return NextResponse.json({ error: errText(req, "Collection introuvable.", "Collection not found.") }, { status: 404 });
   if (col.ownerEmail !== user.email) return NextResponse.json({ error: errText(req, "Seul le propriétaire peut supprimer.", "Only the owner can delete.") }, { status: 403 });
-  await db.delete(collections).where(eq(collections.id, id));
-  return NextResponse.json({ ok: true });
+  return NextResponse.json(await moveToTrash(req, id, 'collection'));
 }

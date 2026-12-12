@@ -57,7 +57,7 @@ async function inTarget<T>(identity: OAuthIdentity, workspace: string, callback:
   return workspace === 'community' ? inCommunity(callback) : inMcpWorkspace(identity, workspace, true, callback);
 }
 async function currentPrompt(id: string, identity: OAuthIdentity) {
-  const r = await getDatabasePool().query(`SELECT ${columns}${activeWorkspace() ? ',access_team_id' : ''} FROM prompts WHERE id=$1 AND author_email=$2 AND status IN ('draft','published')`, [id, identity.email]);
+  const r = await getDatabasePool().query(`SELECT ${columns}${activeWorkspace() ? ',access_team_id' : ''} FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) prompts WHERE id=$1 AND author_email=$2 AND status IN ('draft','published')`, [id, identity.email]);
   const p = r.rows[0];
   if (!p || (p.status !== 'published' || p.visibility === 'private') && !identity.scopes.includes('private:read')) throw new McpToolError('Prompt inaccessible. Private drafts require private:read.');
   return p as Record<string, unknown>;
@@ -124,7 +124,7 @@ async function mutate(name: string, args: Record<string, unknown>, identity: OAu
     const id = name === 'create_prompt' ? actionId : String(args.id);
     let old: Record<string, unknown> | undefined;
     if (name !== 'create_prompt') {
-      const r = yield { sql: `SELECT ${columns}${context ? ',access_team_id' : ''} FROM prompts WHERE id=$1 AND author_email=$2${databaseProvider === 'postgres' ? ' FOR UPDATE' : ''}`, params: [id, identity.email] };
+      const r = yield { sql: `SELECT ${columns}${context ? ',access_team_id' : ''} FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) prompts WHERE id=$1 AND author_email=$2${databaseProvider === 'postgres' ? ' FOR UPDATE' : ''}`, params: [id, identity.email] };
       old = r.rows[0];
       if (!old || !['draft','published'].includes(String(old.status)) || promptRevision(old) !== args.revision) throw new McpToolError('Prompt changed or access revoked. Prepare a new action.');
       if (name === 'publish_prompt') checkTargetTeam({ ...args, accessTeamId: args.accessTeamId ?? old.access_team_id });
@@ -137,14 +137,14 @@ async function mutate(name: string, args: Record<string, unknown>, identity: OAu
       yield { sql: `INSERT INTO prompts (id,title,description,body,author_email,author_name,status,visibility,category_id,ai_model,variables,variable_types,variable_options,updated_at${context ? ',access_team_id' : ''}) VALUES ($1,$2,$3,$4,$5,$6,'draft',$7,$8,$9,$10::jsonb,$11::jsonb,$12::jsonb,$13${context ? ',$14' : ''})`,
         params: [id, String(args.title).trim(), String(args.description ?? '').trim(), body, identity.email, identity.name, args.visibility, args.categoryId ?? null, args.aiModel ?? 'Any model', JSON.stringify(variables), JSON.stringify(types), JSON.stringify(options), time, ...(context ? [args.accessTeamId ?? null] : [])] };
     } else if (name === 'publish_prompt') {
-      yield { sql: `UPDATE prompts SET status='published',visibility=$1,published_at=COALESCE(published_at,$2),updated_at=$2${context ? ',access_team_id=$4' : ''} WHERE id=$3`, params: [args.visibility, time, id, ...(context ? [args.accessTeamId ?? old.access_team_id ?? null] : [])] };
+      yield { sql: `UPDATE prompts SET status='published',visibility=$1,published_at=COALESCE(published_at,$2),updated_at=$2${context ? ',access_team_id=$4' : ''} WHERE id=$3 AND deleted_at IS NULL`, params: [args.visibility, time, id, ...(context ? [args.accessTeamId ?? old.access_team_id ?? null] : [])] };
     } else {
-      yield { sql: 'UPDATE prompts SET title=$1,description=$2,body=$3,category_id=$4,ai_model=$5,variables=$6::jsonb,variable_types=$7::jsonb,variable_options=$8::jsonb,updated_at=$9 WHERE id=$10',
+      yield { sql: 'UPDATE prompts SET title=$1,description=$2,body=$3,category_id=$4,ai_model=$5,variables=$6::jsonb,variable_types=$7::jsonb,variable_options=$8::jsonb,updated_at=$9 WHERE id=$10 AND deleted_at IS NULL',
         params: [String(args.title ?? old.title).trim(), String(args.description ?? old.description).trim(), body, args.categoryId ?? old.category_id, args.aiModel ?? old.ai_model, JSON.stringify(variables), JSON.stringify(types), JSON.stringify(options), time, id] };
     }
     const versionCreated = !old || name === 'update_prompt' && body !== old.body;
     if (versionCreated) {
-      yield { sql: 'INSERT INTO prompt_versions (prompt_id,version_number,body,note,author_email) SELECT $1,COALESCE(max(version_number),0)+1,$2,$3,$4 FROM prompt_versions WHERE prompt_id=$1', params: [id, body, args.versionNote ?? (old ? 'Updated via MCP' : 'Initial version via MCP'), identity.email] };
+      yield { sql: 'INSERT INTO prompt_versions (prompt_id,version_number,body,note,author_email) SELECT $1,COALESCE(max(version_number),0)+1,$2,$3,$4 FROM (SELECT * FROM prompt_versions WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) prompt_versions WHERE prompt_id=$1', params: [id, body, args.versionNote ?? (old ? 'Updated via MCP' : 'Initial version via MCP'), identity.email] };
     }
     const published = name === 'publish_prompt';
     const justPublished = published && (old?.status !== 'published' || old.visibility === 'private' && args.visibility === 'team');

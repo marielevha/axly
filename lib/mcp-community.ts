@@ -63,7 +63,7 @@ export async function callCommunityTool(name: string, a: Record<string, unknown>
     if (name === 'get_prompt') {
       const p = await getPromptById(String(a.id), null);
       if (!publicPrompt(p)) return { found: false };
-      const versions = await db.execute<{ version_number: number }>(sql`SELECT v.version_number FROM prompt_versions v JOIN prompts p ON p.id=v.prompt_id WHERE p.id=${p.id} AND p.status='published' AND p.visibility='team' ORDER BY v.version_number DESC LIMIT 1`);
+      const versions = await db.execute<{ version_number: number }>(sql`SELECT v.version_number FROM (SELECT * FROM prompt_versions WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) v JOIN (SELECT * FROM prompts WHERE deleted_at IS NULL) p ON p.id=v.prompt_id WHERE p.id=${p.id} AND p.status='published' AND p.visibility='team' ORDER BY v.version_number DESC LIMIT 1`);
       return { found: true, prompt: { ...present(p, true), version: versions.rows[0]?.version_number ?? null } };
     }
     if (name === 'get_random_prompt') {

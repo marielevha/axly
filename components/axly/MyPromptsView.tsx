@@ -8,8 +8,9 @@ import { useI18n } from "@/lib/i18n";
 import type { Prompt } from "@/lib/types";
 import { Button, Card, EmptyState, StarRating, Modal, timeAgo } from "@/components/axly/ui";
 import { cn } from "@/lib/utils";
+import { TrashView } from '@/components/axly/TrashView';
 
-type Tab = "published" | "draft" | "archived";
+type Tab = "published" | "draft" | "archived" | 'trash';
 
 export function MyPromptsView({
   meEmail,
@@ -101,6 +102,7 @@ export function MyPromptsView({
     { key: "published", label: t("Publiés", "Published"), icon: Rocket },
     { key: "draft", label: t("Brouillons", "Drafts"), icon: FileEdit },
     { key: "archived", label: t("Archivés", "Archived"), icon: Archive },
+    { key: 'trash', label: t('Corbeille', 'Trash'), icon: Trash2 },
   ];
 
   if (loadError) return <ApiErrorNotice message={loadError} onRetry={reload} />;
@@ -112,7 +114,7 @@ export function MyPromptsView({
         <p className="text-sm text-subtle">{t("Vos brouillons, publications et archives — avec l'historique des versions.", "Your drafts, publications and archive — with version history.")}</p>
       </div>
 
-      <div className="flex overflow-hidden rounded-lg border border-line w-fit">
+      <div className="flex max-w-full overflow-x-auto rounded-lg border border-line w-fit">
         {TABS.map((tb) => (
           <button
             key={tb.key}
@@ -123,18 +125,18 @@ export function MyPromptsView({
             )}
           >
             <tb.icon size={14} /> {tb.label}
-            <span className="tabular-nums">
+            {tb.key !== 'trash' && <span className="tabular-nums">
               {tb.key === "published"
                 ? (data?.prompts ?? []).filter((p) => p.status === "published").length
                 : tb.key === "draft"
                   ? (data?.prompts ?? []).filter((p) => p.status === "draft").length
                   : (data?.prompts ?? []).filter((p) => p.status === "archived").length}
-            </span>
+            </span>}
           </button>
         ))}
       </div>
 
-      {loading ? (
+      {tab === 'trash' ? <TrashView onRestored={() => { void reload(); onChanged(); }} /> : loading ? (
         <div className="space-y-3">
           {Array.from({ length: 3 }).map((_, i) => (
             <div key={i} className="h-24 animate-pulse rounded-xl border border-line bg-panel" />
@@ -200,11 +202,11 @@ export function MyPromptsView({
       {/* delete confirm */}
       <Modal open={confirmDelete !== null} onClose={() => setConfirmDelete(null)}>
         <div className="p-6">
-          <h3 className="font-display text-lg font-semibold text-ink">{t("Supprimer ce prompt ?", "Delete this prompt?")}</h3>
+          <h3 className="font-display text-lg font-semibold text-ink">{t("Mettre ce prompt à la corbeille ?", "Move this prompt to trash?")}</h3>
           <p className="mt-1.5 text-sm text-subtle">
             {t(
-              `« ${confirmDelete?.title} » et ses avis, commentaires et historique d'utilisation seront supprimés. Action irréversible.`,
-              `“${confirmDelete?.title}” and its reviews, comments and usage history will be removed. This cannot be undone.`,
+              `« ${confirmDelete?.title} » sera masqué. Ses avis, commentaires et versions seront conservés pour une restauration.`,
+              `“${confirmDelete?.title}” will be hidden. Its reviews, comments and versions will be preserved for restoration.`,
             )}
           </p>
           <div className="mt-5 flex justify-end gap-2">
@@ -214,7 +216,7 @@ export function MyPromptsView({
               onClick={() => remove()}
               disabled={busyId !== null}
             >
-              {busyId ? <Loader2 size={14} className="animate-spin" /> : null} {t("Supprimer définitivement", "Delete forever")}
+              {busyId ? <Loader2 size={14} className="animate-spin" /> : null} {t("Mettre à la corbeille", "Move to trash")}
             </Button>
           </div>
         </div>

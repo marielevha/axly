@@ -5,6 +5,7 @@ export interface WorkspaceContext {
   id: string; slug: string; name: string; role: WorkspaceRole; userId: string; email: string;
   pool: Pool; teamIds: string[];
   rankingTeamId?: string | null;
+  trashMode?: boolean;
 }
 declare global { var __axlyWorkspaceStorage: AsyncLocalStorage<WorkspaceContext> | undefined; }
 const storage = global.__axlyWorkspaceStorage ??= new AsyncLocalStorage<WorkspaceContext>();

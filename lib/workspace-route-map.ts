@@ -1,5 +1,6 @@
 // Explicit allowlist: account/auth/control-plane routes are never dispatched inside a workspace.
 export const scopedRoutes: Array<{ parts: string[]; load: () => Promise<Record<string, unknown>> }> = [
+  { parts: ['trash'], load: () => import('@/app/api/trash/route') },
   { parts: ["ai-models"], load: () => import("@/app/api/ai-models/route") },
   { parts: ["ai-models",":id","review"], load: () => import("@/app/api/ai-models/[id]/review/route") },
   { parts: ["ai-models",":id"], load: () => import("@/app/api/ai-models/[id]/route") },

@@ -45,7 +45,7 @@ export async function GET(req: Request) {
   }>(sql`
     SELECT c.id, c.name, c.slug, c.description, c.icon, c.status,
       c.proposed_by_email, c.proposed_by_name, c.created_at,
-      (SELECT count(*)::int FROM prompts p WHERE p.category_id = c.id AND p.status = 'published') AS prompt_count
+      (SELECT count(*)::int FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p WHERE p.category_id = c.id AND p.status = 'published') AS prompt_count
     FROM categories c
     WHERE c.status = 'approved'
        OR (c.status = 'pending' AND (${manage && isAdmin} OR c.proposed_by_email = ${viewer}))

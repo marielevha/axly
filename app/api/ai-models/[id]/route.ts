@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { countPromptReferences } from '@/lib/trash';
 import { db } from "@/lib/db";
 import { aiModels } from "@/db/schema";
 import { and, eq, ne, sql } from "drizzle-orm";
@@ -70,8 +71,8 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   const [current] = await db.select().from(aiModels).where(eq(aiModels.id, id)).limit(1);
   if (!current) return NextResponse.json({ error: errText(req, "Modèle introuvable.", "Model not found.") }, { status: 404 });
 
-  const used = await db.execute<{ count: number }>(sql`SELECT count(*)::int AS count FROM prompts WHERE ai_model = ${current.name}`);
-  if ((used.rows[0]?.count ?? 0) > 0) {
+  const used = await countPromptReferences(req, 'ai_model', current.name);
+  if (used > 0) {
     return NextResponse.json(
       { error: errText(req, "Des prompts recommandent encore ce modèle. Changez-les d'abord.", "Prompts still recommend this model. Change them first.") },
       { status: 409 },

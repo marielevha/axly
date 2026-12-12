@@ -84,7 +84,7 @@ export async function POST(req: Request) {
 
   // was this the author's very first prompt?
   const firstRes = await db.execute<{ n: number }>(
-    sql`SELECT count(*)::int AS n FROM prompts WHERE author_email = ${user.email}`,
+    sql`SELECT count(*)::int AS n FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) prompts WHERE author_email = ${user.email}`,
   );
   const wasFirst = (firstRes.rows[0]?.n ?? 0) === 0;
 

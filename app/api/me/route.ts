@@ -1,3 +1,5 @@
+import { and as _liveAnd } from 'drizzle-orm';
+import { liveContent as _liveContent } from '@/lib/live-content';
 import { NextResponse } from "next/server";
 import { after } from '@/lib/scoped-after';
 import { db } from "@/lib/db";
@@ -27,11 +29,11 @@ export async function GET(req: Request) {
       drafts: sql<number>`count(*) FILTER (WHERE status = 'draft')::int`,
     })
     .from(prompts)
-    .where(eq(prompts.authorEmail, user.email));
+    .where(_liveAnd(_liveContent('prompts'), eq(prompts.authorEmail, user.email)));
 
   const avgRes = await db.execute<{ avg: number }>(
     sql`SELECT COALESCE(avg(r.rating), 0)::float AS avg
-        FROM prompts p JOIN reviews r ON r.prompt_id = p.id
+        FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p JOIN (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) r ON r.prompt_id = p.id
         WHERE p.author_email = ${user.email}`,
   );
   const avgRow = avgRes.rows[0];
@@ -39,7 +41,7 @@ export async function GET(req: Request) {
   const [favCount] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(favorites)
-    .where(eq(favorites.userEmail, user.email));
+    .where(_liveAnd(_liveContent('favorites'), eq(favorites.userEmail, user.email)));
 
   const badgeKeys = await getMemberBadgeKeys(user.email);
   // periodic recompute of every badge (at most every 6 hours), after the response

@@ -64,12 +64,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         try {
           const res = await db.execute<{ sig: string }>(sql`
             SELECT concat_ws('|',
-              (SELECT count(*) FROM reviews WHERE prompt_id = ${id}::uuid),
-              (SELECT max(updated_at)::text FROM reviews WHERE prompt_id = ${id}::uuid),
-              (SELECT count(*) FROM comments WHERE prompt_id = ${id}::uuid),
-              (SELECT max(COALESCE(edited_at, created_at))::text FROM comments WHERE prompt_id = ${id}::uuid),
-              (SELECT count(*) FROM comment_reactions r JOIN comments c ON c.id = r.comment_id WHERE c.prompt_id = ${id}::uuid),
-              (SELECT max(r.created_at)::text FROM comment_reactions r JOIN comments c ON c.id = r.comment_id WHERE c.prompt_id = ${id}::uuid)
+              (SELECT count(*) FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) reviews WHERE prompt_id = ${id}::uuid),
+              (SELECT max(updated_at)::text FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) reviews WHERE prompt_id = ${id}::uuid),
+              (SELECT count(*) FROM (SELECT * FROM comments WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) comments WHERE prompt_id = ${id}::uuid),
+              (SELECT max(COALESCE(edited_at, created_at))::text FROM (SELECT * FROM comments WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) comments WHERE prompt_id = ${id}::uuid),
+              (SELECT count(*) FROM (SELECT * FROM comment_reactions WHERE comment_id IN (SELECT id FROM comments WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL))) r JOIN (SELECT * FROM comments WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) c ON c.id = r.comment_id WHERE c.prompt_id = ${id}::uuid),
+              (SELECT max(r.created_at)::text FROM (SELECT * FROM comment_reactions WHERE comment_id IN (SELECT id FROM comments WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL))) r JOIN (SELECT * FROM comments WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) c ON c.id = r.comment_id WHERE c.prompt_id = ${id}::uuid)
             ) AS sig
           `);
           const signature = res.rows[0]?.sig ?? "";
