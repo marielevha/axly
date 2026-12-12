@@ -11,6 +11,7 @@ PG_CONTAINER="${AXLY_PG_CONTAINER:-axly-postgres-postgres-1}"
 BACKUP_DIR="${AXLY_BACKUP_DIR:-/var/backups/axly}"
 BACKUP_KEEP="${AXLY_BACKUP_KEEP:-14}"
 LOG_DIR="${AXLY_LOG_DIR:-/var/log/axly}"
+LOG_KEEP="${AXLY_LOG_KEEP:-30}"
 HEALTH_URL="${AXLY_HEALTH_URL:-http://127.0.0.1:3100/login}"
 BRANCH="${AXLY_BRANCH:-main}"
 FORCE=0
@@ -30,7 +31,9 @@ if [[ "${AXLY_DEPLOY_PRIVATE_COPY:-0}" != 1 ]]; then
 fi
 # Start durable tracing before preflight, including skipped/failed deployments.
 LOG_SOURCE="${AXLY_DEPLOY_LOG_HELPER:-$APP_DIR/scripts/deploy-log.cjs}"
-LOG_RUN="$(node "$LOG_SOURCE" init "$LOG_DIR" "$APP_DIR" "$BRANCH")"
+# The run directory carries the current commit, then the target commit once fetched.
+START_COMMIT="$(sudo -u "$APP_USER" git -C "$APP_DIR" rev-parse HEAD 2>/dev/null || true)"
+LOG_RUN="$(node "$LOG_SOURCE" init "$LOG_DIR" "$APP_DIR" "$BRANCH" "$START_COMMIT")"
 cp -- "$LOG_SOURCE" "$LOG_RUN/deploy-log.cjs"
 cp -- "$0" "$LOG_RUN/deploy.sh"
 LOG_HELPER="$LOG_RUN/deploy-log.cjs"
@@ -47,6 +50,8 @@ finish_logging() {
   if [[ "$DEPLOY_RESULT" == running ]]; then DEPLOY_RESULT=failed; fi
   log "DEPLOYMENT END status=$DEPLOY_RESULT exit=$code stage=$CURRENT_STAGE"
   logtool finish "$LOG_RUN" "$APP_DIR/.env" "$code" "$DEPLOY_RESULT" "$CURRENT_STAGE" || code=74
+  # Retention never changes the deployment result.
+  logtool prune "$LOG_DIR" "$LOG_KEEP" "$LOG_RUN" "$BACKUP_DIR" || printf 'Log retention skipped.\n'
   exec 1>&3 2>&4
   if ! wait "$LOG_PID"; then printf 'Deployment log writer failed: %s\n' "$LOG_RUN" >&2; code=74; fi
   exit "$code"
@@ -78,6 +83,7 @@ log "DEPLOYMENT START branch=$BRANCH force=$FORCE logs=$LOG_RUN"
 logtool event "$LOG_RUN" "$APP_DIR/.env" deployment-start preflight running 0 0
 logtool metadata "$LOG_RUN" "$APP_DIR/.env" forced "$FORCE" operator "${SUDO_USER:-root}" deploymentPid "$$"
 [[ "$BACKUP_KEEP" =~ ^[1-9][0-9]*$ ]] || die 'Invalid backup retention.'
+[[ "$LOG_KEEP" =~ ^[1-9][0-9]*$ ]] || die 'Invalid log retention.'
 [[ -d "$APP_DIR/.git" && -f "$APP_DIR/.env" && ! -L "$APP_DIR/.env" ]] || die 'Repository or regular .env missing.'
 for command in sudo git docker node npm flock curl systemctl mktemp ss; do command -v "$command" >/dev/null || die "Missing command: $command"; done
 exec 9>/var/lock/axly-deploy.lock
@@ -99,6 +105,11 @@ fi
 PREVIOUS="$(as_app git rev-parse HEAD)"
 step git-fetch as_app git fetch --quiet origin "$BRANCH"
 TARGET="$(as_app git rev-parse "refs/remotes/origin/$BRANCH")"
+# A failed rename keeps the original name and never aborts the deployment.
+if RENAMED_RUN="$(logtool retarget "$LOG_RUN" "$TARGET")" && [[ -d "$RENAMED_RUN" ]]; then
+  LOG_RUN="$RENAMED_RUN"; LOG_HELPER="$LOG_RUN/deploy-log.cjs"
+fi
+log "Logs: $LOG_RUN"
 logtool metadata "$LOG_RUN" "$APP_DIR/.env" previousCommit "$PREVIOUS" targetCommit "$TARGET" applicationService "$SERVICE" workerService "$WORKER_SERVICE"
 step git-history as_app git merge-base --is-ancestor "$PREVIOUS" "$TARGET" || die 'Divergent history.'
 if [[ "$PREVIOUS" == "$TARGET" && $FORCE -eq 0 ]]; then DEPLOY_RESULT=skipped; log 'Already current (--force to rebuild).'; exit 0; fi

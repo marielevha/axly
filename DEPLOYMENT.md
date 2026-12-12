@@ -12,7 +12,7 @@ Le dépôt doit être sur `main`, propre et sans modifications locales. `.env` d
 être ignoré par Git. Le script refuse une divergence Git, une base système ou un
 serveur applicatif exposé hors boucle locale. Les paramètres `AXLY_APP_DIR`,
 `AXLY_APP_USER`, `AXLY_SERVICE`, `AXLY_WORKER_SERVICE`, `AXLY_PG_CONTAINER`,
-`AXLY_BACKUP_DIR`, `AXLY_BACKUP_KEEP`, `AXLY_LOG_DIR`, `AXLY_HEALTH_URL` et `AXLY_BRANCH` restent
+`AXLY_BACKUP_DIR`, `AXLY_BACKUP_KEEP`, `AXLY_LOG_DIR`, `AXLY_LOG_KEEP`, `AXLY_HEALTH_URL` et `AXLY_BRANCH` restent
 configurables. PostgreSQL doit être une base dédiée à Axly et le compte Docker
 `POSTGRES_USER` doit pouvoir la sauvegarder, la supprimer et la recréer avec ses
 propriétaires et permissions.
@@ -64,11 +64,16 @@ pas modifiés. Un lien symbolique, un dossier non détenu par root ou accessible
 écriture au groupe/aux autres provoque un refus, sans correction automatique.
 
 Chaque invocation produit un nouveau dossier privé `0700`, même si le dépôt est
-déjà à jour ou si les vérifications préalables échouent :
+déjà à jour ou si les vérifications préalables échouent. Son nom est
+`deploy-<date UTC>-<commit>-<aléatoire>` : il porte d'abord le commit en place
+au démarrage, puis il est renommé avec le **commit déployé** (7 caractères) dès
+que `git fetch` l'a déterminé. `summary.json` indique `startCommit`,
+`previousCommit` et `targetCommit`. Si le commit ne peut être lu, le segment vaut
+`unknown`.
 
 ```text
 /var/log/axly/
-└── deploy-20261212T180000Z-a1b2c3d4/
+└── deploy-20261212T180000Z-6f04c03-a1b2c3d4/
     ├── deployment.log       # déroulement complet horodaté, erreurs incluses
     ├── summary.json         # résultat, durées, commits, services, base, sauvegarde
     ├── events.jsonl         # événements structurés début/fin d'étape
@@ -104,8 +109,13 @@ sudo cat /var/log/axly/deploy-.../events.jsonl
 sudo less /var/log/axly/deploy-.../steps/XX-build.log
 ```
 
-Les journaux restent hors du dépôt et survivent aux mises à jour ainsi qu'à la
-rotation des sauvegardes. Ce script ne les purge pas automatiquement. Les services
+Les journaux restent hors du dépôt et survivent aux mises à jour. À la fin de
+chaque exécution (réussie, ignorée ou en échec), seuls les 30 dossiers
+`deploy-*` les plus récents sont conservés (`AXLY_LOG_KEEP` pour changer ce
+nombre). Le dossier en cours et ceux référencés par un `logs.path` d'un
+répertoire `release-*` encore conservé ne sont jamais supprimés ; les autres
+fichiers de `/var/log/axly/` ne sont pas touchés. Un échec de cette purge
+n'affecte pas le résultat du déploiement. Les services
 applicatifs continuent d'utiliser journald (`journalctl -u axly`,
 `journalctl -u axly-mail-worker`, `journalctl -u caddy`) : cette évolution concerne
 la trace du déploiement, pas une redirection de tous les services.

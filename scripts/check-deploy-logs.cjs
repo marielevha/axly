@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { spawnSync } = require('node:child_process');
-const { init, metadata, event, finalize } = require('./deploy-log.cjs');
+const { init, retarget, prune, metadata, event, finalize } = require('./deploy-log.cjs');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'axly-log-tests-'));
 try {
   const root = path.join(temp, 'logs'), env = path.join(temp, '.env');
@@ -43,5 +43,27 @@ try {
     assert.equal(fs.statSync(run).mode & 0o777, 0o700);
     assert.equal(fs.statSync(file).mode & 0o777, 0o600);
   }
-  console.log('PASS deployment logs: new/existing directory, isolated runs, timestamps, output capture, secret filtering, step logs, events and final summaries.');
+  // Run names carry the commit: current HEAD at start, then the deployed commit.
+  assert.match(path.basename(run), /^deploy-\d{8}T\d{6}Z-unknown-[0-9a-f]{8}$/);
+  const named = init(root, '/opt/axly/app', 'main', '19973fbd2c1e0000000000000000000000000000');
+  assert.match(path.basename(named), /^deploy-\d{8}T\d{6}Z-19973fb-[0-9a-f]{8}$/);
+  const moved = retarget(named, '6f04c03b4ea7769fa5bba5f07e7728917fd6cfbc');
+  assert.match(path.basename(moved), /^deploy-\d{8}T\d{6}Z-6f04c03-[0-9a-f]{8}$/);
+  assert(!fs.existsSync(named)); assert.equal(path.basename(named).slice(-8), path.basename(moved).slice(-8));
+  const movedSummary = JSON.parse(fs.readFileSync(path.join(moved, 'summary.json')));
+  assert.equal(movedSummary.id, path.basename(moved)); assert.equal(movedSummary.startCommit, '19973fbd2c1e0000000000000000000000000000');
+  assert.equal(retarget(moved, '6f04c03b4ea7769fa5bba5f07e7728917fd6cfbc'), moved);
+  assert.throws(() => retarget(path.join(root, 'existing-marker'), 'abcdef1'));
+  // Retention: newest runs kept, current and backup-referenced runs protected, other entries untouched.
+  const retention = path.join(temp, 'retention'), backups = path.join(temp, 'backups');
+  fs.mkdirSync(retention); fs.mkdirSync(path.join(backups, 'release-old'), { recursive: true });
+  const names = ['deploy-20261201T100000Z-aaaaaaa-00000001', 'deploy-20261202T100000Z-00000002', 'deploy-20261203T100000Z-bbbbbbb-00000003', 'deploy-20261204T100000Z-ccccccc-00000004', 'deploy-20261205T100000Z-ddddddd-00000005'];
+  for (const name of names) fs.mkdirSync(path.join(retention, name));
+  fs.mkdirSync(path.join(retention, 'unrelated-folder'));
+  fs.writeFileSync(path.join(backups, 'release-old', 'logs.path'), path.join(retention, names[1]) + '\n');
+  const removed = prune(retention, 2, path.join(retention, names[0]), backups);
+  assert.deepEqual(removed.sort(), [names[2]]);
+  for (const name of [names[0], names[1], names[3], names[4], 'unrelated-folder']) assert(fs.existsSync(path.join(retention, name)), name);
+  assert.throws(() => prune(retention, 0, names[0], backups));
+  console.log('PASS deployment logs: new/existing directory, isolated runs, commit-named runs, retention, timestamps, output capture, secret filtering, step logs, events and final summaries.');
 } finally { fs.rmSync(temp, { recursive: true, force: true }); }

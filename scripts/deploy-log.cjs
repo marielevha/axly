@@ -27,7 +27,10 @@ function writeJson(file, value) {
   fs.writeFileSync(temp, JSON.stringify(value, null, 2) + '\n', { mode: 0o600 });
   fs.renameSync(temp, file);
 }
-function init(root, appDir, branch) {
+// deploy-<UTC timestamp>-<commit>-<random>; older runs have no commit segment.
+const RUN_NAME = /^deploy-(\d{8}T\d{6}Z)-(?:([0-9a-f]{7}|unknown)-)?([0-9a-f]{8})$/;
+const shortCommit = commit => /^[0-9a-f]{7,40}$/i.test(commit || '') ? commit.slice(0, 7).toLowerCase() : 'unknown';
+function init(root, appDir, branch, commit) {
   if (!path.isAbsolute(root)) throw new Error('Absolute log directory required');
   let created = false;
   try { fs.lstatSync(root); } catch (error) {
@@ -37,10 +40,50 @@ function init(root, appDir, branch) {
   const stat = fs.lstatSync(root);
   if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('Unsafe log directory');
   if (process.getuid && (stat.uid !== 0 || (stat.mode & 0o022))) throw new Error('Existing log directory must be root owned and not writable by group/others');
-  const id = 'deploy-' + new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z') + '-' + randomBytes(4).toString('hex');
+  const id = 'deploy-' + new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z') + '-' + shortCommit(commit) + '-' + randomBytes(4).toString('hex');
   const run = path.join(root, id); fs.mkdirSync(run, { mode: 0o700 }); fs.mkdirSync(path.join(run, 'steps'), { mode: 0o700 });
-  writeJson(path.join(run, 'summary.json'), { id, startedAt: new Date().toISOString(), status: 'running', host: os.hostname(), platform: process.platform, kernel: os.release(), architecture: process.arch, node: process.version, appDirectory: appDir, branch, logDirectoryCreated: created });
+  writeJson(path.join(run, 'summary.json'), { id, startedAt: new Date().toISOString(), status: 'running', host: os.hostname(), platform: process.platform, kernel: os.release(), architecture: process.arch, node: process.version, appDirectory: appDir, branch, startCommit: commit || 'unknown', logDirectoryCreated: created });
   return run;
+}
+// Rename the run after the commit being deployed, once known (after git fetch).
+// Already open file descriptors keep writing into the renamed directory.
+function retarget(run, commit) {
+  const match = RUN_NAME.exec(path.basename(run));
+  if (!match) throw new Error('Unexpected run directory');
+  const id = `deploy-${match[1]}-${shortCommit(commit)}-${match[3]}`, target = path.join(path.dirname(run), id);
+  if (target === run) return run;
+  if (fs.existsSync(target)) throw new Error('Run directory already exists');
+  // Update the summary first: a failure leaves the original directory intact.
+  const file = path.join(run, 'summary.json'), summary = JSON.parse(fs.readFileSync(file, 'utf8'));
+  summary.id = id; writeJson(file, summary);
+  fs.renameSync(run, target);
+  return target;
+}
+// Keep the newest runs, plus the current run and any run referenced by a kept recovery directory.
+function prune(root, keep, current, backupDir) {
+  const limit = Number(keep);
+  if (!Number.isInteger(limit) || limit < 1) throw new Error('Invalid log retention');
+  const kept = new Set([path.resolve(current)]);
+  if (backupDir) {
+    let entries = [];
+    try { entries = fs.readdirSync(backupDir, { withFileTypes: true }); } catch {}
+    for (const entry of entries) {
+      if (!entry.isDirectory() || !entry.name.startsWith('release-')) continue;
+      try { kept.add(path.resolve(fs.readFileSync(path.join(backupDir, entry.name, 'logs.path'), 'utf8').trim())); } catch {}
+    }
+  }
+  const runs = fs.readdirSync(root, { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && RUN_NAME.test(entry.name))
+    .map(entry => ({ name: entry.name, at: RUN_NAME.exec(entry.name)[1] }))
+    .sort((a, b) => b.at.localeCompare(a.at) || b.name.localeCompare(a.name));
+  const removed = [];
+  for (const run of runs.slice(limit)) {
+    const full = path.join(root, run.name);
+    if (kept.has(path.resolve(full))) continue;
+    fs.rmSync(full, { recursive: true, force: true });
+    removed.push(run.name);
+  }
+  return removed;
 }
 function event(run, env, kind, stage, status, code, duration) {
   const clean = scrubber(env);
@@ -67,11 +110,13 @@ async function stream(file, env, plain = false) {
     }
   } finally { fs.fsyncSync(fd); fs.closeSync(fd); }
 }
-module.exports = { init, scrubber, event, metadata, finalize, stream };
+module.exports = { init, retarget, prune, scrubber, event, metadata, finalize, stream };
 if (require.main === module) {
   const [mode, ...args] = process.argv.slice(2);
   (async () => {
     if (mode === 'init') console.log(init(...args));
+    else if (mode === 'retarget') console.log(retarget(...args));
+    else if (mode === 'prune') { const removed = prune(...args); if (removed.length) console.log(`Old deployment logs removed: ${removed.length}`); }
     else if (mode === 'event') event(...args);
     else if (mode === 'metadata') metadata(args[0], args[1], args.slice(2));
     else if (mode === 'finish') finalize(...args);
