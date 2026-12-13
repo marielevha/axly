@@ -39,6 +39,8 @@ async function route(req: NextRequest, headers: Headers): Promise<NextResponse> 
     return NextResponse.json({ error: 'Origine refusée.' }, { status: 403 });
   }
   if ((['GET', 'HEAD'].includes(req.method) && ['/support', '/support/thanks', '/api/support', '/api/support/receipt'].includes(path)) || (req.method === 'POST' && ['/api/support/checkout', '/api/support/capture'].includes(path))) return pass();
+  // Public copies still require the origin check above and parent access checks in the handler.
+  if (req.method === 'POST' && /^\/api\/prompts\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/copy$/i.test(path)) return pass();
   const publicPage = /^\/(?:explore(?:\/[^/]+)?|leaderboard|community|prompts\/[0-9a-f-]{36})?\/?$/i.test(path);
   const publicApi = /^\/api\/(?:me|stats|community|categories|ai-models|top|prompts(?:\/(?:random|[0-9a-f-]{36}(?:\/(?:comments|reviews))?))?)$/i.test(path);
   if (['GET','HEAD'].includes(req.method) && (publicPage || publicApi || path === '/api/community/catalog' || /^\/api\/prompts\/[0-9a-f-]{36}\/reuse$/i.test(path) || path.startsWith('/invite/') || path.startsWith('/api/invitations/'))) return pass();

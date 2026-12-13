@@ -22,6 +22,13 @@ const copy = (id, origin = 'https://axly.test') => mod.exports.POST(new Request(
   const pool = getIdentityPool();
   const add = async (title, overrides = {}) => (await db.insert(prompts).values({ title, authorEmail: 'author@test.invalid', authorName: 'Author', status: 'published', ...overrides }).returning())[0].id;
   const publicId = await add('Public prompt');
+  const { NextRequest } = require('next/server');
+  const { proxy } = load(path.join(root, 'proxy.ts'));
+  const proxyRequest = (pathname, origin = 'https://axly.test') => proxy(new NextRequest('https://axly.test' + pathname, { method: 'POST', headers: { origin } }));
+  assert.equal((await proxyRequest(`/api/prompts/${publicId}/copy`)).headers.get('x-middleware-next'), '1');
+  assert.equal((await proxyRequest(`/api/prompts/${publicId}/copy`, 'https://other.test')).status, 403);
+  for (const pathname of [`/api/prompts/${publicId}/reviews`, `/api/prompts/${publicId}/comments`, '/api/prompts', '/api/profile', '/api/admin/nicknames']) assert.equal((await proxyRequest(pathname)).status, 401);
+  assert.notEqual((await proxyRequest(`/api/w/private/prompts/${publicId}/copy`)).status, 200);
   const privateId = await add('Private prompt', { visibility: 'private' });
   const draftId = await add('Draft prompt', { status: 'draft' });
   const deletedId = await add('Deleted prompt', { deletedAt: new Date(), deletedBy: 'author@test.invalid' });
