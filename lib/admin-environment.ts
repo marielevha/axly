@@ -12,6 +12,7 @@ export function environmentSummary(env: Record<string, string | undefined> = pro
     ['application', 'AXLY_BIND_HOST', 'host', '127.0.0.1'],
     ['database', 'DB_PROVIDER', 'mode', 'sqlite'],
     ['database', 'DATABASE_URL', 'secret', ''],
+    ['database', 'WORKSPACE_DATABASE_URL', 'secret', ''],
     ['database', 'SQLITE_PATH', 'secret', ''],
     ['mail', 'AXLY_MAIL_PROVIDER', 'mode', 'disabled'],
     ['mail', 'AXLY_MAIL_ENABLED', 'boolean', 'false'],
@@ -91,7 +92,7 @@ export function validateEnvironmentChanges(input: unknown): Record<string, strin
     if (definition.type === 'address' && value && !environmentSummary({ [name]: value }).find(row => row.name === name)?.value) throw new EnvironmentError('invalid');
     if (name === 'AXLY_MAIL_FROM' && !value) throw new EnvironmentError('invalid');
     if (definition.type === 'country' && value && !/^[A-Z]{2}$/.test(value)) throw new EnvironmentError('invalid');
-    if (name === 'DATABASE_URL') {
+    if (name === 'DATABASE_URL' || (name === 'WORKSPACE_DATABASE_URL' && value)) {
       try { const url = new URL(value); if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.hostname || !url.pathname.slice(1)) throw Error(); } catch { throw new EnvironmentError('invalid'); }
     }
     if (name === 'SQLITE_PATH' && (!value || value.includes('..'))) throw new EnvironmentError('invalid');

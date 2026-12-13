@@ -1732,5 +1732,6 @@
   "billing.paddle.pricePlaceholder": "pri_…",
   "billing.paddle.stripePricePlaceholder": "price_…",
   "billing.paddle.priceUnavailable": "Tarif indisponible. Actualisez la page.",
-  "billing.paddle.trial": "Essai gratuit de {days} jours"
+  "billing.paddle.trial": "Essai gratuit de {days} jours",
+  "billing.workspace.created": "Votre workspace a bien été créé ! Choisissez votre offre ci-dessous pour activer Axly Teams. Aucun paiement n’a encore été effectué."
 }

@@ -1,5 +1,5 @@
 import { dirname, basename, join } from 'node:path';
-import type { Pool, QueryConfig } from 'pg';
+import { Pool, type QueryConfig } from 'pg';
 import { is } from 'drizzle-orm';
 import { PgTable, getTableConfig, PgDialect } from 'drizzle-orm/pg-core';
 import * as schema from '@/db/schema';
@@ -13,6 +13,19 @@ import { restorePromptScope } from '@/lib/soft-delete-schema';
 const pools = new Map<string, Pool>();
 const provisioning = new Map<string, Promise<void>>();
 const q = (value: string): string => `"${value.replaceAll('"', '""')}"`;
+declare global { var __axlyWorkspaceRuntimePool: Pool | undefined; }
+/** Scoped content must use an RLS-enforcing connection; identity/migrations keep their own pool. */
+export function workspaceRuntimePool(): Pool {
+  const url = process.env.WORKSPACE_DATABASE_URL;
+  if (!url) return getIdentityPool();
+  if (!global.__axlyWorkspaceRuntimePool) {
+    const parsed = new URL(url);
+    if (!['postgres:','postgresql:'].includes(parsed.protocol)) throw new Error('Invalid WORKSPACE_DATABASE_URL');
+    global.__axlyWorkspaceRuntimePool = new Pool({connectionString:url,connectionTimeoutMillis:5000,statement_timeout:10000,query_timeout:12000,idle_in_transaction_session_timeout:15000});
+    global.__axlyWorkspaceRuntimePool.on('error',()=>{});
+  }
+  return global.__axlyWorkspaceRuntimePool;
+}
 
 export function workspaceSqlitePath(id: string): string {
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error('Invalid workspace id');
@@ -21,10 +34,13 @@ export function workspaceSqlitePath(id: string): string {
 }
 
 async function provisionPostgres(id: string): Promise<void> {
-  const pool = getIdentityPool();
+  const pool = workspaceRuntimePool();
   const client = await pool.connect();
   const namespace = `workspace_${id.replaceAll('-', '')}`;
   try {
+    const identitySql = "SELECT current_database() || '|' || oid::text || '|' || extract(epoch from pg_postmaster_start_time())::text AS identity FROM pg_database WHERE datname=current_database()";
+    const [control, content] = await Promise.all([getIdentityPool().query(identitySql), client.query(identitySql)]);
+    if (control.rows[0]?.identity !== content.rows[0]?.identity) throw new Error('WORKSPACE_DATABASE_URL must target the same database as DATABASE_URL');
     const role = await client.query('SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user');
     if (role.rows[0]?.rolsuper || role.rows[0]?.rolbypassrls) throw new Error('Teams requires a PostgreSQL runtime role without SUPERUSER or BYPASSRLS');
     await client.query('BEGIN');
@@ -117,7 +133,7 @@ export async function workspacePool(id: string): Promise<Pool> {
     async query(config: string | QueryConfig, params?: unknown[]) {
       const context = activeWorkspace();
       if (!context || context.id !== id) throw new Error('Workspace context mismatch');
-      const client = await getIdentityPool().connect();
+      const client = await workspaceRuntimePool().connect();
       try {
         await client.query('BEGIN');
         await client.query(`SET LOCAL search_path TO ${q(namespace)},pg_catalog`);

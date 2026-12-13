@@ -216,11 +216,12 @@ function HomeInner() {
     const current = window.location.pathname + window.location.search;
     const first = firstSync.current;
     firstSync.current = false;
-    // Keep Stripe's return hint until the billing panel can display server confirmation.
+    // Preserve onboarding/payment feedback until the billing panel has mounted.
     const checkout = new URLSearchParams(window.location.search).get('checkout');
     const adminTab = new URLSearchParams(window.location.search).get('tab');
     if (view === 'accounts' && ['users', 'roles', 'history', 'environment', 'mail', 'organizations', 'contributions'].includes(adminTab ?? '')) url += `?tab=${adminTab}`;
     if (first && view === 'billing' && ['complete', 'canceled'].includes(checkout ?? '')) url += `?checkout=${checkout}`;
+    if (first && view === 'billing' && !['complete','canceled'].includes(checkout ?? '') && new URLSearchParams(window.location.search).get('created') === '1') url += '?created=1';
     if (url === current) return;
     if (first) window.history.replaceState(window.history.state, "", url);
     else window.history.pushState(null, "", url);

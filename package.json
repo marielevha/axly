@@ -44,7 +44,8 @@
     "test:db-recovery": "node scripts/check-db-recovery.cjs",
     "billing:paddle:worker": "node scripts/paddle-worker.cjs",
     "test:paddle": "node scripts/check-paddle.cjs",
-    "billing:paddle:check": "node scripts/paddle-setup.cjs"
+    "billing:paddle:check": "node scripts/paddle-setup.cjs",
+    "test:workspace-runtime": "node scripts/check-workspace-runtime.cjs"
   },
   "dependencies": {
     "@paddle/paddle-js": "^1.6.6",

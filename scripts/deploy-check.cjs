@@ -15,6 +15,16 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL, connectionTi
     console.log(url.port || '80');
   } else if (mode === 'health') {
     await pool.query('SELECT 1');
+    if (process.env.AXLY_COMMUNITY_ONLY !== 'true') {
+      const scoped = process.env.WORKSPACE_DATABASE_URL ? new Pool({connectionString:process.env.WORKSPACE_DATABASE_URL,connectionTimeoutMillis:5000,query_timeout:5000}) : pool;
+      try {
+        const role = (await scoped.query('SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user')).rows[0];
+        if (!role || role.rolsuper || role.rolbypassrls) throw new Error('Teams requires an RLS-enforcing PostgreSQL runtime role');
+        const sql="SELECT current_database() || '|' || oid::text || '|' || extract(epoch from pg_postmaster_start_time())::text AS identity FROM pg_database WHERE datname=current_database()";
+        const [identity,content]=await Promise.all([pool.query(sql),scoped.query(sql)]);
+        if(identity.rows[0]?.identity!==content.rows[0]?.identity)throw new Error('Teams connection points to another database');
+      } finally { if (scoped !== pool) await scoped.end(); }
+    }
     if (workerExpected === '1') {
       const result = await pool.query("SELECT heartbeat_at FROM internal_mail_worker_state WHERE id='worker'");
       const heartbeat = Date.parse(result.rows[0]?.heartbeat_at);

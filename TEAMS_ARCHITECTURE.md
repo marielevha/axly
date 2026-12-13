@@ -41,3 +41,9 @@ Consultations and copies retain their existing distinct measurements. A confirme
 ## Validation
 
 Keep existing SQLite integration and persistence tests. Add tests for two organizations, a user in both, a viewer, a global administrator without membership, direct IDs, membership revocation, scope-specific scoring and badges, invitation expiry, quotas, cancellation and preserved Community data. Back up the live SQLite database before migration. Never populate workspaces with Community demonstration content.
+
+### PostgreSQL Teams runtime connection
+
+When the control/migration DATABASE_URL uses a privileged account, configure WORKSPACE_DATABASE_URL with a dedicated NOSUPERUSER NOBYPASSRLS role on the same PostgreSQL database. It needs CONNECT/CREATE on that database, USAGE on public, SELECT on organizations, organization_memberships, team_memberships and internal_user_state, REFERENCES on organizations, and EXECUTE on the timestamp helper functions. It creates and owns new workspace schemas. Existing control tables retain their owners and grants. Provisioning rejects another database or a role bypassing RLS; all tenant tables still use FORCE ROW LEVEL SECURITY. Deployment health checks validate both the runtime role and database identity. Test this arrangement with npm run test:workspace-runtime.
+
+After creation, the workspace owner is directed to billing with an explicit creation confirmation. Paid access is granted only by verified payment events.

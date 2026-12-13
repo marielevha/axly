@@ -22,6 +22,7 @@ export function WorkspaceBillingPanel({ slug }: { slug: string }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [returned, setReturned] = useState(false);
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('created') === '1') setNotice(translate(lang,'billing.workspace.created'));
     const checkout = new URLSearchParams(window.location.search).get('checkout');
     if (checkout === 'canceled') setNotice(translate(lang, "components.axly.WorkspaceBillingPanel.payment.interrupted.you.can.choose.your.plan.again"));
     if (checkout === 'complete') { setReturned(true); setNotice(translate(lang, "components.axly.WorkspaceBillingPanel.returned.from.stripe.waiting.for.secure.server.confirmation")); }
