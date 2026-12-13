@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   pgTable,
   uuid,
@@ -24,17 +25,27 @@ export const profiles = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     email: text("email").notNull(),
     name: text("name").notNull(),
+    nickname: text("nickname"),
+    hideIdentity: boolean("hide_identity").notNull().default(false),
     team: text("team").notNull().default("General"),
     title: text("title").notNull().default("Contributor"),
     color: text("color").notNull().default("#EB6739"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("profiles_email_idx").on(t.email)],
+  (t) => [uniqueIndex("profiles_email_idx").on(t.email), uniqueIndex('profiles_nickname_unique_idx').on(sql`lower(trim(${t.nickname}))`)],
 );
 
 // ---------------------------------------------------------------------------
 // Prompt library taxonomy
 // ---------------------------------------------------------------------------
+export const reservedNicknames = pgTable('reserved_nicknames', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  nickname: text('nickname').notNull(),
+  isSystem: boolean('is_system').notNull().default(false),
+  createdBy: text('created_by'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [uniqueIndex('reserved_nicknames_unique_idx').on(sql`lower(trim(${t.nickname}))`)]);
+
 export const categories = pgTable(
   "categories",
   {

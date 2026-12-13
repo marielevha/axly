@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Moon, Sun, Loader2, BadgeCheck, Award, Building2, UserRound, Palette, LogOut } from "lucide-react";
 import { apiSend } from "@/lib/client";
 import { useI18n } from "@/lib/i18n";
@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils";
 import { AccountSecurityPanel } from '@/components/axly/AccountSecurityPanel';
 import { ConnectedAssistants } from '@/components/axly/ConnectedAssistants';
 import { EmailPreferences } from '@/components/axly/EmailPreferences';
+import { ApiError, readApi } from '@/lib/api-request';
+import { validNickname } from '@/lib/nicknames';
 
 export function SettingsView({
   me,
@@ -27,21 +29,67 @@ export function SettingsView({
   onReloadMe: () => void;
   onOpenBadges?: () => void;
 }) {
+  const [name, setName] = useState(me?.name ?? "");
+  const [nickname, setNickname] = useState(me?.profile?.nickname ?? "");
+  const [hideIdentity, setHideIdentity] = useState(me?.profile?.hideIdentity ?? false);
+  const [nicknameCheck, setNicknameCheck] = useState<{ value: string; status: 'checking' | 'available' | 'taken' | 'invalid' | 'error' }>({ value: '', status: 'available' });
+  const [generating, setGenerating] = useState(false);
+  const [nicknameRetry, setNicknameRetry] = useState(0);
+  const generator = useRef<AbortController | null>(null);
   const [team, setTeam] = useState(me?.profile?.team ?? "");
   const [title, setTitle] = useState(me?.profile?.title ?? "");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const { t, lang, setLang } = useI18n();
+  useEffect(() => { setName(me?.name ?? ""); }, [me?.name]);
+  useEffect(() => { setNickname(me?.profile?.nickname ?? ""); }, [me?.profile?.nickname]);
+  useEffect(() => { setHideIdentity(me?.profile?.hideIdentity ?? false); }, [me?.profile?.hideIdentity]);
+  useEffect(() => () => generator.current?.abort(), []);
+  useEffect(() => {
+    const value = nickname.trim();
+    if (!validNickname(nickname)) { setNicknameCheck({ value, status: 'invalid' }); return; }
+    if (!value) { setNicknameCheck({ value, status: 'available' }); return; }
+    if (!me?.authenticated) return;
+    const controller = new AbortController();
+    setNicknameCheck({ value, status: 'checking' });
+    const timer = setTimeout(async () => {
+      try {
+        const result = await readApi<{ available: boolean }>(fetch, `/api/profile/nickname?nickname=${encodeURIComponent(value)}`, { signal: controller.signal, cache: 'no-store' });
+        if (!controller.signal.aborted) setNicknameCheck({ value, status: result.available ? 'available' : 'taken' });
+      } catch {
+        if (!controller.signal.aborted) setNicknameCheck({ value, status: 'error' });
+      }
+    }, 350);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [nickname, me?.authenticated, me?.email, nicknameRetry]);
+
+  const nicknameReady = validNickname(nickname) && (!nickname.trim() || (nicknameCheck.value === nickname.trim() && nicknameCheck.status === 'available'));
+  async function generateNickname() {
+    generator.current?.abort();
+    const controller = new AbortController();
+    generator.current = controller;
+    setGenerating(true);
+    try {
+      const result = await readApi<{ nickname: string }>(fetch, '/api/profile/nickname?generate=1', { signal: controller.signal, cache: 'no-store' });
+      if (!controller.signal.aborted) { setNickname(result.nickname); setSaved(false); }
+    } catch {
+      if (!controller.signal.aborted) setNicknameCheck({ value: nickname.trim(), status: 'error' });
+    } finally {
+      if (!controller.signal.aborted) setGenerating(false);
+    }
+  }
 
   async function save() {
+    if (!nicknameReady || saving || generating) return;
     setSaving(true);
     setSaved(false);
     try {
-      await apiSend("/api/profile", "PATCH", { team, title });
+      await apiSend("/api/profile", "PATCH", { name: name.trim(), nickname: nickname.trim(), hideIdentity, team, title });
       setSaved(true);
       onReloadMe();
       setTimeout(() => setSaved(false), 2000);
-    } catch {
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) setNicknameCheck({ value: nickname.trim(), status: 'taken' });
       // The shared action notification explains the failure; keep the current form/state.
     } finally {
       setSaving(false);
@@ -67,7 +115,7 @@ export function SettingsView({
           <UserRound size={16} className="text-brand" /> {t("SettingsView.profile")}
         </h2>
         {me?.authenticated ? (
-          <>
+          <form onSubmit={(event) => { event.preventDefault(); if (!saving) void save(); }}>
             <div className="mb-4 flex items-center gap-3">
               <AxlyMascot variant="wave" size={56} />
               <div>
@@ -81,6 +129,26 @@ export function SettingsView({
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
+              <div className="block sm:col-span-2">
+                <label htmlFor="profile-nickname" className="mb-1.5 block text-[12px] font-medium uppercase tracking-wide text-subtle">{t("SettingsView.nickname")}</label>
+                <span className="flex flex-wrap gap-2">
+                  <input id="profile-nickname" name="nickname" autoComplete="nickname" minLength={2} maxLength={40} aria-describedby="nickname-help nickname-status" aria-invalid={nicknameCheck.value === nickname.trim() && ['taken', 'invalid'].includes(nicknameCheck.status)} disabled={generating || saving} value={nickname} onChange={(event) => { setNickname(event.target.value); setSaved(false); }} className="input min-w-0 flex-1" />
+                  <Button type="button" variant="outline" disabled={generating || saving} onClick={() => void generateNickname()}>{generating && <Loader2 size={14} className="animate-spin" />}{t("SettingsView.nickname.generate")}</Button>
+                </span>
+                <span id="nickname-help" className="mt-1 block text-xs text-subtle">{t("SettingsView.nickname.help")}</span>
+                <span id="nickname-status" role="status" className="mt-1 block text-xs text-subtle">
+                  {nickname.trim() && (nicknameCheck.value !== nickname.trim() || nicknameCheck.status === 'checking') ? t('SettingsView.nickname.checking') : nicknameCheck.status === 'taken' ? t('SettingsView.nickname.taken') : nicknameCheck.status === 'invalid' ? t('SettingsView.nickname.validation') : nicknameCheck.status === 'error' ? t('SettingsView.nickname.check.failed') : nickname.trim() ? t('SettingsView.nickname.available') : null}
+                </span>
+                {nicknameCheck.status === 'error' && <button type="button" className="mt-1 text-xs text-brand underline" onClick={() => setNicknameRetry(value => value + 1)}>{t('SettingsView.nickname.retry')}</button>}
+              </div>
+              <label className="flex items-start gap-2 sm:col-span-2">
+                <input type="checkbox" checked={hideIdentity} onChange={(event) => { setHideIdentity(event.target.checked); setSaved(false); }} className="mt-1 accent-brand" />
+                <span className="text-sm text-ink">{t("SettingsView.hide.identity")}<span className="mt-1 block text-xs text-subtle">{t("SettingsView.hide.identity.help")}</span></span>
+              </label>
+              <label className="block sm:col-span-2">
+                <span className="mb-1.5 block text-[12px] font-medium uppercase tracking-wide text-subtle">{t("AccountsView.full.name")}</span>
+                <input name="name" autoComplete="name" required minLength={2} maxLength={80} value={name} onChange={(event) => { setName(event.target.value); setSaved(false); }} className="input" />
+              </label>
               <label className="block">
                 <span className="mb-1.5 block text-[12px] font-medium uppercase tracking-wide text-subtle">{t("PromptEditor.team")}</span>
                 <input value={team} onChange={(e) => setTeam(e.target.value)} className="input" placeholder={t("SettingsView.e.g.growth.engineering")} />
@@ -91,10 +159,10 @@ export function SettingsView({
               </label>
             </div>
             <div className="mt-4 flex items-center gap-3">
-              <Button onClick={save} disabled={saving}>
+              <Button type="submit" disabled={saving || generating || !nicknameReady || name.trim().length < 2}>
                 {saving ? <Loader2 size={14} className="animate-spin" /> : null} {t("SettingsView.save.profile")}
               </Button>
-              {saved && <span className="text-[13px] text-ok">{t("SettingsView.saved")}</span>}
+              {saved && <span role="status" className="text-[13px] text-ok">{t("SettingsView.saved")}</span>}
               <a
                 href="/api/auth/logout"
                 className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3.5 text-[13px] font-semibold text-subtle transition-colors hover:border-[#EF5350] hover:text-[#EF5350] cursor-pointer"
@@ -102,7 +170,7 @@ export function SettingsView({
                 <LogOut size={14} /> {t("AxlyApp.sign.out")}
               </a>
             </div>
-          </>
+          </form>
         ) : (
           <p className="text-sm text-subtle">{t("SettingsView.sign.in.to.edit.your.profile")}</p>
         )}

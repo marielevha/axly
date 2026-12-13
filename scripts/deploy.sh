@@ -290,6 +290,8 @@ assert_quiet
 log 'Applying migrations'
 DATABASE_TOUCHED=1
 step apply-migrations as_app npm run -s db:migrate
+log 'Synchronizing reserved system nicknames'
+step seed-reserved-nicknames as_app npm run -s nicknames:seed -- --database "$DB_NAME"
 log 'Building'
 step build as_app npm run build
 as_app git restore -- next-env.d.ts

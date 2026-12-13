@@ -1,3 +1,4 @@
+import { applyDisplayNames } from '@/lib/display-names';
 import { db } from "@/lib/db";
 import { dateToIso } from '@/lib/dates';
 import { activeWorkspace } from '@/lib/workspace-context';
@@ -194,7 +195,7 @@ export async function listPrompts(opts: ListOptions): Promise<Prompt[]> {
     ORDER BY ${orderBy}
     LIMIT ${opts.limit ?? 200}
   `);
-  return res.rows.map(toPrompt);
+  return (await applyDisplayNames(res.rows, 'author_email', 'author_name')).map(toPrompt);
 }
 
 /** One random published & visible prompt — for the Prompt Roulette. */
@@ -205,7 +206,7 @@ export async function getRandomPrompt(viewerEmail: string | null): Promise<Promp
     ORDER BY random()
     LIMIT 1
   `);
-  const row = res.rows[0];
+  const [row] = await applyDisplayNames(res.rows, 'author_email', 'author_name');
   return row ? toPrompt(row) : null;
 }
 
@@ -217,7 +218,7 @@ export async function getPromptById(id: string, viewerEmail: string | null): Pro
       AND (p.status <> 'archived' OR p.author_email = ${viewerEmail ?? ""})
       AND (p.visibility='team' OR p.author_email=${viewerEmail ?? ""})
   `);
-  const row = res.rows[0];
+  const [row] = await applyDisplayNames(res.rows, 'author_email', 'author_name');
   return row ? toPrompt(row) : null;
 }
 
@@ -255,7 +256,7 @@ export async function getTopPrompts(
     ORDER BY ${orderBy}
     LIMIT ${limit}
   `);
-  return res.rows.map(toPrompt);
+  return (await applyDisplayNames(res.rows, 'author_email', 'author_name')).map(toPrompt);
 }
 
 export async function getKpis(): Promise<{

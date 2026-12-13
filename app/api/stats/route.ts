@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { publicIdentityJson } from '@/lib/public-identity';
+import { applyDisplayNames } from '@/lib/display-names';
 import { ensureSeeded } from "@/lib/seed";
 import { getKpis, getTopPrompts, listPrompts, getCategoriesWithCounts, toIso } from "@/lib/queries";
 import { getCurrentUser } from "@/lib/server-user";
@@ -48,8 +49,8 @@ export async function GET(req: Request) {
     })(),
     listPrompts({ viewerEmail: viewer, sort: "newest", limit: 4 }),
     getCategoriesWithCounts(),
-    db.execute<{ id: string; type: string; actor_name: string; prompt_id: string | null; prompt_title: string; detail: string; created_at: Date }>(sql`
-      SELECT id, type, actor_name, prompt_id, prompt_title, detail, created_at
+    db.execute<{ id: string; type: string; actor_name: string; actor_email: string; prompt_id: string | null; prompt_title: string; detail: string; created_at: Date }>(sql`
+      SELECT id, type, actor_name, actor_email, prompt_id, prompt_title, detail, created_at
       FROM (SELECT * FROM activities WHERE (prompt_id IS NULL OR prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) AND (type<>'collection' OR collection_id IN (SELECT id FROM collections WHERE deleted_at IS NULL))) activities WHERE (prompt_id IN (SELECT id FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) prompts WHERE status='published' AND visibility='team') OR (prompt_id IS NULL AND (type IN ('badge','top3') OR (type='collection' AND detail='created a shared collection')))) ORDER BY created_at DESC LIMIT 8
     `),
   ]);
@@ -88,7 +89,7 @@ export async function GET(req: Request) {
   const pool = await listPrompts({ viewerEmail: viewer, sort: "popular", limit: 200 });
   const promptOfDay = pickPromptOfDay(pool);
 
-  return NextResponse.json(
+  return publicIdentityJson(req,
     {
       kpis,
       top3: top3.map((p, i) => ({ rank: i + 1, prompt: p })),
@@ -97,11 +98,11 @@ export async function GET(req: Request) {
       recommended,
       categories,
       promptOfDay,
-      activity: activityRows.rows.map((a) => ({
+      activity: (await applyDisplayNames(activityRows.rows, 'actor_email', 'actor_name')).map((a) => ({
         id: a.id,
         type: a.type,
         actorName: a.actor_name,
-        actorEmail: "",
+        actorEmail: a.actor_email,
         promptId: a.prompt_id,
         promptTitle: a.prompt_title,
         detail: a.detail,

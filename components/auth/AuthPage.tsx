@@ -155,7 +155,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     finally { setBusy(false); }
   }
 
-  return <main className={styles.page}>
+  return <main className={`${styles.page}${register ? ` ${styles.registration}` : ''}`}>
     <section className={styles.formPanel} aria-labelledby="auth-title">
       <div className={styles.formInner}>
         <Link href="/login" className={styles.brand} aria-label={translate(lang, "components.auth.AuthPage.axly.sign.in")}><AxlyLogo compact /><span>Axly<span className={styles.brandPeriod}>.</span></span></Link>

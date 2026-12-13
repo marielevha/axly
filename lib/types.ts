@@ -151,6 +151,8 @@ export interface Me {
   name: string | null;
   role: AppRole | null;
   profile: {
+    nickname?: string | null;
+    hideIdentity?: boolean;
     team: string;
     title: string;
     color: string;

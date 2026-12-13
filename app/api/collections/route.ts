@@ -1,3 +1,4 @@
+import { publicIdentityJson } from '@/lib/public-identity';
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { collections, collectionPrompts, activities } from "@/db/schema";
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   await ensureSeeded();
   const user = await getCurrentUser(req);
-  if (!user) return NextResponse.json({ collections: [] }, { headers: { "cache-control": "no-store" } });
+  if (!user) return publicIdentityJson(req, { collections: [] }, { headers: { "cache-control": "no-store" } });
 
   const rows = await db.execute<{
     id: string;
@@ -38,7 +39,7 @@ export async function GET(req: Request) {
     ORDER BY col.created_at DESC
   `);
 
-  return NextResponse.json(
+  return publicIdentityJson(req,
     {
       collections: rows.rows.map((r) => ({
         id: r.id,

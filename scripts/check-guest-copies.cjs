@@ -1,0 +1,45 @@
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const fs = require('node:fs');
+const ts = require('typescript');
+process.env.DB_PROVIDER = 'sqlite';
+process.env.SQLITE_PATH = ':memory:';
+const { load, root } = require('./lib/load-typescript.cjs');
+const { db, getIdentityPool } = load(path.join(root, 'lib/db.ts'));
+const { prompts } = load(path.join(root, 'db/schema.ts'));
+let user = null, workspace = null;
+const file = path.join(root, 'app/api/prompts/[id]/copy/route.ts');
+const localRequire = require('node:module').createRequire(file);
+const requireRoute = name => {
+  if (name === '@/lib/server-user') return { getCurrentUser: async () => user, errText: (_req, key) => key };
+  if (name === '@/lib/workspace-context') return { activeWorkspace: () => workspace };
+  return name.startsWith('@/') ? load(path.join(root, name.slice(2) + '.ts')) : localRequire(name);
+};
+const mod = { exports: {} };
+new Function('require', 'module', 'exports', ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(requireRoute, mod, mod.exports);
+const copy = (id, origin = 'https://axly.test') => mod.exports.POST(new Request(`https://axly.test/api/prompts/${id}/copy`, { method: 'POST', headers: { origin } }), { params: Promise.resolve({ id }) });
+(async () => {
+  const pool = getIdentityPool();
+  const add = async (title, overrides = {}) => (await db.insert(prompts).values({ title, authorEmail: 'author@test.invalid', authorName: 'Author', status: 'published', ...overrides }).returning())[0].id;
+  const publicId = await add('Public prompt');
+  const privateId = await add('Private prompt', { visibility: 'private' });
+  const draftId = await add('Draft prompt', { status: 'draft' });
+  const deletedId = await add('Deleted prompt', { deletedAt: new Date(), deletedBy: 'author@test.invalid' });
+  for (const id of [privateId, draftId, deletedId, '00000000-0000-4000-8000-000000000000']) assert.equal((await copy(id)).status, 404);
+  assert.equal((await copy(publicId, 'https://other.test')).status, 403);
+  for (const count of [1, 2]) { const response = await copy(publicId); assert.equal(response.status, 200); assert.equal((await response.json()).copyCount, count); }
+  let rows = (await pool.query('SELECT * FROM prompt_copies')).rows; assert.equal(rows.length, 2); assert(rows.every(row => row.user_email === ''));
+  const activity = (await pool.query('SELECT * FROM activities')).rows; assert.equal(activity.length, 2); assert(activity.every(row => row.actor_name === 'Visitor' && row.actor_email === ''));
+  const { redactPublicIdentities } = load(path.join(root, 'lib/public-identity.ts'));
+  const data = { activity: activity.map(row => ({ type: row.type, actorName: row.actor_name, actorEmail: row.actor_email })) };
+  assert.equal((await redactPublicIdentities(data, 'Anonyme', null, 'Visiteur')).activity[0].actorName, 'Visiteur');
+  assert.equal((await redactPublicIdentities(data, 'Anonymous')).activity[0].actorName, 'Visitor');
+  user = { email: 'member@test.invalid', name: 'Member' }; assert.equal((await (await copy(publicId)).json()).copyCount, 3);
+  assert.equal((await pool.query('SELECT * FROM prompt_copies WHERE user_email=$1', [user.email])).rows.length, 1);
+  user = null; workspace = { id: 'workspace' }; assert.equal((await copy(publicId)).status, 401); workspace = null;
+  const brokenId = await add('Atomic failure');
+  pool.database.exec("CREATE TRIGGER fail_copy_activity BEFORE INSERT ON activities WHEN NEW.prompt_title='Atomic failure' BEGIN SELECT RAISE(ABORT,'test activity failure'); END");
+  await assert.rejects(copy(brokenId)); assert.equal((await pool.query('SELECT * FROM prompt_copies WHERE prompt_id=$1', [brokenId])).rows.length, 0);
+  await pool.end();
+  console.log('PASS visitor copies: counted clicks, Visitor/Visiteur Club activity, signed-in copies, private/draft/deleted/not-found denial, origin check, Teams denial and atomic rollback.');
+})().catch(error => { console.error(error); process.exitCode = 1; });

@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { publicIdentityJson } from '@/lib/public-identity';
+import { applyDisplayNames } from '@/lib/display-names';
 import { db } from "@/lib/db";
 import { sql } from "drizzle-orm";
 import { ensureSeeded } from "@/lib/seed";
@@ -57,9 +58,9 @@ export async function GET(req: Request) {
     `),
   ]);
 
-  return NextResponse.json(
+  return publicIdentityJson(req,
     {
-      members: members.rows.map((m) => ({
+      members: (await applyDisplayNames(members.rows, 'email', 'name')).map((m) => ({
         email: m.email,
         name: m.name,
         team: m.team,
@@ -73,7 +74,7 @@ export async function GET(req: Request) {
         top3Count: m.top3_count,
         joinedAt: toIso(m.joined_at),
       })),
-      activity: activityRows.rows.map((a) => ({
+      activity: (await applyDisplayNames(activityRows.rows, 'actor_email', 'actor_name')).map((a) => ({
         id: a.id,
         type: a.type,
         actorName: a.actor_name,

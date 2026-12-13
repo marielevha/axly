@@ -66,7 +66,7 @@ export async function GET(req: Request) {
       role,
       pendingCategories,
       pendingModels,
-      profile: { team: profile.team, title: profile.title, color: profile.color },
+      profile: { nickname: profile.nickname, hideIdentity: profile.hideIdentity, team: profile.team, title: profile.title, color: profile.color },
       stats: {
         prompts: mine?.total ?? 0,
         published: mine?.published ?? 0,

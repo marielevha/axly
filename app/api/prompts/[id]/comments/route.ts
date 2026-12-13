@@ -1,3 +1,5 @@
+import { publicIdentityJson } from '@/lib/public-identity';
+import { applyDisplayNames } from '@/lib/display-names';
 
 import { translate } from "@/lib/translations";
 import { promptAccessResponse } from '@/lib/prompt-access';
@@ -66,7 +68,7 @@ async function loadThread(promptId: string, viewerEmail: string | null) {
       replies: unknown[];
     }
   >();
-  for (const r of rows.rows) {
+  for (const r of await applyDisplayNames(rows.rows, 'author_email', 'author_name')) {
     map.set(r.id, {
       id: r.id,
       parentId: r.parent_id,
@@ -99,7 +101,7 @@ export async function GET(req: Request, { params }: Params) {
   if (accessDenied) return accessDenied;
   const user = await getCurrentUser(req);
   const roots = await loadThread(id, user?.email ?? null);
-  return NextResponse.json({ comments: roots }, { headers: { "cache-control": "no-store" } });
+  return publicIdentityJson(req, { comments: roots }, { headers: { "cache-control": "no-store" } });
 }
 
 interface CommentBody {
@@ -222,5 +224,5 @@ export async function POST(req: Request, { params }: Params) {
   await refreshBadges(user.email, { lang });
 
   const roots = await loadThread(id, user.email);
-  return NextResponse.json({ ok: true, comments: roots }, { status: 201 });
+  return publicIdentityJson(req, { ok: true, comments: roots }, { status: 201 });
 }

@@ -1,3 +1,5 @@
+import { publicIdentityJson } from '@/lib/public-identity';
+import { applyDisplayNames } from '@/lib/display-names';
 import { and as _liveAnd } from 'drizzle-orm';
 import { liveContent as _liveContent } from '@/lib/live-content';
 import { promptAccessResponse } from '@/lib/prompt-access';
@@ -24,13 +26,13 @@ export async function GET(req: Request, { params }: Params) {
   if (accessDenied) return accessDenied;
   const user = await getCurrentUser(req);
   const prompt = await getPromptById(id, user?.email ?? null);
-  if (!prompt) return NextResponse.json({ error: errText(req, "prompts.id.copy.prompt.not.found") }, { status: 404 });
+  if (!prompt) return publicIdentityJson(req, { error: errText(req, "prompts.id.copy.prompt.not.found") }, { status: 404 });
 
   // record a view (real usage signal)
   await db.insert(promptViews).values({ promptId: id, userEmail: user?.email ?? null });
 
-  const versions = await db.execute<{ version_number: number; body: string; note: string; created_at: Date; author_name: string }>(sql`
-    SELECT v.version_number, v.body, v.note, v.created_at, COALESCE(pr.name, v.author_email) AS author_name
+  const versions = await db.execute<{ version_number: number; body: string; note: string; created_at: Date; author_email: string; author_name: string }>(sql`
+    SELECT v.author_email, v.version_number, v.body, v.note, v.created_at, COALESCE(pr.name, v.author_email) AS author_name
     FROM (SELECT * FROM prompt_versions WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) v
     LEFT JOIN (SELECT * FROM prompts WHERE deleted_at IS NULL) p ON p.id = v.prompt_id
     LEFT JOIN (SELECT email, name FROM profiles) pr ON pr.email = v.author_email
@@ -38,15 +40,16 @@ export async function GET(req: Request, { params }: Params) {
     ORDER BY v.version_number DESC
   `);
 
-  return NextResponse.json(
+  return publicIdentityJson(req,
     {
       prompt,
-      versions: versions.rows.map((v) => ({
+      versions: (await applyDisplayNames(versions.rows, 'author_email', 'author_name')).map((v) => ({
         versionNumber: v.version_number,
         body: v.body,
         note: v.note,
         createdAt: toIso(v.created_at),
         authorName: v.author_name,
+        authorEmail: v.author_email,
       })),
     },
     { headers: { "cache-control": "no-store" } },

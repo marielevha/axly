@@ -1,0 +1,46 @@
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const fs = require('node:fs');
+const ts = require('typescript');
+process.env.DB_PROVIDER = 'sqlite'; process.env.SQLITE_PATH = ':memory:';
+const { load, root } = require('./lib/load-typescript.cjs');
+const { getIdentityPool } = load(path.join(root, 'lib/db.ts'));
+const { nicknameAvailable, nicknameConflict } = load(path.join(root, 'lib/nickname-availability.ts'));
+let role = 'admin';
+class MailAdminError extends Error { constructor(message, status = 403) { super(message); this.status = status; } }
+const file = path.join(root, 'app/api/admin/nicknames/route.ts'), mod = { exports: {} }, localRequire = require('node:module').createRequire(file);
+const requireRoute = name => {
+  if (name === '@/lib/mail-admin') return { MailAdminError, mailAdmin: async () => { if (role !== 'admin') throw new MailAdminError('Denied', role === null ? 401 : 403); return { sub: 'admin', email: 'admin@test.invalid' }; } };
+  if (name === '@/lib/server-user') return { errText: (_req, key) => key };
+  return name.startsWith('@/') ? load(path.join(root, name.slice(2) + '.ts')) : localRequire(name);
+};
+new Function('require', 'module', 'exports', ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(requireRoute, mod, mod.exports);
+const request = (method = 'GET', body, origin = 'https://axly.test') => new Request('https://axly.test/api/admin/nicknames', { method, headers: { origin, 'content-type': 'application/json' }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+(async () => {
+  const pool = getIdentityPool();
+  await pool.query('CREATE TABLE internal_account_events(id text PRIMARY KEY,actor_email text,target_email text,action text,detail text,created_at text)');
+  role = null; assert.equal((await mod.exports.GET(request())).status, 401);
+  role = 'viewer'; assert.equal((await mod.exports.GET(request())).status, 403); assert.equal((await mod.exports.POST(request('POST', { nickname: 'ReservedFixture' }))).status, 403);
+  role = 'admin';
+  let response = await mod.exports.GET(request()); assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  let items = (await response.json()).items; const {SYSTEM_RESERVED_NICKNAMES}=load(path.join(root,'lib/reserved-nicknames.ts')); assert.equal(items.length, SYSTEM_RESERVED_NICKNAMES.length); for (const nickname of SYSTEM_RESERVED_NICKNAMES) { assert(items.some(item=>item.nickname===nickname)); assert.equal(await nicknameAvailable(' '+nickname+' ', 'self@test.invalid'), false); } assert(items.every(item => item.is_system));
+  for (const value of ['Anonyme','anonymous',' VISITEUR ','Visitor']) assert.equal(await nicknameAvailable(value, 'self@test.invalid'), false);
+  assert.equal((await mod.exports.POST(request('POST', { nickname: 'ReservedFixture' }, 'https://other.test'))).status, 403);
+  for (const value of ['', 'a', 123, 'bad\nname']) assert.equal((await mod.exports.POST(request('POST', { nickname: value }))).status, 400);
+  assert.equal((await mod.exports.POST(request('POST', { nickname: 'ReservedFixture' }))).status, 201);
+  assert.equal(await nicknameAvailable(' RESERVEDFIXTURE ', 'self@test.invalid'), false);
+  assert.equal((await mod.exports.POST(request('POST', { nickname: 'reservedfixture' }))).status, 409);
+  await assert.rejects(pool.query('INSERT INTO profiles(email,name,nickname) VALUES ($1,$2,$3)', ['self@test.invalid','Self','ReservedFixture']), nicknameConflict);
+  await pool.query('INSERT INTO profiles(email,name,nickname) VALUES ($1,$2,$3)', ['self@test.invalid','Self','AlreadyUsed']);
+  assert.equal((await mod.exports.POST(request('POST', { nickname: 'alreadyused' }))).status, 409);
+  assert.equal((await mod.exports.DELETE(request('DELETE', { id: items[0].id }))).status, 409);
+  items = (await (await mod.exports.GET(request())).json()).items;
+  const custom = items.find(item => item.nickname === 'ReservedFixture');
+  assert.equal((await mod.exports.DELETE(request('DELETE', { id: custom.id }))).status, 200);
+  assert.equal(await nicknameAvailable('reservedfixture', 'self@test.invalid'), true);
+  assert.equal((await pool.query('SELECT * FROM internal_account_events')).rows.length, 2);
+  pool.database.exec("CREATE TRIGGER fail_reservation_audit BEFORE INSERT ON internal_account_events BEGIN SELECT RAISE(ABORT,'Audit unavailable'); END");
+  assert.equal((await mod.exports.POST(request('POST', { nickname: 'Rollback' }))).status, 503); assert.equal(await nicknameAvailable('Rollback', 'self@test.invalid'), true);
+  await pool.end();
+  console.log('PASS reserved nicknames: all system defaults, case/space checks, global-admin authorization, origin, validation, add/release, protected defaults, already-used rejection, database guard and atomic audit rollback.');
+})().catch(error => { console.error(error); process.exitCode = 1; });

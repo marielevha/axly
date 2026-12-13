@@ -1,3 +1,4 @@
+import { publicIdentityJson } from '@/lib/public-identity';
 import { NextResponse } from "next/server";
 import { requireVerifiedEmail } from '@/lib/auth/verification';
 import { db } from "@/lib/db";
@@ -21,14 +22,14 @@ export async function GET(req: Request) {
 
   let list;
   if (scope === "mine") {
-    if (!user) return NextResponse.json({ prompts: [] }, { headers: { "cache-control": "no-store" } });
+    if (!user) return publicIdentityJson(req, { prompts: [] }, { headers: { "cache-control": "no-store" } });
     list = await listPrompts({
       authorEmail: user.email,
       viewerEmail: user.email,
       sort: (url.searchParams.get("sort") as "newest") ?? "newest",
     });
   } else if (scope === "favorites") {
-    if (!user) return NextResponse.json({ prompts: [] }, { headers: { "cache-control": "no-store" } });
+    if (!user) return publicIdentityJson(req, { prompts: [] }, { headers: { "cache-control": "no-store" } });
     list = await listPrompts({ favoritedBy: user.email, viewerEmail: user.email, sort: "newest" });
   } else {
     list = await listPrompts({
@@ -40,7 +41,7 @@ export async function GET(req: Request) {
       viewerEmail: user?.email ?? null,
     });
   }
-  return NextResponse.json({ prompts: list }, { headers: { "cache-control": "no-store" } });
+  return publicIdentityJson(req, { prompts: list }, { headers: { "cache-control": "no-store" } });
 }
 
 interface CreateBody {

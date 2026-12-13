@@ -1,9 +1,9 @@
 .page { min-height: 100svh; display: grid; grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.3fr); padding: 12px; background: #fff; color: #012D48; color-scheme: light; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
 .formPanel { display: flex; justify-content: center; padding: 0 48px; }
 .formInner { width: 100%; max-width: 380px; min-height: calc(100svh - 24px); display: flex; flex-direction: column; }
-.brand { display: inline-flex; align-items: center; gap: 9px; width: fit-content; margin-top: clamp(36px, 9vh, 90px); color: #012D48; text-decoration: none; font-size: 30px; font-weight: 750; letter-spacing: -1.5px; }
+.brand { display: inline-flex; align-items: center; gap: 9px; width: fit-content; margin-top: clamp(20px, 4svh, 48px); color: #012D48; text-decoration: none; font-size: 30px; font-weight: 750; letter-spacing: -1.5px; }
 .brandPeriod { color: #EB6739; }
-.formContent { margin: clamp(56px, 10vh, 100px) 0 auto; padding: 0 0 58px; }
+.formContent { margin: auto 0; padding: clamp(20px, 4svh, 48px) 0; }
 .eyebrow { display: block; margin-bottom: 16px; color: #737680; font-size: 9px; font-weight: 650; letter-spacing: 1.7px; line-height: 1.7; }
 .formContent h1 { margin: 0; font-size: clamp(27px, 2.5vw, 36px); font-weight: 650; line-height: 1.18; letter-spacing: -1.25px; }
 .intro { margin: 14px 0 0; color: #667085; font-size: 14px; line-height: 1.7; }
@@ -34,7 +34,7 @@
 .backLink { display: flex; justify-content: center; align-items: center; gap: 7px; width: fit-content; margin: 24px auto 0; color: #667085; text-decoration: none; font-size: 12px; }
 .backLink:hover { color: #C24B22; }
 .page a:focus-visible, .page button:focus-visible, .remember input:focus-visible { outline: 3px solid #EB6739; outline-offset: 4px; }
-.showcase { position: relative; display: flex; flex-direction: column; justify-content: center; min-width: 0; overflow: hidden; background: #001E30; isolation: isolate; }
+.showcase { position: relative; display: flex; flex-direction: column; justify-content: center; min-width: 0; contain: size; overflow: hidden; background: #001E30; isolation: isolate; }
 .art { position: absolute; inset: 0; z-index: -1; }
 .art svg { width: 100%; height: 100%; }
 .preview { position: relative; width: min(84%, 560px); height: 320px; margin: 50px auto 60px; }
@@ -77,5 +77,34 @@
 @media (min-width: 1440px) { .page { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); padding: 16px; } .formInner { max-width: 390px; min-height: calc(100svh - 32px); } .preview { margin-bottom: 80px; } }
 @media (max-width: 1100px) { .formPanel { padding: 0 32px; } .preview { width: 85%; transform: scale(.9); transform-origin: center; margin-bottom: 20px; } .smallCard { width: 225px; } .savedCard { right: -4%; } .story { width: 86%; } }
 @media (max-width: 850px) { .page { grid-template-columns: minmax(0, 1fr) minmax(0, .9fr); } .formPanel { padding: 0 24px; } .eyebrow { font-size: 8px; letter-spacing: 1.1px; } .preview { width: 95%; transform: scale(.8); margin-left: 0; } .smallCard { width: 210px; } .promptCard { width: 95%; left: 5%; } .savedCard { right: -12%; } .storyEyebrow { font-size: 7px; letter-spacing: 1.3px; } .story p { font-size: 12px; min-height: 88px; } .story h2 { font-size: 24px; } .footer { font-size: 9px; } }
-@media (max-width: 700px) { .page { display: block; padding: 0; } .formPanel { min-height: 100svh; padding: 0 26px; } .formInner { max-width: 400px; min-height: 100svh; } .brand { margin-top: 36px; } .formContent { padding: 48px 0; } .formContent h1 { font-size: 32px; } .eyebrow { font-size: 8px; } .showcase { display: none; } .footer { padding-bottom: 24px; font-size: 10px; } }
+@media (max-width: 700px) { .page { display: block; padding: 0; } .formPanel { min-height: 100svh; padding: 0 26px; } .formInner { max-width: 400px; min-height: 100svh; } .formContent h1 { font-size: 32px; } .eyebrow { font-size: 8px; } .showcase { display: none; } .footer { padding-bottom: 20px; font-size: 10px; } }
+/* Compress spacing before resorting to natural scrolling on short screens.
+   Keep inputs and buttons full size, including with zoom or the mobile keyboard. */
+@media (max-height: 800px) {
+  .brand { margin-top: 16px; }
+  .formContent { padding: 16px 0; }
+  .eyebrow { margin-bottom: 8px; }
+  .intro { margin-top: 10px; }
+  .form { margin-top: 20px; }
+  .field { margin-bottom: 14px; }
+  .remember { margin-bottom: 12px; }
+  .backLink { margin-top: 12px; }
+  .secure { margin-top: 14px; }
+  .footer { padding-bottom: 12px; }
+  .preview { margin-top: 0; margin-bottom: 0; height: 280px; transform: scale(.75); transform-origin: center top; }
+  .story { margin-top: 0; margin-bottom: 12px; }
+  .story h2 { margin: 10px 0; }
+  .story p { min-height: 0; }
+  .carousel { margin-top: 12px; }
+}
+@media (max-height: 600px) and (min-width: 701px) { .preview { display: none; } }
+@media (max-height: 800px) {
+  .registration .brand { margin-top: 12px; }
+  .registration .formContent { padding: 12px 0; }
+  .registration .formContent h1 { font-size: 28px; }
+  .registration .form { margin-top: 16px; }
+  .registration .field { margin-bottom: 12px; }
+  .registration .secure { margin-top: 10px; }
+  .registration .backLink { margin-top: 8px; }
+}
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } .field input, .submit { transition: none; } }

@@ -15,8 +15,9 @@ import { ContributionsView } from '@/components/axly/ContributionsView';
 import { Mail, Settings2 } from 'lucide-react';
 import { MailAdminView } from '@/components/axly/MailAdminView';
 import { EnvironmentPanel } from '@/components/axly/EnvironmentPanel';
+import { ReservedNicknamesPanel } from '@/components/axly/ReservedNicknamesPanel';
 
-type Tab = 'users' | 'roles' | 'history' | 'organizations' | 'contributions' | 'environment' | 'mail';
+type Tab = 'users' | 'roles' | 'history' | 'organizations' | 'contributions' | 'environment' | 'mail' | 'nicknames';
 type DialogState = { action: 'create' | 'update' | 'reset-password' | 'suspend' | 'revoke-sessions'; user?: ManagedAccount };
 const inputClass = 'input w-full !rounded-lg';
 const PAGE_SIZE = 12;
@@ -35,7 +36,7 @@ export function AccountsView() {
   useEffect(() => {
     const sync = () => {
       const key = new URLSearchParams(window.location.search).get('tab');
-      const allowed = ['users', 'roles', 'history', 'environment', 'mail', ...(!communityOnly ? ['organizations', 'contributions'] : [])];
+      const allowed = ['users', 'roles', 'history', 'environment', 'mail', 'nicknames', ...(!communityOnly ? ['organizations', 'contributions'] : [])];
       setTab(allowed.includes(key ?? '') ? key as Tab : 'users');
     };
     sync();
@@ -107,10 +108,11 @@ export function AccountsView() {
     { key: 'history' as const, label: t("AccountsView.administration.log"), icon: History },
     { key: 'environment' as const, label: t("AccountsView.environment"), icon: Settings2 },
     { key: 'mail' as const, label: t("AccountsView.email"), icon: Mail },
+    { key: 'nicknames' as const, label: t('ReservedNicknames.title'), icon: Ban },
     ...(!communityOnly ? [{ key: 'organizations' as const, label: t("AccountsView.organizations.and.plans"), icon: ShieldCheck },
     { key: 'contributions' as const, label: t("AccountsView.contributions"), icon: Activity }] : []),
   ];
-  const eventLabel = (action: string): string => ({ 'environment-update-requested': t("AccountsView.environment.update.requested"), create: t("AccountsView.account.created"), update: t("AccountsView.profile.or.role.changed"), suspend: t("AccountsView.account.suspended"), activate: t("AccountsView.account.reactivated"), 'reset-password': t("AccountsView.password.reset"), 'revoke-sessions': t("AccountsView.sessions.closed") })[action] ?? action;
+  const eventLabel = (action: string): string => ({ 'nickname-reserved': t('ReservedNicknames.audit.add'), 'nickname-unreserved': t('ReservedNicknames.audit.remove'), 'environment-update-requested': t("AccountsView.environment.update.requested"), create: t("AccountsView.account.created"), update: t("AccountsView.profile.or.role.changed"), suspend: t("AccountsView.account.suspended"), activate: t("AccountsView.account.reactivated"), 'reset-password': t("AccountsView.password.reset"), 'revoke-sessions': t("AccountsView.sessions.closed") })[action] ?? action;
   const dialogTitle = !dialog ? '' : ({ create: t("AccountsView.new.user"), update: t("AccountsView.edit.account"), 'reset-password': t("AccountsView.reset.password"), suspend: t("AccountsView.suspend.this.account"), 'revoke-sessions': t("AccountsView.close.all.sessions") })[dialog.action];
 
   return <div className="space-y-5">
@@ -134,6 +136,7 @@ export function AccountsView() {
       {tab === 'contributions' && <ContributionsView />}
       {tab === 'environment' && <EnvironmentPanel />}
       {tab === 'mail' && <MailAdminView />}
+      {tab === 'nicknames' && <ReservedNicknamesPanel />}
     {tab === 'users' && <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       {[{ label: t("AccountsView.users"), value: users.length, icon: Users }, { label: t("AccountsView.active.accounts"), value: users.filter(u => u.status === 'active').length, icon: Check }, { label: t("AccountsView.suspended.accounts"), value: users.filter(u => u.status === 'suspended').length, icon: Ban }, { label: t("AccountsView.active.administrators"), value: users.filter(u => u.role === 'Administrateur' && u.status === 'active').length, icon: ShieldCheck }].map(metric => <Card key={metric.label} className="p-4"><div className="flex items-center justify-between gap-2"><span className="text-xs text-subtle">{metric.label}</span><metric.icon size={17} className="text-brand" /></div><p className="mt-3 font-display text-2xl font-semibold text-ink tabular-nums">{api.loading ? '—' : metric.value}</p></Card>)}
     </div>}

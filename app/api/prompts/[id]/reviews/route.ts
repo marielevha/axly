@@ -1,3 +1,5 @@
+import { publicIdentityJson } from '@/lib/public-identity';
+import { applyDisplayNames } from '@/lib/display-names';
 
 import { translate } from "@/lib/translations";
 import { and as _liveAnd } from 'drizzle-orm';
@@ -35,9 +37,9 @@ export async function GET(req: Request, { params }: Params) {
     FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) reviews WHERE prompt_id = ${id} ORDER BY created_at DESC
   `);
   const dist = await getRatingDistribution(id);
-  return NextResponse.json(
+  return publicIdentityJson(req,
     {
-      reviews: rows.rows.map((r) => ({
+      reviews: (await applyDisplayNames(rows.rows, 'user_email', 'user_name')).map((r) => ({
         id: r.id,
         promptId: id,
         userEmail: r.user_email,

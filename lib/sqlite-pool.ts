@@ -1,3 +1,4 @@
+import { SYSTEM_RESERVED_NICKNAMES } from '@/lib/reserved-nicknames';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -52,6 +53,27 @@ export class SqlitePool {
     this.database.function('concat_ws', { varargs: true }, (separator, ...args) => args.filter(v => v !== null).join(String(separator)));
     this.database.function('regexp_replace', { varargs: true }, (value, pattern, replacement, flags) => String(value).replace(new RegExp(String(pattern), String(flags ?? '')), String(replacement)));
     this.initializeSchema();
+    if (!this.database.prepare('PRAGMA table_info(profiles)').all().some(column => column.name === 'hide_identity')) {
+      this.database.exec('ALTER TABLE profiles ADD COLUMN hide_identity INTEGER NOT NULL DEFAULT 0');
+    }
+    if (!this.database.prepare('PRAGMA table_info(profiles)').all().some(column => column.name === 'nickname')) {
+      this.database.exec('ALTER TABLE profiles ADD COLUMN nickname TEXT');
+    }
+    this.database.exec('CREATE UNIQUE INDEX IF NOT EXISTS profiles_nickname_unique_idx ON profiles(lower(trim(nickname)))');
+    this.database.exec(`
+      CREATE UNIQUE INDEX IF NOT EXISTS reserved_nicknames_unique_idx ON reserved_nicknames(lower(trim(nickname)));
+      CREATE TRIGGER IF NOT EXISTS profiles_reserved_insert BEFORE INSERT ON profiles
+      WHEN EXISTS (SELECT 1 FROM reserved_nicknames WHERE lower(trim(nickname))=lower(trim(NEW.nickname)))
+      BEGIN SELECT RAISE(ABORT,'Nickname is reserved'); END;
+      CREATE TRIGGER IF NOT EXISTS profiles_reserved_update BEFORE UPDATE OF nickname ON profiles
+      WHEN EXISTS (SELECT 1 FROM reserved_nicknames WHERE lower(trim(nickname))=lower(trim(NEW.nickname)))
+      BEGIN SELECT RAISE(ABORT,'Nickname is reserved'); END;
+      CREATE TRIGGER IF NOT EXISTS reserved_nicknames_used BEFORE INSERT ON reserved_nicknames
+      WHEN EXISTS (SELECT 1 FROM profiles WHERE lower(trim(nickname))=lower(trim(NEW.nickname)))
+      BEGIN SELECT RAISE(ABORT,'Nickname already in use'); END;
+    `);
+    const reserveSystemNickname = this.database.prepare('INSERT INTO reserved_nicknames(id,nickname,is_system) VALUES (gen_random_uuid(),?,1) ON CONFLICT DO UPDATE SET is_system=1');
+    for (const nickname of SYSTEM_RESERVED_NICKNAMES) reserveSystemNickname.run(nickname);
     installSqliteSoftDelete(this.database);
     installSqliteTimestamps(this.database);
     if (organizationId) this.initializeWorkspace();

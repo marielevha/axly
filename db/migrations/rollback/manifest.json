@@ -60,6 +60,26 @@
     "0014_grandfather_email_verification": {
       "strategy": "restore",
       "reason": "Data backfill: confirmed dates cannot be told apart from real confirmations afterwards. Recover from verified pre-deployment archive."
+    },
+    "0015_profile_nickname": {
+      "strategy": "restore",
+      "reason": "Removing nickname would discard profile data. Recover from the verified pre-deployment archive."
+    },
+    "0016_profile_identity_privacy": {
+      "strategy": "restore",
+      "reason": "Removing privacy settings could expose hidden identities. Recover from the verified pre-deployment archive."
+    },
+    "0017_unique_nicknames": {
+      "strategy": "restore",
+      "reason": "Restore the verified baseline including the uniqueness index and migration registry."
+    },
+    "0018_reserved_nicknames": {
+      "strategy": "restore",
+      "reason": "Restore the verified baseline including reserved names and enforcement triggers."
+    },
+    "0019_system_reserved_nicknames": {
+      "strategy": "restore",
+      "reason": "Restore the verified baseline to preserve existing custom reservations and system flags."
     }
   }
 }

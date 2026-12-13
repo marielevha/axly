@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { publicIdentityJson } from '@/lib/public-identity';
 import { ensureSeeded } from "@/lib/seed";
 import { getTopPrompts, getCategoriesWithCounts } from "@/lib/queries";
 import { getCurrentUser } from "@/lib/server-user";
@@ -18,7 +18,7 @@ export async function GET(req: Request) {
     getCategoriesWithCounts(),
   ]);
 
-  return NextResponse.json(
+  return publicIdentityJson(req,
     {
       top: top.map((p, i) => ({ rank: i + 1, prompt: p })),
       categories,

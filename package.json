@@ -3,6 +3,12 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
+    "nicknames:seed": "node scripts/seed-reserved-nicknames.cjs",
+    "test:reserved-nicknames:seed": "node scripts/check-reserved-nickname-seed.cjs",
+    "test:reserved-nicknames": "node scripts/check-reserved-nicknames.cjs",
+    "test:nicknames": "node scripts/check-nicknames.cjs",
+    "test:guest-copies": "node scripts/check-guest-copies.cjs",
+    "test:profile": "node scripts/check-profile.cjs",
     "test:i18n": "node scripts/check-translations.cjs",
     "prebuild": "npm run test:i18n",
     "test:deploy": "node scripts/check-deploy-recovery.cjs",
