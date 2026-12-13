@@ -12,7 +12,7 @@ import { sendMail } from '@/lib/mail';
 import { stripeBillingConfiguration } from '@/lib/stripe-billing';
 import { paddleSelected, paddleConfiguration } from '@/lib/paddle-config';
 const hash = (value: string): string => createHash('sha256').update(value).digest('hex');
-export async function workspaceOverview(workspace: WorkspaceSummary): Promise<WorkspaceOverview> {
+export async function workspaceOverview(workspace: WorkspaceSummary, currentUserId: string): Promise<WorkspaceOverview> {
   const pool = getIdentityPool();
   const admin = ['owner', 'admin'].includes(workspace.role);
   const [members, teams, teamMembers, invitations, events, settings, offers] = await Promise.all([
@@ -27,7 +27,7 @@ export async function workspaceOverview(workspace: WorkspaceSummary): Promise<Wo
   const pending = (await pool.query('SELECT organization_id FROM billing_checkout_intents WHERE organization_id=$1', [workspace.id])).rows.length > 0;
   const configuration = paddleSelected() ? paddleConfiguration() : stripeBillingConfiguration();
   const paddlePending = paddleSelected() && (await pool.query("SELECT id FROM paddle_checkout_intents WHERE organization_id=$1 AND environment=$2 AND status='pending' LIMIT 1",[workspace.id,paddleConfiguration().environment])).rows.length > 0;
-  return { workspace, members: members.rows, teams: teams.rows.map(team => ({ ...team, member_ids: teamMembers.rows.filter(m => m.team_id === team.id).map(m => m.user_id) })), invitations: invitations.rows, events: events.rows, plans: offers, allow_public_sharing: Boolean(settings.rows[0]?.allow_public_sharing), billingReady: configuration.ready && (!subscription.provider_mode || subscription.provider_mode === (paddleSelected() ? paddleConfiguration().binding : configuration.mode)), isAdmin: admin,
+  return { currentUserId, workspace, members: members.rows, teams: teams.rows.map(team => ({ ...team, member_ids: teamMembers.rows.filter(m => m.team_id === team.id).map(m => m.user_id) })), invitations: invitations.rows, events: events.rows, plans: offers, allow_public_sharing: Boolean(settings.rows[0]?.allow_public_sharing), billingReady: configuration.ready && (!subscription.provider_mode || subscription.provider_mode === (paddleSelected() ? paddleConfiguration().binding : configuration.mode)), isAdmin: admin,
     billing: { mode: configuration.mode, hasCustomer: Boolean(subscription.provider_customer_id), hasSubscription: Boolean(subscription.provider_subscription_id), checkoutPending: paddleSelected() ? paddlePending : pending, cancelAtPeriodEnd: Boolean(subscription.cancel_at_period_end), currentPeriodEnd: subscription.current_period_end ?? null, trialEnd: subscription.trial_end ?? null } };
 }
 
@@ -66,6 +66,7 @@ export async function mutateWorkspace(req: Request, user: { id: string; email: s
       if (!target) throw new WorkspaceError('Membre introuvable.', 404);
       const role = isLeaving ? String(target.role) : String(body.role ?? target.role);
       const status = isLeaving || body.status === 'revoked' ? 'revoked' : 'active';
+      if (targetId === user.id && target.role === 'owner' && status === 'revoked') throw new WorkspaceError(translate(requestLanguage(req),'workspace.owner.cannotLeave'),403);
       if (!WORKSPACE_ROLES.includes(role as WorkspaceRole)) throw new WorkspaceError('Rôle invalide.');
       if ((target.role === 'owner' || role === 'owner') && actor.role !== 'owner') throw new WorkspaceError('Action réservée aux propriétaires.', 403);
       if (target.role === 'owner' && target.status === 'active' && (role !== 'owner' || status === 'revoked')) {

@@ -6,6 +6,7 @@ export interface WorkspacePlan { key: PlanKey; name: string; monthly_amount: num
 export interface WorkspaceMember { user_id: string; email: string; name: string; role: WorkspaceRole; status: string; joined_at: string }
 export interface WorkspaceTeam { id: string; name: string; description: string; member_ids: string[] }
 export interface WorkspaceOverview {
+  currentUserId: string;
   workspace: WorkspaceSummary; members: WorkspaceMember[]; teams: WorkspaceTeam[]; plans: WorkspacePlan[];
   invitations: { id: string; email: string; role: WorkspaceRole; expires_at: string }[];
   events: { id: string; action: string; actor_email: string; detail: string; created_at: string }[];

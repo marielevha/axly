@@ -290,7 +290,7 @@
   "EmailPreferences.email.me.about.my.teams.workspaces": "Recevoir les notifications de mes espaces Teams.",
   "EmailPreferences.email.notifications": "E-mails et notifications",
   "EmailPreferences.preferences.saved": "Préférences enregistrées.",
-  "EmailPreferences.security.emails.and.invitations.remain.available.the.notifications": "Les e-mails de sécurité et les invitations restent disponibles. Les notifications ci-dessous sont facultatives et désactivées par défaut.",
+  "EmailPreferences.security.emails.and.invitations.remain.available.the.notifications": "Les e-mails de sécurité, invitations et confirmations de vos actions restent disponibles. Les notifications d’activité sont facultatives.",
   "EmailPreferences.unable.to.update.preferences.please.retry": "Modification impossible. Réessayez.",
   "EmailVerificationBanner.confirm.your.email.address": "Confirmez votre adresse e-mail",
   "EmailVerificationBanner.link.sent": "Lien envoyé",
@@ -1737,5 +1737,11 @@
   "billing.onboarding.selected": "Offre choisie : {name}",
   "billing.onboarding.resume": "Reprendre le paiement",
   "billing.onboarding.checkStatus": "Vérifier la confirmation",
-  "billing.onboarding.unavailable": "Votre workspace est créé et votre offre est conservée. Le paiement n’a pas pu être ouvert. Vous pouvez le reprendre ci-dessous."
+  "billing.onboarding.unavailable": "Votre workspace est créé et votre offre est conservée. Le paiement n’a pas pu être ouvert. Vous pouvez le reprendre ci-dessous.",
+  "mail.workspaceCreated.title": "Votre workspace Axly est créé !",
+  "mail.workspaceCreated.intro": "Votre workspace « {name} » a bien été créé avec l’offre {plan}. Vous en êtes le propriétaire.",
+  "mail.workspaceCreated.action": "Accéder à mon workspace",
+  "mail.workspaceCreated.note": "Cet e-mail confirme uniquement la création de votre espace. Il ne constitue ni une confirmation de paiement ni une facture. Vous pouvez consulter ou reprendre l’activation de votre abonnement depuis la facturation du workspace.",
+  "mail.transactional.label": "Confirmation transactionnelle",
+  "workspace.owner.cannotLeave": "En tant que propriétaire, vous ne pouvez pas retirer votre propre accès au workspace."
 }

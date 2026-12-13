@@ -290,7 +290,7 @@
   "EmailPreferences.email.me.about.my.teams.workspaces": "Email me about my Teams workspaces.",
   "EmailPreferences.email.notifications": "Email notifications",
   "EmailPreferences.preferences.saved": "Preferences saved.",
-  "EmailPreferences.security.emails.and.invitations.remain.available.the.notifications": "Security emails and invitations remain available. The notifications below are optional and off by default.",
+  "EmailPreferences.security.emails.and.invitations.remain.available.the.notifications": "Security emails, invitations and confirmations of your actions remain available. Activity notifications are optional.",
   "EmailPreferences.unable.to.update.preferences.please.retry": "Unable to update preferences. Please retry.",
   "EmailVerificationBanner.confirm.your.email.address": "Confirm your email address",
   "EmailVerificationBanner.link.sent": "Link sent",
@@ -1737,5 +1737,11 @@
   "billing.onboarding.selected": "Selected plan: {name}",
   "billing.onboarding.resume": "Resume checkout",
   "billing.onboarding.checkStatus": "Check confirmation",
-  "billing.onboarding.unavailable": "Your workspace was created and your plan is saved. Checkout could not open. You can resume it below."
+  "billing.onboarding.unavailable": "Your workspace was created and your plan is saved. Checkout could not open. You can resume it below.",
+  "mail.workspaceCreated.title": "Your Axly workspace is ready!",
+  "mail.workspaceCreated.intro": "Your workspace “{name}” was created with the {plan} plan. You are its owner.",
+  "mail.workspaceCreated.action": "Open my workspace",
+  "mail.workspaceCreated.note": "This email only confirms that your workspace was created. It is neither a payment confirmation nor an invoice. You can check or resume subscription activation from your workspace billing page.",
+  "mail.transactional.label": "Transactional confirmation",
+  "workspace.owner.cannotLeave": "As a workspace owner, you cannot remove your own access."
 }

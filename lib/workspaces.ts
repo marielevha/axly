@@ -9,6 +9,8 @@ import { logger } from '@/lib/logger';
 import { AVAILABLE_WORKSPACE_PLANS, validPlan, type StoredPlanKey } from '@/lib/workspace-plans';
 import { paddleSelected, paddleConfiguration } from '@/lib/paddle-config';
 import { paddleSchema } from '@/lib/paddle-schema';
+import { notifyWorkspaceCreated } from '@/lib/workspace-created-mail';
+import { DEFAULT_LANG, type Lang } from '@/lib/language';
 
 export class WorkspaceError extends Error { constructor(message: string, readonly status = 400) { super(message); } }
 export { validPlan } from '@/lib/workspace-plans';
@@ -75,7 +77,7 @@ export async function plans(includeRetired = false): Promise<HistoricalWorkspace
   return rows;
 }
 export function requireWorkspaceAdmin(workspace: WorkspaceSummary): void { if (!['owner', 'admin'].includes(workspace.role)) throw new WorkspaceError('Administration du workspace requise.', 403); }
-export async function createWorkspace(user: { id: string; email: string }, input: { name: string; slug: string; plan: PlanKey; logo?: string | null; accent?: string }): Promise<WorkspaceSummary> {
+export async function createWorkspace(user: { id: string; email: string }, input: { name: string; slug: string; plan: PlanKey; logo?: string | null; accent?: string }, lang: Lang = DEFAULT_LANG): Promise<WorkspaceSummary> {
   await ensureWorkspaces();
   if (input.name.trim().length < 2 || input.name.trim().length > 80) throw new WorkspaceError('Nom de workspace : 2 à 80 caractères.');
   if (!/^[a-z0-9][a-z0-9-]{1,62}$/.test(input.slug) || ['community', 'admin', 'api', 'new', 'create'].includes(input.slug)) throw new WorkspaceError('Adresse du workspace invalide ou réservée.');
@@ -92,7 +94,9 @@ export async function createWorkspace(user: { id: string; email: string }, input
     yield auditQuery(id, user.email, 'workspace.created', input.plan);
   }
   await identityTransaction(operation());
-  return workspaceFor(input.slug, user.id);
+  const workspace = await workspaceFor(input.slug, user.id);
+  await notifyWorkspaceCreated(user,workspace,lang);
+  return workspace;
 }
 export function auditQuery(organizationId: string, actor: string, action: string, detail = ''): IdentityQuery {
   return { sql: 'INSERT INTO workspace_audit_logs (id,organization_id,actor_email,action,detail,created_at) VALUES ($1,$2,$3,$4,$5,$6)', params: [randomUUID(), organizationId, actor, action, detail, new Date().toISOString()] };

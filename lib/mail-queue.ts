@@ -24,8 +24,8 @@ async function allowed(job: Record<string, unknown>) {
     const r = await pool.query("SELECT i.id FROM organization_invitations i JOIN organizations o ON o.id=i.organization_id WHERE i.token_hash=$1 AND i.email=$2 AND i.expires_at>$3 AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND o.status='active'", [job.reference_id, job.recipient, now()]);
     if (!r.rows.length) return false;
   }
-  if (job.kind === 'notification') {
-    if (!job.user_id || !(await mailPreferences(String(job.user_id)))[job.channel as 'community' | 'teams']) return false;
+  if (job.kind === 'notification' || job.kind === 'transactional') {
+    if (!job.user_id || (job.kind === 'notification' && !(await mailPreferences(String(job.user_id)))[job.channel as 'community' | 'teams'])) return false;
     const user = await pool.query("SELECT u.id FROM internal_users u LEFT JOIN internal_user_state s ON s.user_id=u.id WHERE u.id=$1 AND u.email=$2 AND COALESCE(s.status,'active')='active'", [job.user_id, job.recipient]);
     if (!user.rows.length) return false;
     if (job.organization_id && !(await pool.query("SELECT m.user_id FROM organization_memberships m JOIN organizations o ON o.id=m.organization_id WHERE m.organization_id=$1 AND m.user_id=$2 AND m.status='active' AND o.status='active'", [job.organization_id, job.user_id])).rows.length) return false;
