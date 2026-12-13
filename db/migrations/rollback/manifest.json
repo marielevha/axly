@@ -80,6 +80,10 @@
     "0019_system_reserved_nicknames": {
       "strategy": "restore",
       "reason": "Restore the verified baseline to preserve existing custom reservations and system flags."
+    },
+    "0020_paddle_billing": {
+      "strategy": "restore",
+      "reason": "Financial records must be preserved. Recover from verified pre-deployment archive under deployment recovery protocol."
     }
   }
 }

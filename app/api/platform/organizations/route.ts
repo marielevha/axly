@@ -3,13 +3,15 @@ import { getIdentityPool } from '@/lib/db';
 import { ensureWorkspaces, plans, readWorkspaceInput, workspaceFailure, WorkspaceError, validPlan } from '@/lib/workspaces';
 import { identityTransaction, type IdentityQuery, type IdentityResult } from '@/lib/identity-transaction';
 import { stripeBillingConfiguration, validateStripePlanPrice } from '@/lib/stripe-billing';
+import { paddleSelected, paddleConfiguration } from '@/lib/paddle-config';
+import { validatePaddlePrice } from '@/lib/paddle-billing';
 async function guard(req: Request) { const user = await getAccess(req); if (user?.role !== 'Administrateur') throw new WorkspaceError('Administration globale requise.', 403); await ensureWorkspaces(); return user; }
 export async function GET(req: Request) {
   try {
     await guard(req);
     const organizations = await getIdentityPool().query(`SELECT o.id,o.name,o.slug,o.status,o.created_at,s.plan_key,s.status AS subscription_status,s.billing_interval,s.current_period_end,s.trial_end,(SELECT count(*) FROM organization_memberships m WHERE m.organization_id=o.id AND m.status='active') AS seats FROM organizations o JOIN subscriptions s ON s.organization_id=o.id ORDER BY o.created_at DESC`);
-    const configuration = stripeBillingConfiguration();
-    return Response.json({ organizations: organizations.rows, plans: await plans(), billing: { mode: configuration.mode, ready: configuration.ready, issues: configuration.issues } }, { headers: { 'cache-control': 'no-store' } });
+    const configuration = paddleSelected() ? paddleConfiguration() : stripeBillingConfiguration();
+    return Response.json({ organizations: organizations.rows, plans: await plans(), billing: { provider: paddleSelected() ? 'paddle' : 'stripe', mode: configuration.mode, ready: configuration.ready, issues: 'issues' in configuration ? configuration.issues : configuration.ready ? [] : ['Paddle configuration incomplete.'] } }, { headers: { 'cache-control': 'no-store' } });
   } catch (error) { return workspaceFailure(error); }
 }
 export async function PATCH(req: Request) {
@@ -20,6 +22,20 @@ export async function PATCH(req: Request) {
       if (typeof body.id !== 'string' || !['active','suspended'].includes(String(body.status))) throw new WorkspaceError('Statut invalide.');
       await getIdentityPool().query('UPDATE organizations SET status=$1 WHERE id=$2', [body.status, body.id]);
     } else if (body.action === 'plan') {
+      if (paddleSelected()) {
+        const offer = (await plans()).find(p => p.key === body.key);
+        if (!offer || offer.monthly_amount !== body.monthlyAmount || offer.currency !== body.currency || offer.monthly_price_id !== body.monthlyPriceId || body.yearlyPriceId !== null || body.trialDays !== offer.trial_days) throw new WorkspaceError('Configure Paddle prices and trials in Paddle and the environment settings.',409);
+        if (body.seatLimit !== null && (!Number.isInteger(body.seatLimit) || Number(body.seatLimit)<1 || Number(body.seatLimit)>1000000)) throw new WorkspaceError('Invalid seat limit.');
+        function* updateQuota(): Generator<IdentityQuery, void, IdentityResult> {
+          if (body.seatLimit !== null) {
+            const used = (yield {sql:"SELECT s.organization_id FROM subscriptions s WHERE s.plan_key=$1 AND ((SELECT count(*) FROM organization_memberships m WHERE m.organization_id=s.organization_id AND m.status='active')+(SELECT count(*) FROM organization_invitations i WHERE i.organization_id=s.organization_id AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at>$2))>$3 LIMIT 1",params:[body.key,new Date().toISOString(),body.seatLimit]}).rows.length;
+            if (used) throw new WorkspaceError('Seat limit is below the number of used or reserved seats.',409);
+          }
+          yield {sql:'UPDATE subscription_plans SET seat_limit=$1 WHERE key=$2',params:[body.seatLimit,body.key]};
+        }
+        await identityTransaction(updateQuota());
+        return Response.json({updated:true});
+      }
       if (!validPlan(body.key) || !Number.isInteger(body.monthlyAmount) || Number(body.monthlyAmount) < 1 || Number(body.monthlyAmount) > 10000000 || typeof body.currency !== 'string' || !/^[A-Z]{3}$/.test(body.currency)) throw new WorkspaceError('Tarif ou devise invalide.');
       for (const field of ['seatLimit','trialDays']) if (body[field] !== null && (!Number.isInteger(body[field]) || Number(body[field]) < 1 || Number(body[field]) > (field === 'trialDays' ? 90 : 1000000))) throw new WorkspaceError('Quota ou durée d’essai invalide.');
       for (const field of ['monthlyPriceId','yearlyPriceId']) if (body[field] !== null && (typeof body[field] !== 'string' || !/^price_[a-z0-9]+$/i.test(String(body[field])))) throw new WorkspaceError('Identifiant de tarif du prestataire invalide.');
@@ -53,7 +69,7 @@ export async function POST(req: Request) {
     const body = await readWorkspaceInput(req);
     if (body.action !== 'verify-price' || !validPlan(body.key)) throw new WorkspaceError('Offre invalide.');
     const plan = (await plans()).find(plan => plan.key === body.key)!;
-    const price = await validateStripePlanPrice(plan, 'month');
-    return Response.json({ verified: true, id: price.id, amount: price.unit_amount, currency: price.currency, mode: stripeBillingConfiguration().mode }, { headers: { 'cache-control': 'no-store' } });
+    const price = paddleSelected() ? await validatePaddlePrice(plan.key) : await validateStripePlanPrice(plan, 'month');
+    return Response.json({ verified: true, id: price.id, amount: paddleSelected() ? Number(price.unit_price.amount) : price.unit_amount, currency: paddleSelected() ? price.unit_price.currency_code : price.currency, mode: paddleSelected() ? paddleConfiguration().mode : stripeBillingConfiguration().mode }, { headers: { 'cache-control': 'no-store' } });
   } catch (error) { return workspaceFailure(error); }
 }

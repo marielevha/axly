@@ -1,0 +1,57 @@
+const assert=require('node:assert/strict'),path=require('node:path'),{createHmac}=require('node:crypto');
+process.env.DB_PROVIDER='sqlite';process.env.SQLITE_PATH=':memory:';
+Object.assign(process.env,{BILLING_PROVIDER:'paddle',PADDLE_ENVIRONMENT:'sandbox',PADDLE_API_KEY:'fixture',PADDLE_CLIENT_TOKEN:'test_fixture',PADDLE_WEBHOOK_SECRET:'fixture-secret',PADDLE_STARTER_MONTHLY_PRICE_ID:'pri_starter',PADDLE_TEAM_MONTHLY_PRICE_ID:'pri_team',NEXT_PUBLIC_APP_URL:'http://localhost:3100'});
+const {load,root}=require('./lib/load-typescript.cjs');
+const {getIdentityPool}=load(path.join(root,'lib/db.ts'));
+const ws=load(path.join(root,'lib/workspaces.ts')),billing=load(path.join(root,'lib/paddle-billing.ts'));
+let creates=0,status='active',scheduled=null,currentPrice='pri_starter';
+const txn={id:'txn_fixture',subscription_id:'sub_fixture',customer_id:'ctm_fixture',status:'completed',custom_data:{},items:[]};
+global.fetch=async(url,opts={})=>{
+ const route=new URL(url).pathname;
+ let data;
+ if(route.startsWith('/prices/')){const id=route.split('/').pop();data={id,status:'active',billing_cycle:{interval:'month',frequency:1},unit_price:{amount:id==='pri_starter'?'499':'999',currency_code:'USD'}};}
+ else if(route==='/customers')data=opts.method==='GET'?[{id:'ctm_fixture',custom_data:{axly_user_id:'owner'}}]:{id:'ctm_fixture'};
+ else if(route==='/transactions'){creates++;const body=JSON.parse(opts.body);txn.custom_data=body.custom_data;txn.items=[{price:{id:body.items[0].price_id},quantity:1}];data={id:txn.id};}
+ else if(route==='/transactions/txn_fixture')data=txn;
+ else if(route==='/subscriptions/sub_fixture')data={id:'sub_fixture',customer_id:'ctm_fixture',status,custom_data:txn.custom_data,items:[{price:{id:currentPrice},quantity:1}],current_billing_period:{ends_at:'2030-01-01T00:00:00Z'},scheduled_change:scheduled};
+ else if(route==='/customers/ctm_fixture/portal-sessions')data={urls:{general:{overview:'https://sandbox-customer-portal.paddle.com/session/test'}}};
+ else throw new Error('Unexpected request '+route);
+ return Response.json({data});
+};
+(async()=>{
+ await ws.ensureWorkspaces();const pool=getIdentityPool(),at=new Date().toISOString();
+ await pool.query('INSERT INTO internal_users(id,email,name,password_hash,role,created_at) VALUES ($1,$2,$3,$4,$5,$6)',['owner','owner@test.invalid','Owner','fixture','Contributeur',at]);
+ const w=await ws.createWorkspace({id:'owner',email:'owner@test.invalid'},{name:'Billing fixture',slug:'billing-fixture',plan:'starter'});
+ const user={id:'owner',email:'owner@test.invalid'},req=new Request('http://localhost:3100');
+ await assert.rejects(billing.openPaddleBilling(req,w,{id:'intruder',email:'x@test.invalid'},{action:'checkout',plan:'starter'}),e=>e.status===403);
+ const first=await billing.openPaddleBilling(req,w,user,{action:'checkout',plan:'starter'});
+ assert(first.url.includes('_ptxn=txn_fixture'));await billing.openPaddleBilling(req,w,user,{action:'checkout',plan:'starter'});assert.equal(creates,1);
+ assert.equal((await pool.query('SELECT status FROM subscriptions WHERE organization_id=$1',[w.id])).rows[0].status,'configuration_pending');
+ const event=(id,when='2026-12-13T10:00:00Z')=>({event_id:id,event_type:'subscription.updated',occurred_at:when,data:{id:'sub_fixture'}});
+ const originalOrg=txn.custom_data.organization_id;txn.custom_data.organization_id='other-organization';
+ await assert.rejects(billing.consumePaddleEvent(event('evt_crossorg')),e=>e.status===409);txn.custom_data.organization_id=originalOrg;
+ await pool.query("UPDATE paddle_checkout_intents SET transaction_id=NULL,status='creating'");
+ await billing.consumePaddleEvent({...event('evt_first'),event_type:'transaction.completed',data:{id:'txn_fixture'}});
+ assert.equal((await pool.query('SELECT transaction_id FROM paddle_checkout_intents')).rows[0].transaction_id,'txn_fixture');
+ await billing.consumePaddleEvent(event('evt_first'));
+ assert.equal((await pool.query('SELECT count(*) AS n FROM paddle_events')).rows[0].n,1);
+ let row=(await pool.query('SELECT * FROM subscriptions WHERE organization_id=$1',[w.id])).rows[0];assert.equal(row.status,'active');assert.equal(row.provider_mode,'paddle:sandbox');
+ scheduled={action:'cancel'};await billing.consumePaddleEvent(event('evt_scheduled','2026-12-13T11:00:00Z'));
+ row=(await pool.query('SELECT * FROM subscriptions WHERE organization_id=$1',[w.id])).rows[0];assert.equal(row.status,'active');assert.equal(row.cancel_at_period_end,1);
+ currentPrice='pri_team';await billing.consumePaddleEvent(event('evt_upgrade','2026-12-13T12:00:00Z'));assert.equal((await pool.query('SELECT plan_key FROM subscriptions WHERE organization_id=$1',[w.id])).rows[0].plan_key,'team');
+ status='past_due';await billing.consumePaddleEvent(event('evt_old','2026-12-13T09:00:00Z'));assert.equal((await pool.query('SELECT status FROM subscriptions WHERE organization_id=$1',[w.id])).rows[0].status,'active');
+ await billing.consumePaddleEvent(event('evt_overdue','2026-12-13T13:00:00Z'));assert.equal((await pool.query('SELECT status FROM subscriptions WHERE organization_id=$1',[w.id])).rows[0].status,'past_due');
+ status='canceled';await billing.consumePaddleEvent(event('evt_cancel','2026-12-13T14:00:00Z'));assert.equal((await pool.query('SELECT status FROM subscriptions WHERE organization_id=$1',[w.id])).rows[0].status,'canceled');
+ assert((await billing.openPaddleBilling(req,w,user,{action:'portal'})).url.startsWith('https://sandbox-customer-portal.paddle.com/'));
+ await pool.query('INSERT INTO internal_users(id,email,name,password_hash,role,created_at) VALUES ($1,$2,$3,$4,$5,$6)',['other','other@test.invalid','Other','fixture','Contributeur',at]);
+ const other=await ws.createWorkspace({id:'other',email:'other@test.invalid'},{name:'Other workspace',slug:'other-billing',plan:'starter'});
+ await pool.query('UPDATE subscriptions SET provider_customer_id=$1,provider_mode=$2 WHERE organization_id=$3',['ctm_fixture','paddle:sandbox',other.id]);
+ await assert.rejects(billing.openPaddleBilling(req,w,user,{action:'portal'}),e=>e.status===403);
+ await pool.query("UPDATE subscriptions SET provider_mode='test',provider_customer_id='cus_stripe' WHERE organization_id=$1",[w.id]);
+ await assert.rejects(billing.openPaddleBilling(req,w,user,{action:'portal'}),e=>e.status===409);
+ const raw=JSON.stringify({...event('evt_signature'),event_type:'axly.test'}),ts=String(Math.floor(Date.now()/1000)),sig=createHmac('sha256','fixture-secret').update(ts+':'+raw).digest('hex');
+ await billing.paddleClient().webhooks.unmarshal(raw,'fixture-secret',`ts=${ts};h1=${sig}`);
+ await assert.rejects(billing.paddleClient().webhooks.unmarshal(raw+' ','fixture-secret',`ts=${ts};h1=${sig}`));
+ console.log('PASS Paddle: owner access, one checkout, webhook-only activation, duplicate/stale events, scheduled cancellation, plan upgrade, past_due, cancellation, portal binding and SDK signature tamper rejection.');
+ await pool.end();
+})().catch(e=>{console.error(e);process.exitCode=1;});

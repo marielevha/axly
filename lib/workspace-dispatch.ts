@@ -4,6 +4,7 @@ import { getIdentityPool, getDatabasePool } from '@/lib/db';
 import { workspacePool } from '@/lib/workspace-pools';
 import { inWorkspace } from '@/lib/workspace-context';
 import { scopedRoutes } from '@/lib/workspace-route-map';
+import { canExportWorkspaceCsv } from '@/lib/workspace-plans';
 
 export async function dispatchWorkspace(req: Request, slug: string, path: string[]): Promise<Response> {
   try {
@@ -11,11 +12,11 @@ export async function dispatchWorkspace(req: Request, slug: string, path: string
     if (!['GET','HEAD'].includes(req.method) && !isSameOrigin(req)) throw new WorkspaceError('Origine refusée.', 403);
     if (workspace.role === 'viewer' && !['GET','HEAD'].includes(req.method)) throw new WorkspaceError('Le rôle Viewer est limité à la consultation.', 403);
     if (!['GET','HEAD'].includes(req.method)) await requireAvailableSeats(workspace.id);
-    const commercialAccess = ['active','trialing'].includes(workspace.subscription_status) || (workspace.subscription_status === 'configuration_pending' && process.env.NODE_ENV !== 'production');
+    const commercialAccess = ['active','trialing'].includes(workspace.subscription_status) || (!paddleSelected() && workspace.subscription_status === 'configuration_pending' && process.env.NODE_ENV !== 'production');
     if (!commercialAccess && !['GET','HEAD'].includes(req.method)) throw new WorkspaceError('Activez un abonnement Teams pour publier dans ce workspace.', 402);
-    if (workspace.plan_key === 'starter' && ['studio','analytics','collections'].includes(path[0])) throw new WorkspaceError('Cette fonctionnalité nécessite une offre Team ou Business.', 402);
+    if (workspace.plan_key === 'starter' && ['studio','analytics','collections'].includes(path[0])) throw new WorkspaceError('Cette fonctionnalité nécessite une offre Team.', 402);
     if (path[0] === 'studio' && !['owner','admin'].includes(workspace.role)) throw new WorkspaceError('Le Badge Studio privé est réservé aux administrateurs du workspace.', 403);
-    if (new URL(req.url).searchParams.get('format') === 'csv' && workspace.plan_key !== 'business') throw new WorkspaceError('Les exports nécessitent l’offre Business.', 402);
+    if (new URL(req.url).searchParams.get('format') === 'csv' && !canExportWorkspaceCsv(workspace.plan_key)) throw new WorkspaceError('Les exports nécessitent l’offre Team.', 402);
     const route = scopedRoutes.find(route => route.parts.length === path.length && route.parts.every((part, index) => part.startsWith(':') || part === path[index]));
     if (!route) throw new WorkspaceError('Ressource introuvable.', 404);
     const params = Object.fromEntries(route.parts.flatMap((part, index) => part.startsWith(':') ? [[part.slice(1), path[index]]] : []));
@@ -38,7 +39,7 @@ export async function dispatchWorkspace(req: Request, slug: string, path: string
       if (['POST','PATCH','PUT'].includes(req.method)) {
         try { const value: unknown = await req.clone().json(); if (value && typeof value === 'object' && !Array.isArray(value)) body = value as Record<string, unknown>; } catch { /* Existing handlers validate malformed bodies. */ }
       }
-      if (path[0] === 'trash' && body?.kind === 'collection' && workspace.plan_key === 'starter') throw new WorkspaceError('Cette fonctionnalité nécessite une offre Team ou Business.', 402);
+      if (path[0] === 'trash' && body?.kind === 'collection' && workspace.plan_key === 'starter') throw new WorkspaceError('Cette fonctionnalité nécessite une offre Team.', 402);
       const targetTeam = body?.accessTeamId;
       if (targetTeam && (typeof targetTeam !== 'string' || !teamIds.includes(targetTeam))) throw new WorkspaceError('Vous devez appartenir à l’équipe sélectionnée.', 403);
       if (body && resourceId && path[0] === 'prompts' && Object.prototype.hasOwnProperty.call(body, 'accessTeamId')) {
@@ -75,3 +76,4 @@ export async function dispatchWorkspace(req: Request, slug: string, path: string
     });
   } catch (error) { return workspaceFailure(error); }
 }
+import { paddleSelected } from '@/lib/paddle-config';

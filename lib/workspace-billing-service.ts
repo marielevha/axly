@@ -4,8 +4,11 @@ import { identityTransaction, type IdentityQuery, type IdentityResult } from '@/
 import { ensureWorkspaces, plans, auditQuery, WorkspaceError } from '@/lib/workspaces';
 import { stripeBillingConfiguration, stripeBillingRequest as stripe, validateStripePlanPrice, assertStripeObjectMode, stripeHostedUrl } from '@/lib/stripe-billing';
 import type { WorkspaceSummary } from '@/lib/workspace-types';
+import { paddleSelected } from '@/lib/paddle-config';
+import { openPaddleBilling } from '@/lib/paddle-billing';
 
 function assertMode(row: Record<string, any>) {
+  if (row.provider_customer_id && !String(row.provider_customer_id).startsWith('cus_')) throw new WorkspaceError('This workspace uses another payment provider.',409);
   if (row.provider_mode && row.provider_mode !== stripeBillingConfiguration().mode) throw new WorkspaceError('Ce workspace possède un paiement dans un autre mode Stripe. Utilisez un environnement distinct pour les tests et la production.', 409);
 }
 function* ownerGuard(organizationId: string, userId: string): Generator<IdentityQuery, void, IdentityResult> {
@@ -13,6 +16,7 @@ function* ownerGuard(organizationId: string, userId: string): Generator<Identity
   if (member?.role !== 'owner') throw new WorkspaceError('Accès facturation réservé aux propriétaires actifs du workspace.', 403);
 }
 export async function openBilling(_req: Request, workspace: WorkspaceSummary, user: { id: string; email: string }, body: Record<string, unknown>) {
+  if (paddleSelected()) return openPaddleBilling(_req, workspace, user, body);
   await ensureWorkspaces();
   if (workspace.role !== 'owner') throw new WorkspaceError('La facturation est réservée aux propriétaires.', 403);
   const configuration = stripeBillingConfiguration();
@@ -145,7 +149,7 @@ export async function consumeStripeEvent(event: Record<string, any>): Promise<vo
   if ((await pool.query('SELECT subscription_id FROM billing_retired_subscriptions WHERE provider_mode=$1 AND subscription_id=$2', [mode, subscription.id])).rows.length) return;
   if (local.provider_subscription_id && local.provider_subscription_id !== subscription.id) return;
   const item = subscription.items?.data?.[0];
-  const offer = (await plans()).find(plan => plan.monthly_price_id === item?.price?.id || plan.yearly_price_id === item?.price?.id);
+  const offer = (await plans(true)).find(plan => plan.monthly_price_id === item?.price?.id || plan.yearly_price_id === item?.price?.id);
   if (!offer || subscription.items.data.length !== 1 || item.quantity !== 1 || !['month', 'year'].includes(item.price.recurring?.interval) || item.price.recurring.interval_count !== 1 || item.price.recurring.usage_type !== 'licensed' || item.price.billing_scheme !== 'per_unit' || item.price.transform_quantity || item.price.id !== (item.price.recurring.interval === 'month' ? offer.monthly_price_id : offer.yearly_price_id) || String(item.price.currency).toUpperCase() !== offer.currency || (item.price.recurring.interval === 'month' && item.price.unit_amount !== offer.monthly_amount)) throw new WorkspaceError('L’abonnement Stripe ne correspond pas à une offre autorisée.', 409);
   if (!local.provider_subscription_id) {
     const intent = (await pool.query('SELECT * FROM billing_checkout_intents WHERE organization_id=$1', [organizationId])).rows[0];

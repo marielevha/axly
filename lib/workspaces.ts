@@ -6,8 +6,12 @@ import { getSessionFromRequest } from '@/lib/auth/session';
 import { identityTransaction, type IdentityQuery, type IdentityResult } from '@/lib/identity-transaction';
 import type { WorkspaceSummary, WorkspacePlan, PlanKey } from '@/lib/workspace-types';
 import { logger } from '@/lib/logger';
+import { AVAILABLE_WORKSPACE_PLANS, validPlan, type StoredPlanKey } from '@/lib/workspace-plans';
+import { paddleSelected, paddleConfiguration } from '@/lib/paddle-config';
+import { paddleSchema } from '@/lib/paddle-schema';
 
 export class WorkspaceError extends Error { constructor(message: string, readonly status = 400) { super(message); } }
+export { validPlan } from '@/lib/workspace-plans';
 let ready: Promise<void> | undefined;
 export async function ensureWorkspaces(): Promise<void> {
   await ensureInternalAuth();
@@ -33,7 +37,8 @@ export async function ensureWorkspaces(): Promise<void> {
     CREATE INDEX IF NOT EXISTS organization_memberships_user_idx ON organization_memberships(user_id,status);
     CREATE INDEX IF NOT EXISTS workspace_audit_org_idx ON workspace_audit_logs(organization_id,created_at);
   `).then(async () => {
-    for (const [key, name, amount] of [['starter', 'Starter', 499], ['team', 'Team', 999], ['business', 'Business', 1499]] as const) {
+    await getIdentityPool().query(paddleSchema);
+    for (const { key, name, monthlyAmount: amount } of AVAILABLE_WORKSPACE_PLANS) {
       await getIdentityPool().query('INSERT INTO subscription_plans (key,name,monthly_amount,currency) VALUES ($1,$2,$3,$4) ON CONFLICT(key) DO NOTHING', [key, name, amount, 'USD']);
     }
   }).catch(error => { ready = undefined; throw error; });
@@ -57,9 +62,19 @@ export async function workspaceFor(slug: string, userId: string): Promise<Worksp
   if (workspace.status !== 'active') throw new WorkspaceError('Ce workspace est suspendu.', 403);
   return workspace;
 }
-export async function plans(): Promise<WorkspacePlan[]> { await ensureWorkspaces(); return (await getIdentityPool().query('SELECT * FROM subscription_plans ORDER BY monthly_amount')).rows; }
+type HistoricalWorkspacePlan = Omit<WorkspacePlan, 'key'> & { key: StoredPlanKey };
+export async function plans(includeRetired: true): Promise<HistoricalWorkspacePlan[]>;
+export async function plans(includeRetired?: false): Promise<WorkspacePlan[]>;
+export async function plans(includeRetired = false): Promise<HistoricalWorkspacePlan[]> {
+  await ensureWorkspaces();
+  const rows = (await getIdentityPool().query(includeRetired ? "SELECT * FROM subscription_plans WHERE key IN ('starter','team','business') ORDER BY monthly_amount" : "SELECT * FROM subscription_plans WHERE key IN ('starter','team') ORDER BY monthly_amount")).rows;
+  if (paddleSelected() && !includeRetired) {
+    const prices = paddleConfiguration().prices;
+    return rows.map(row => ({...row, monthly_price_id: prices[row.key as keyof typeof prices] || null, yearly_price_id: null}));
+  }
+  return rows;
+}
 export function requireWorkspaceAdmin(workspace: WorkspaceSummary): void { if (!['owner', 'admin'].includes(workspace.role)) throw new WorkspaceError('Administration du workspace requise.', 403); }
-export const validPlan = (key: unknown): key is PlanKey => ['starter', 'team', 'business'].includes(String(key));
 export async function createWorkspace(user: { id: string; email: string }, input: { name: string; slug: string; plan: PlanKey; logo?: string | null; accent?: string }): Promise<WorkspaceSummary> {
   await ensureWorkspaces();
   if (input.name.trim().length < 2 || input.name.trim().length > 80) throw new WorkspaceError('Nom de workspace : 2 à 80 caractères.');

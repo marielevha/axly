@@ -15,7 +15,7 @@ import type { WorkspaceSummary } from '@/lib/workspace-types';
 export async function transferContext(slug: string, user: { id: string; email: string }, readOnly = false) {
   const workspace = await workspaceFor(slug, user.id);
   if (!readOnly && workspace.role === 'viewer') throw new WorkspaceError('Le rôle Viewer ne permet pas de publier.', 403);
-  if (!readOnly && !['active','trialing'].includes(workspace.subscription_status) && !(workspace.subscription_status === 'configuration_pending' && process.env.NODE_ENV !== 'production')) throw new WorkspaceError('Abonnement Teams inactif.', 402);
+  if (!readOnly && !['active','trialing'].includes(workspace.subscription_status) && !(!paddleSelected() && workspace.subscription_status === 'configuration_pending' && process.env.NODE_ENV !== 'production')) throw new WorkspaceError('Abonnement Teams inactif.', 402);
   if (!readOnly) await requireAvailableSeats(workspace.id);
   const teams = await getIdentityPool().query('SELECT team_id FROM team_memberships WHERE organization_id=$1 AND user_id=$2', [workspace.id, user.id]);
   return { workspace, context: { id: workspace.id, slug, name: workspace.name, role: workspace.role, userId: user.id, email: user.email, pool: await workspacePool(workspace.id), teamIds: teams.rows.map(row => String(row.team_id)) } };
@@ -50,7 +50,7 @@ export async function importCommunityPrompt(slug: string, user: { id: string; em
       const previous = (yield { sql: 'SELECT prompt_id FROM prompt_provenance WHERE source_prompt_id=$1 AND imported_by=$2', params: [original.id, user.email] }).rows[0];
       const targetId = previous ? String(previous.prompt_id) : id;
       if (body.collectionId) {
-        if (workspace.plan_key === 'starter') throw new WorkspaceError('Les collections partagées nécessitent Team ou Business.', 402);
+        if (workspace.plan_key === 'starter') throw new WorkspaceError('Les collections partagées nécessitent Team.', 402);
         const target = (yield { sql: 'SELECT owner_email FROM (SELECT * FROM collections WHERE deleted_at IS NULL) collections WHERE id=$1', params: [body.collectionId] }).rows[0];
         if (!target || target.owner_email !== user.email) throw new WorkspaceError('Collection inaccessible.', 404);
       }
@@ -97,3 +97,4 @@ export async function publishWorkspacePrompt(slug: string, user: { id: string; e
     return identityTransaction(operation());
   });
 }
+import { paddleSelected } from '@/lib/paddle-config';

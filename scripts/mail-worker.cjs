@@ -6,6 +6,9 @@ require('@next/env').loadEnvConfig(root, process.env.NODE_ENV === 'development',
 const { processMailQueue } = load(path.join(root, 'lib/mail-queue.ts'));
 const { getIdentityPool } = load(path.join(root, 'lib/db.ts'));
 const { ensureMailSchema } = load(path.join(root, 'lib/mail-schema.ts'));
+// The existing deployment-managed worker also retries durable Paddle deliveries.
+const paddleEnabled = Boolean(process.env.PADDLE_WEBHOOK_SECRET && process.env.PADDLE_ENVIRONMENT);
+const processPaddleInbox = paddleEnabled ? load(path.join(root, 'lib/paddle-billing.ts')).processPaddleInbox : null;
 // Structured logs (journald). Falls back to silence if the logger cannot be loaded.
 const silent = { info() {}, warn() {}, error() {} };
 const logger = load(path.join(root, 'lib/logger.ts')).logger || silent;
@@ -48,6 +51,10 @@ const once = process.argv.includes('--once');
     }
     if (paused && !once) logger.info('mail.worker_resumed');
     paused = false;
+    if (processPaddleInbox) {
+      try { await processPaddleInbox(5); }
+      catch (error) { logger.error('billing.paddle_worker_failed', { error }); if (once) process.exitCode = 1; }
+    }
     try {
       const result = await processMailQueue(once ? 10 : 5);
       reportRecovery();

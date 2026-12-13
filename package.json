@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
+    "test:workspace-plans": "node scripts/check-workspace-plans.cjs",
     "nicknames:seed": "node scripts/seed-reserved-nicknames.cjs",
     "test:reserved-nicknames:seed": "node scripts/check-reserved-nickname-seed.cjs",
     "test:reserved-nicknames": "node scripts/check-reserved-nicknames.cjs",
@@ -40,9 +41,14 @@
     "test:mcp": "node scripts/check-mcp.cjs",
     "test:localization": "node scripts/check-localization.cjs",
     "test:mcp:oauth": "node scripts/check-postgres.cjs --mcp-only",
-    "test:db-recovery": "node scripts/check-db-recovery.cjs"
+    "test:db-recovery": "node scripts/check-db-recovery.cjs",
+    "billing:paddle:worker": "node scripts/paddle-worker.cjs",
+    "test:paddle": "node scripts/check-paddle.cjs",
+    "billing:paddle:check": "node scripts/paddle-setup.cjs"
   },
   "dependencies": {
+    "@paddle/paddle-js": "^1.6.6",
+    "@paddle/paddle-node-sdk": "^3.13.0",
     "autoprefixer": "^10.4.20",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

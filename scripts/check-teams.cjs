@@ -22,7 +22,7 @@ async function main() {
   assert.equal(meBefore.role, 'Contributeur');
   const communityBefore = expect(await request('/api/prompts'), 200).prompts.map(prompt => prompt.id).sort();
   const a = expect(await request('/api/workspaces', { cookie: owner.cookie, body: { name: 'Company A', slug: 'company-a-' + Date.now(), plan: 'team' } }), 201).workspace;
-  const b = expect(await request('/api/workspaces', { cookie: owner.cookie, body: { name: 'Company B', slug: 'company-b-' + Date.now(), plan: 'business' } }), 201).workspace;
+  const b = expect(await request('/api/workspaces', { cookie: owner.cookie, body: { name: 'Company B', slug: 'company-b-' + Date.now(), plan: 'team' } }), 201).workspace;
   const root = `/api/w/${a.slug}`, second = `/api/w/${b.slug}`;
   async function invite(workspace, person, role = 'contributor') {
     const invitation = expect(await request(`/api/workspaces/${workspace.slug}`, { cookie: owner.cookie, body: { action: 'invite', email: person.email, role } }), 200);

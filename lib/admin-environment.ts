@@ -23,6 +23,13 @@ export function environmentSummary(env: Record<string, string | undefined> = pro
     ['mail', 'AXLY_MAIL_URL', 'secret', ''],
     ['mail', 'AXLY_MAIL_TOKEN', 'secret', ''],
     ['billing', 'STRIPE_BILLING_MODE', 'mode', 'test'],
+    ['billing', 'BILLING_PROVIDER', 'mode', 'stripe'],
+    ['billing', 'PADDLE_ENVIRONMENT', 'mode', ''],
+    ['billing', 'PADDLE_API_KEY', 'secret', ''],
+    ['billing', 'PADDLE_CLIENT_TOKEN', 'secret', ''],
+    ['billing', 'PADDLE_WEBHOOK_SECRET', 'secret', ''],
+    ['billing', 'PADDLE_STARTER_MONTHLY_PRICE_ID', 'secret', ''],
+    ['billing', 'PADDLE_TEAM_MONTHLY_PRICE_ID', 'secret', ''],
     ['billing', 'STRIPE_SECRET_KEY', 'secret', ''],
     ['billing', 'STRIPE_WEBHOOK_SECRET', 'secret', ''],
     ['support', 'SUPPORT_MERCHANT_COUNTRY', 'country', ''],
@@ -40,7 +47,7 @@ export function environmentSummary(env: Record<string, string | undefined> = pro
     const raw = env[name] || fallback;
     let value: string | null = null;
     if (type === 'boolean') value = raw === 'true' ? 'true' : 'false';
-    if (type === 'mode' && /^(development|production|test|sandbox|live|resend|http|disabled|sqlite|postgres)$/.test(raw)) value = raw;
+    if (type === 'mode' && /^(development|production|test|sandbox|live|resend|http|disabled|sqlite|postgres|stripe|paddle)$/.test(raw)) value = raw;
     if (type === 'host' && /^(127\.0\.0\.1|0\.0\.0\.0|localhost|::1)$/.test(raw)) value = raw;
     if (type === 'country' && /^[A-Z]{2}$/.test(raw)) value = raw;
     if (type === 'address' && raw.length <= 320 && !/[\r\n]/.test(raw) && /^[^<>]*<?[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>?$/.test(raw)) value = raw;
@@ -50,7 +57,7 @@ export function environmentSummary(env: Record<string, string | undefined> = pro
         if (['http:', 'https:'].includes(url.protocol) && !url.username && !url.password && !url.search && !url.hash) value = url.origin;
       } catch { /* Invalid values are never echoed. */ }
     }
-    const options: Record<string, string[]> = { NODE_ENV: ['development', 'production', 'test'], DB_PROVIDER: ['postgres', 'sqlite'], AXLY_MAIL_PROVIDER: ['resend', 'http', 'disabled'], STRIPE_BILLING_MODE: ['test', 'live'], SUPPORT_PAYPAL_MODE: ['sandbox', 'live'], AXLY_BIND_HOST: ['127.0.0.1', '0.0.0.0', 'localhost', '::1'] };
+    const options: Record<string, string[]> = { BILLING_PROVIDER: ['stripe', 'paddle'], PADDLE_ENVIRONMENT: ['sandbox', 'production'], NODE_ENV: ['development', 'production', 'test'], DB_PROVIDER: ['postgres', 'sqlite'], AXLY_MAIL_PROVIDER: ['resend', 'http', 'disabled'], STRIPE_BILLING_MODE: ['test', 'live'], SUPPORT_PAYPAL_MODE: ['sandbox', 'live'], AXLY_BIND_HOST: ['127.0.0.1', '0.0.0.0', 'localhost', '::1'] };
     return { group, name, secret: type === 'secret', configured, value, defaulted: !configured && Boolean(fallback),
       editable: !['NODE_ENV', 'AXLY_MAIL_ENCRYPTION_KEY'].includes(name), type, options: type === 'boolean' ? ['true', 'false'] : options[name] ?? null };
   });

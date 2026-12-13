@@ -141,6 +141,13 @@
       "when": 1797000000011,
       "tag": "0019_system_reserved_nicknames",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797000000012,
+      "tag": "0020_paddle_billing",
+      "breakpoints": true
     }
   ]
 }
