@@ -15,8 +15,12 @@ export function PaddleCheckout() {
       if (!response.ok) throw new Error('Paddle configuration unavailable.');
       const config = await response.json();
       if (!config.ready) throw new Error('Paddle is not ready.');
+      const returnUrl = new URL('/api/billing/paddle/return',window.location.origin);
+      returnUrl.searchParams.set('transaction_id',id!);
+      let completed = false;
       const paddle = await initializePaddle({environment:config.environment,token:config.token,eventCallback:event => {
-        if (event.name === 'checkout.completed') setComplete(true);
+        if (event.name === 'checkout.completed') {completed=true;setComplete(true);}
+        if (event.name === 'checkout.closed' && !completed && !disposed) {returnUrl.searchParams.set('outcome','canceled');window.location.assign(returnUrl.toString());}
       }});
       if (!paddle) throw new Error('Paddle failed to initialize.');
       const successUrl = new URL('/api/billing/paddle/return',window.location.origin);

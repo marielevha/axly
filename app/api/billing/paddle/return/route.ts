@@ -9,6 +9,7 @@ export async function GET(req: Request) {
     if (!row) throw new WorkspaceError('Checkout not found.',404);
     const workspace = await workspaceFor(row.slug,user.id);
     if (workspace.role !== 'owner') throw new WorkspaceError('Only the workspace owner can manage billing.',403);
-    return Response.redirect(new URL(`/w/${workspace.slug}/billing?checkout=complete`,paddleConfiguration().appUrl));
+    const outcome = new URL(req.url).searchParams.get('outcome') === 'canceled' ? 'canceled' : 'complete';
+    return Response.redirect(new URL(`/w/${workspace.slug}/billing?checkout=${outcome}`,paddleConfiguration().appUrl));
   } catch(error) { return workspaceFailure(error); }
 }

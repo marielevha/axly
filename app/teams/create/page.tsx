@@ -10,6 +10,7 @@ import type { PlanKey, WorkspacePlan, WorkspaceSummary } from '@/lib/workspace-t
 import { PaddlePrice } from '@/components/axly/PaddlePrice';
 import { WorkspacePlanFeatures } from '@/components/axly/WorkspacePlanFeatures';
 import { useI18n } from '@/lib/i18n';
+import { createWorkspaceAndOpenCheckout } from '@/lib/workspace-onboarding';
 export default function CreateTeamPage() {
   return <><CreateTeamForm /></>;
 }
@@ -23,7 +24,13 @@ function CreateTeamForm() {
     event.preventDefault(); setError('');
     if (step < 2) { setStep(step + 1); return; }
     setBusy(true);
-    try { const result = await apiSend<{ workspace: WorkspaceSummary }>('/api/workspaces', 'POST', { name, slug, accent, logo, plan }); window.location.assign(`/w/${result.workspace.slug}/billing?created=1`); }
+    try {
+      const url = await createWorkspaceAndOpenCheckout(
+        () => apiSend<{workspace: WorkspaceSummary}>('/api/workspaces','POST',{name,slug,accent,logo,plan}),
+        workspace => apiSend<{url?: string}>(`/api/workspaces/${workspace.slug}/billing`,'POST',{action:'checkout',plan:workspace.plan_key,interval:'month'}),
+      );
+      window.location.assign(url);
+    }
     catch (e) { setError(e instanceof Error ? e.message : translate(lang, "app.teams.create.page.unable.to.create")); setBusy(false); }
   }
   return <main className={`min-h-screen bg-page px-4 font-body text-ink ${step === 2 ? "py-4 md:py-5" : "py-8"}`}><div className={`mx-auto ${step === 2 ? "max-w-6xl" : "max-w-5xl"}`}><a href="/" aria-label={translate(lang, "app.teams.create.page.back.to.community")}><AxlyLogo /></a><div className={step === 2 ? "mt-5 grid items-start gap-5" : "mt-12 grid items-start gap-10 lg:grid-cols-[.8fr_1.2fr]"}><div className={step === 2 ? "hidden" : undefined}><span className="text-xs font-bold uppercase tracking-widest text-brand">Axly Teams</span><h1 className={`mt-3 font-display font-bold tracking-tight ${step === 2 ? "text-2xl" : "text-4xl"}`}>{translate(lang, "app.teams.create.page.a.new.space")}{step === 2 ? " " : <br />}{translate(lang, "app.teams.create.page.the.same.spark")}</h1><p className={step === 2 ? "hidden" : "mt-5 text-sm leading-7 text-subtle"}>{translate(lang, "app.teams.create.page.your.professional.library.colleagues.and.ideas.in.a")}</p><div className={`${step === 2 ? "mt-2" : "mt-6"} flex items-center gap-2 text-xs text-subtle`}><LockKeyhole size={16} />{translate(lang, "app.teams.create.page.no.professional.content.is.published.automatically")}</div>{step !== 2 && <AxlyMascot size={150} variant="wave" className="mt-8" />}</div>
