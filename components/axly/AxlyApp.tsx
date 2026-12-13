@@ -229,6 +229,7 @@ function HomeInner() {
   const meApi = useApi<Me>("/api/me");
   const notifApi = useApi<{ notifications: Notification[] }>("/api/notifications");
   const me = meApi.data;
+  const identityResolved = me !== null;
   const signedIn = Boolean(me?.authenticated);
   useEffect(() => {
     if (routed && !meApi.loading && !meApi.error && !signedIn && !openPromptId && isPersonalView(view)) {
@@ -391,6 +392,7 @@ function HomeInner() {
           <button className="cursor-pointer" onClick={() => navigate("dashboard")} aria-label={t("AxlyApp.axly.home")}>
             <AxlyLogo />
           </button>
+          {!identityResolved ? <NavigationPlaceholder error={Boolean(meApi.error)} /> : <>
           {!communityOnly && <WorkspaceSwitcher />}
 
           <AdaptiveNavigation items={navList.map(item => ({ key: item.key, label: (lang === "fr" ? item.fr : item.en), icon: item.icon }))} activeKey={openPromptId ? null : view} onNavigate={navigate} />
@@ -550,6 +552,7 @@ function HomeInner() {
               </Button>
             )}
           </div>
+          </>}
         </div>
       </header>
 
@@ -673,6 +676,7 @@ function HomeInner() {
       {/* ---------------- MOBILE DOCK ---------------- */}
       <div className="axly-dock fixed inset-x-0 bottom-0 z-30 border-t border-line bg-panel/95 backdrop-blur-sm lg:hidden">
         <div className="mx-auto flex max-w-6xl px-2">
+          {!identityResolved ? <NavigationPlaceholder dock error={Boolean(meApi.error)} /> :
           <AdaptiveNavigation
             variant="dock"
             mobileIconsOnly={signedIn}
@@ -683,6 +687,7 @@ function HomeInner() {
             activeKey={openPromptId ? null : view}
             onNavigate={navigate}
           />
+          }
         </div>
       </div>
 
@@ -738,6 +743,17 @@ function HomeInner() {
       />
     </div>
   );
+}
+
+function NavigationPlaceholder({ dock = false, error = false }: { dock?: boolean; error?: boolean }) {
+  const { t } = useI18n();
+  return <div role="status" aria-label={t(error ? 'errors.unavailable' : 'common.loading')} data-navigation-pending className={cn('flex min-w-0 flex-1 items-center', dock ? 'justify-around gap-2 py-3' : 'gap-3', !error && 'motion-safe:animate-pulse')}>
+    {dock ? Array.from({ length: 5 }, (_, index) => <span key={index} aria-hidden="true" className="h-8 w-8 rounded-xl bg-raised" />) : <>
+      <span aria-hidden="true" className="hidden h-9 flex-1 rounded-full bg-raised lg:block" />
+      <span aria-hidden="true" className="ml-auto h-8 w-20 rounded-full bg-raised" />
+      <span aria-hidden="true" className="h-8 w-8 rounded-full bg-raised" />
+    </>}
+  </div>;
 }
 
 // ---------------------------------------------------------------------------
