@@ -1,0 +1,41 @@
+'use client';
+
+import { ArrowUpRight, Coffee, Globe2, Sparkles } from 'lucide-react';
+import { AxlyLogo } from '@/components/axly/AxlyMascot';
+import { useAppFeatures } from '@/components/axly/AppFeatures';
+import { useI18n } from '@/lib/i18n';
+
+export function AppFooter({signedIn}: {signedIn?: boolean}) {
+  const {t} = useI18n();
+  const {communityOnly,supportEnabled} = useAppFeatures();
+  const linkClass = 'w-fit rounded text-sm text-subtle transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4 focus-visible:ring-offset-panel';
+  return <footer className="mt-8 border-t border-line bg-panel pb-24 lg:pb-0">
+    <div className="mx-auto w-full max-w-[1280px] px-5 py-9 md:px-7 md:py-12">
+      <div className="grid gap-9 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr] lg:gap-14">
+        <div className="max-w-sm">
+          <a href="/" className="inline-flex rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand" aria-label={t('footer.home')}><AxlyLogo /></a>
+          <p className="mt-4 text-sm leading-7 text-subtle">{t('footer.description')}</p>
+          <span className="mt-5 inline-flex items-center gap-2 rounded-full border border-line bg-page px-3 py-1.5 text-xs font-medium text-ink"><Globe2 size={14} className="text-brand" />{t('footer.communityFree')}</span>
+        </div>
+        <nav aria-label={t('footer.explore')} className="flex flex-col items-start gap-3">
+          <h2 className="mb-1 text-xs font-bold uppercase tracking-wider text-ink">{t('footer.explore')}</h2>
+          <a className={linkClass} href="/explore">{t('AxlyApp.explore')}</a>
+          <a className={linkClass} href="/leaderboard">{t('AxlyApp.the.podium')}</a>
+          <a className={linkClass} href="/community">{t('AxlyApp.the.club')}</a>
+          {signedIn === false && <a className={linkClass} href="/register">{t('footer.join')}</a>}
+          {signedIn === true && <a className={linkClass} href="/settings">{t('AxlyApp.account.settings')}</a>}
+        </nav>
+        <div className="flex flex-col items-start gap-3 sm:col-span-2 lg:col-span-1">
+          <h2 className="mb-1 text-xs font-bold uppercase tracking-wider text-ink">{t(communityOnly ? 'footer.yourIdeas' : 'footer.goFurther')}</h2>
+          <p className="max-w-sm text-sm leading-7 text-subtle">{t(communityOnly ? 'footer.communityDescription' : 'footer.teamsDescription')}</p>
+          <a href={communityOnly ? '/explore' : '/teams/create'} className="inline-flex items-center gap-2 rounded-xl border border-brand/25 bg-brand/10 px-4 py-2.5 text-sm font-semibold text-brand transition-colors hover:bg-brand/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"><Sparkles size={15} />{t(communityOnly ? 'footer.discover' : 'footer.createTeam')}<ArrowUpRight size={15} aria-hidden="true" /></a>
+          {supportEnabled && <a href="/support" className={`${linkClass} mt-1 inline-flex items-center gap-2`}><Coffee size={15} />{t('AxlyApp.buy.axly.a.coffee')}</a>}
+        </div>
+      </div>
+      <div className="mt-9 flex flex-col gap-3 border-t border-line pt-5 text-xs text-subtle sm:flex-row sm:items-center sm:justify-between">
+        <p>{t('footer.copyright',{year:new Date().getUTCFullYear()})}</p>
+        <p className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true" />{t('footer.signoff')}</p>
+      </div>
+    </div>
+  </footer>;
+}

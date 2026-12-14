@@ -1743,5 +1743,18 @@
   "mail.workspaceCreated.action": "Open my workspace",
   "mail.workspaceCreated.note": "This email only confirms that your workspace was created. It is neither a payment confirmation nor an invoice. You can check or resume subscription activation from your workspace billing page.",
   "mail.transactional.label": "Transactional confirmation",
-  "workspace.owner.cannotLeave": "As a workspace owner, you cannot remove your own access."
+  "workspace.owner.cannotLeave": "As a workspace owner, you cannot remove your own access.",
+  "footer.home": "Axly home",
+  "footer.description": "Great ideas. Better prompts. A place to share them, explore them, and bring them to life.",
+  "footer.communityFree": "An open, free community",
+  "footer.explore": "The community",
+  "footer.join": "Join Axly",
+  "footer.yourIdeas": "Make it yours",
+  "footer.goFurther": "Better together",
+  "footer.communityDescription": "Your next great idea might be right here. Discover what the community is creating.",
+  "footer.teamsDescription": "Bring the Axly experience to a private space for your team. Keep your work ideas in your workspace.",
+  "footer.discover": "Explore prompts",
+  "footer.createTeam": "Create my team",
+  "footer.copyright": "© {year} Axly. All rights reserved.",
+  "footer.signoff": "Ideas grow when we share them."
 }

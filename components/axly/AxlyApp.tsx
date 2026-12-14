@@ -2,6 +2,7 @@
 import { translate } from "@/lib/translations";
 
 import { AdaptiveNavigation } from "@/components/axly/AdaptiveNavigation";
+import { AppFooter } from '@/components/axly/AppFooter';
 import { DismissibleDetails } from '@/components/axly/DismissibleDetails';
 import { useDismissiblePopover } from '@/lib/use-dismissible-popover';
 import { useAppFeatures } from '@/components/axly/AppFeatures';
@@ -390,7 +391,7 @@ function HomeInner() {
   }, [pendingBadgeId, badgeById]);
 
   return (
-    <div className="min-h-screen bg-page font-body text-ink">
+    <div className="flex min-h-screen flex-col bg-page font-body text-ink">
       {/* ---------------- FLOATING HEADER ---------------- */}
       <header className="sticky top-0 z-30 border-b border-line bg-panel/95 backdrop-blur-sm">
         <div className="mx-auto flex h-14 max-w-[1280px] 2xl:max-w-[1600px] items-center gap-2 px-3 md:px-6 [&>*:not(.flex-1)]:shrink-0">
@@ -562,7 +563,7 @@ function HomeInner() {
       </header>
 
       {/* ---------------- MAIN ---------------- */}
-      <main className="mx-auto max-w-[1280px] p-4 pb-28 md:p-6 lg:pb-8 lg:p-7">
+      <main className="mx-auto w-full max-w-[1280px] flex-1 p-4 pb-6 md:p-6 lg:pb-8 lg:p-7">
         {meApi.error ? <ApiErrorNotice message={meApi.error} onRetry={() => Promise.all([meApi.reload(),categoriesApi.reload()])} /> : <>
         {signedIn && !isWorkspace && me?.emailVerified === false && <EmailVerificationBanner email={me.email} />}
         {isWorkspace && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line border-l-4 bg-panel px-4 py-3" style={{ borderLeftColor: workspace?.accent ?? '#EB6739' }}><div><p className="text-xs font-bold text-ink">{translate(lang, "components.axly.AxlyApp.axly.teams")}{" "}{workspace?.name ?? workspaceSlug}</p><p className="mt-1 text-[11px] text-subtle">{translate(lang, "components.axly.AxlyApp.private.professional.workspace.never.published.automatically.in.community")}</p></div><a href={`/w/${workspaceSlug}/members`} className="text-xs font-semibold text-brand">{translate(lang, "components.axly.AxlyApp.members.and.settings")}</a></div>}
@@ -674,9 +675,9 @@ function HomeInner() {
         ) : (
           <SettingsView me={me} theme={theme} onToggleTheme={toggleTheme} onReloadMe={meApi.reload} onOpenBadges={() => navigate("badges")} />
         )}
-        {supportEnabled && <footer className="mt-10 border-t border-line pt-5 text-center text-xs text-subtle"><a href="/support" className="font-semibold text-brand hover:underline">☕ {t("AxlyApp.buy.axly.a.coffee")}</a><p className="mt-2">{t("AxlyApp.optional.one.time.support.community.stays.free.and")}</p></footer>}
         </>}
       </main>
+      <AppFooter signedIn={identityResolved ? signedIn : undefined} />
 
       {/* ---------------- MOBILE DOCK ---------------- */}
       <div className="axly-dock fixed inset-x-0 bottom-0 z-30 border-t border-line bg-panel/95 backdrop-blur-sm lg:hidden">

@@ -1743,5 +1743,18 @@
   "mail.workspaceCreated.action": "Accéder à mon workspace",
   "mail.workspaceCreated.note": "Cet e-mail confirme uniquement la création de votre espace. Il ne constitue ni une confirmation de paiement ni une facture. Vous pouvez consulter ou reprendre l’activation de votre abonnement depuis la facturation du workspace.",
   "mail.transactional.label": "Confirmation transactionnelle",
-  "workspace.owner.cannotLeave": "En tant que propriétaire, vous ne pouvez pas retirer votre propre accès au workspace."
+  "workspace.owner.cannotLeave": "En tant que propriétaire, vous ne pouvez pas retirer votre propre accès au workspace.",
+  "footer.home": "Accueil Axly",
+  "footer.description": "De belles idées, de meilleurs prompts. Un endroit pour les partager, les explorer et leur donner vie.",
+  "footer.communityFree": "Une communauté ouverte et gratuite",
+  "footer.explore": "La communauté",
+  "footer.join": "Rejoindre Axly",
+  "footer.yourIdeas": "À vous de jouer",
+  "footer.goFurther": "Ensemble, plus loin",
+  "footer.communityDescription": "La prochaine bonne idée vous attend peut-être ici. Venez découvrir ce que la communauté imagine.",
+  "footer.teamsDescription": "Retrouvez l’univers Axly dans un espace privé pour votre équipe. Vos idées professionnelles restent chez vous.",
+  "footer.discover": "Explorer les prompts",
+  "footer.createTeam": "Créer mon équipe",
+  "footer.copyright": "© {year} Axly. Tous droits réservés.",
+  "footer.signoff": "Les idées grandissent quand on les partage."
 }
