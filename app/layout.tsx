@@ -7,6 +7,7 @@ import { communityOnlyEnabled, supportEnabled } from '@/lib/app-features';
 import { ToastViewport } from '@/components/axly/ToastViewport';
 import { cookies } from 'next/headers';
 import { LANG_COOKIE, resolveLanguage } from '@/lib/language';
+import { SessionCacheProvider } from '@/components/axly/SessionCache';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,8 +19,9 @@ export async function generateMetadata() {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const lang = resolveLanguage((await cookies()).get(LANG_COOKIE)?.value);
   return (
-    <html lang={lang}>
+    <html lang={lang} suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: 'try{document.documentElement.classList.toggle("dark",localStorage.getItem("axly-theme")==="dark")}catch{}' }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet" />
@@ -29,7 +31,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         />
       </head>
       <body suppressHydrationWarning>
-        <LangProvider initialLang={lang}><AppFeatures communityOnly={communityOnlyEnabled()} supportEnabled={supportEnabled()}>{children}<ToastViewport /></AppFeatures></LangProvider>
+        <LangProvider initialLang={lang}><SessionCacheProvider><AppFeatures communityOnly={communityOnlyEnabled()} supportEnabled={supportEnabled()}>{children}<ToastViewport /></AppFeatures></SessionCacheProvider></LangProvider>
       </body>
     </html>
   );

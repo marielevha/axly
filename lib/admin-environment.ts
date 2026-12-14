@@ -11,6 +11,12 @@ export function environmentSummary(env: Record<string, string | undefined> = pro
     ['application', 'AXLY_COMMUNITY_ONLY', 'boolean', 'false'],
     ['support', 'AXLY_SUPPORT_ENABLED', 'boolean', 'false'],
     ['application', 'AXLY_BIND_HOST', 'host', '127.0.0.1'],
+    ['application', 'LEGAL_OPERATOR_NAME', 'text', 'Axly'],
+    ['application', 'LEGAL_OPERATOR_ADDRESS', 'text', ''],
+    ['application', 'LEGAL_REGISTRATION_ID', 'text', ''],
+    ['application', 'LEGAL_CONTACT_EMAIL', 'address', ''],
+    ['application', 'LEGAL_HOSTING_PROVIDER', 'text', ''],
+    ['application', 'LEGAL_REFUND_GUARANTEE_DAYS', 'text', '14'],
     ['database', 'DB_PROVIDER', 'mode', 'sqlite'],
     ['database', 'DATABASE_URL', 'secret', ''],
     ['database', 'WORKSPACE_DATABASE_URL', 'secret', ''],
@@ -48,6 +54,7 @@ export function environmentSummary(env: Record<string, string | undefined> = pro
     const configured = Boolean(env[name]?.trim());
     const raw = env[name] || fallback;
     let value: string | null = null;
+    if (type === 'text' && raw.length <= 1000 && !/[\r\n]/.test(raw)) value = raw;
     if (type === 'boolean') value = raw === 'true' ? 'true' : 'false';
     if (type === 'mode' && /^(development|production|test|sandbox|live|resend|http|disabled|sqlite|postgres|stripe|paddle)$/.test(raw)) value = raw;
     if (type === 'host' && /^(127\.0\.0\.1|0\.0\.0\.0|localhost|::1)$/.test(raw)) value = raw;
@@ -92,6 +99,7 @@ export function validateEnvironmentChanges(input: unknown): Record<string, strin
     }
     if (definition.type === 'address' && value && !environmentSummary({ [name]: value }).find(row => row.name === name)?.value) throw new EnvironmentError('invalid');
     if (name === 'AXLY_MAIL_FROM' && !value) throw new EnvironmentError('invalid');
+    if (name === 'LEGAL_REFUND_GUARANTEE_DAYS' && (!/^\d{1,2}$/.test(value) || Number(value)>90)) throw new EnvironmentError('invalid');
     if (definition.type === 'country' && value && !/^[A-Z]{2}$/.test(value)) throw new EnvironmentError('invalid');
     if (name === 'DATABASE_URL' || (name === 'WORKSPACE_DATABASE_URL' && value)) {
       try { const url = new URL(value); if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.hostname || !url.pathname.slice(1)) throw Error(); } catch { throw new EnvironmentError('invalid'); }

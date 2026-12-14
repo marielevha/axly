@@ -1,7 +1,7 @@
 "use client";
 import { translate } from "@/lib/translations";
 
-import { useState, type FormEvent } from 'react';
+import { useState, useEffect, type FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, Building2, Check, LockKeyhole, Sparkles } from 'lucide-react';
 import { useApi, apiSend } from '@/lib/client';
 import { Button, Card } from '@/components/axly/ui';
@@ -11,6 +11,7 @@ import { PaddlePrice } from '@/components/axly/PaddlePrice';
 import { WorkspacePlanFeatures } from '@/components/axly/WorkspacePlanFeatures';
 import { useI18n } from '@/lib/i18n';
 import { createWorkspaceAndOpenCheckout } from '@/lib/workspace-onboarding';
+import { validPlan } from '@/lib/workspace-plans';
 export default function CreateTeamPage() {
   return <><CreateTeamForm /></>;
 }
@@ -20,6 +21,7 @@ function CreateTeamForm() {
   const [step, setStep] = useState(0), [name, setName] = useState(''), [slug, setSlug] = useState('');
   const [accent, setAccent] = useState('#EB6739'), [logo, setLogo] = useState<string | null>(null);
   const [plan, setPlan] = useState<PlanKey>('starter'), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  useEffect(()=>{const choice=new URLSearchParams(window.location.search).get('plan');if(validPlan(choice))setPlan(choice);},[]);
   async function submit(event: FormEvent) {
     event.preventDefault(); setError('');
     if (step < 2) { setStep(step + 1); return; }

@@ -3,6 +3,8 @@ import { translate } from "@/lib/translations";
 
 import { AdaptiveNavigation } from "@/components/axly/AdaptiveNavigation";
 import { AppFooter } from '@/components/axly/AppFooter';
+import { useRouter } from 'next/navigation';
+import { useSessionCache } from '@/components/axly/SessionCache';
 import { DismissibleDetails } from '@/components/axly/DismissibleDetails';
 import { useDismissiblePopover } from '@/lib/use-dismissible-popover';
 import { useAppFeatures } from '@/components/axly/AppFeatures';
@@ -11,7 +13,7 @@ import { EmailVerificationBanner } from '@/components/axly/EmailVerificationBann
 import { scopedFetch, currentWorkspaceSlug, workspacePagePath } from '@/lib/workspace-client';
 
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Home as HomeIcon, Compass, Trophy, FlaskConical, Gem, Users, BarChart3, Settings,
   Search, Plus, Bell, LogIn, LogOut, Sun, Moon, Rocket,
@@ -147,15 +149,18 @@ const NAV: { key: ViewKey; fr: string; en: string; icon: React.ElementType }[] =
   { key: "community", fr: translate('fr', "AxlyApp.the.club"), en: translate('en', "AxlyApp.the.club"), icon: Users },
 ];
 
-export function AxlyApp() {
+export function AxlyApp({ pageContent }: { pageContent?: ReactNode } = {}) {
   return (
     <>
-      <HomeInner />
+      <HomeInner pageContent={pageContent} />
     </>
   );
 }
 
-function HomeInner() {
+function HomeInner({ pageContent }: { pageContent?: ReactNode }) {
+  const router = useRouter();
+  const sessionCache = useSessionCache();
+  const hasPageContent = pageContent !== undefined;
   const { communityOnly, supportEnabled } = useAppFeatures();
   const { t, lang } = useI18n();
   const [view, setView] = useState<ViewKey>("dashboard");
@@ -178,6 +183,7 @@ function HomeInner() {
   const firstSync = useRef(true);
 
   const applyUrl = useCallback(async () => {
+    if (hasPageContent) { setRouted(true); return; }
     const u = readUrl();
     if (communityOnly && u.view && ['members', 'teams', 'billing'].includes(u.view)) u.view = 'dashboard';
     let editing: Prompt | null = null;
@@ -197,7 +203,7 @@ function HomeInner() {
     setOpenPromptId(u.prompt);
     setEditingPrompt(editing);
     setRouted(true);
-  }, [communityOnly]);
+  }, [communityOnly, hasPageContent]);
 
   // refresh and browser back/forward: restore the page from the address bar
   useEffect(() => {
@@ -212,7 +218,7 @@ function HomeInner() {
 
   // keep the address bar in sync with the current page
   useEffect(() => {
-    if (!routed) return;
+    if (!routed || hasPageContent) return;
     let url = buildPath(view, exploreCategory, openPromptId, editingPrompt);
     const current = window.location.pathname + window.location.search;
     const first = firstSync.current;
@@ -230,9 +236,18 @@ function HomeInner() {
     if (url === current) return;
     if (first) window.history.replaceState(window.history.state, "", url);
     else window.history.pushState(null, "", url);
-  }, [routed, view, exploreCategory, openPromptId, editingPrompt]);
+  }, [routed, view, exploreCategory, openPromptId, editingPrompt, hasPageContent]);
 
-  const meApi = useApi<Me>("/api/me");
+  const sessionKey = currentWorkspaceSlug() ?? 'community';
+  const meApi = useApi<Me>("/api/me", [sessionKey], sessionCache?.get(sessionKey) ?? null);
+  useEffect(() => {
+    if (meApi.data?.authenticated === false || meApi.errorStatus === 401) sessionCache?.clear();
+    if (meApi.data) sessionCache?.set(sessionKey, meApi.data);
+    if (meApi.errorStatus === 401 || meApi.errorStatus === 403) {
+      sessionCache?.delete(sessionKey);
+      meApi.setData(null);
+    }
+  }, [meApi.data, meApi.errorStatus, sessionCache, sessionKey]);
   const notifApi = useApi<{ notifications: Notification[] }>("/api/notifications");
   const me = meApi.data;
   const identityResolved = me !== null;
@@ -288,17 +303,19 @@ function HomeInner() {
       window.location.assign(`/login?next=${encodeURIComponent(workspacePagePath(VIEW_PATHS[v]))}`);
       return;
     }
+    if (hasPageContent) { router.push(buildPath(v as ViewKey, categorySlug ?? null, null, null)); return; }
     if (v === "explore") setExploreCategory(categorySlug ?? null);
     setView(v as ViewKey);
     setOpenPromptId(null);
     setPaletteOpen(false);
-  }, [signedIn, communityOnly]);
+  }, [signedIn, communityOnly, hasPageContent, router]);
 
   const openPrompt = useCallback((id: string, target?: "reviews" | "comments") => {
+    if (hasPageContent) { router.push(workspacePagePath(`/prompts/${id}`)); return; }
     setOpenPromptId(id);
     setPromptFocus(target ? { target, nonce: Date.now() } : null);
     setPaletteOpen(false);
-  }, []);
+  }, [hasPageContent, router]);
 
   // live notifications: refresh the bell every 30s + system popups when opted in
   useNotificationPolling({
@@ -401,7 +418,7 @@ function HomeInner() {
           {!identityResolved ? <NavigationPlaceholder error={Boolean(meApi.error)} /> : <>
           {!communityOnly && <WorkspaceSwitcher />}
 
-          <AdaptiveNavigation items={navList.map(item => ({ key: item.key, label: (lang === "fr" ? item.fr : item.en), icon: item.icon }))} activeKey={openPromptId ? null : view} onNavigate={navigate} />
+          <AdaptiveNavigation items={navList.map(item => ({ key: item.key, label: (lang === "fr" ? item.fr : item.en), icon: item.icon }))} activeKey={hasPageContent || openPromptId ? null : view} onNavigate={navigate} />
 
           {/* global search -> opens palette */}
           <button
@@ -564,7 +581,7 @@ function HomeInner() {
 
       {/* ---------------- MAIN ---------------- */}
       <main className="mx-auto w-full max-w-[1280px] flex-1 p-4 pb-6 md:p-6 lg:pb-8 lg:p-7">
-        {meApi.error ? <ApiErrorNotice message={meApi.error} onRetry={() => Promise.all([meApi.reload(),categoriesApi.reload()])} /> : <>
+        {hasPageContent ? pageContent : meApi.error ? <ApiErrorNotice message={meApi.error} onRetry={() => Promise.all([meApi.reload(),categoriesApi.reload()])} /> : <>
         {signedIn && !isWorkspace && me?.emailVerified === false && <EmailVerificationBanner email={me.email} />}
         {isWorkspace && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line border-l-4 bg-panel px-4 py-3" style={{ borderLeftColor: workspace?.accent ?? '#EB6739' }}><div><p className="text-xs font-bold text-ink">{translate(lang, "components.axly.AxlyApp.axly.teams")}{" "}{workspace?.name ?? workspaceSlug}</p><p className="mt-1 text-[11px] text-subtle">{translate(lang, "components.axly.AxlyApp.private.professional.workspace.never.published.automatically.in.community")}</p></div><a href={`/w/${workspaceSlug}/members`} className="text-xs font-semibold text-brand">{translate(lang, "components.axly.AxlyApp.members.and.settings")}</a></div>}
         {!routed || (!signedIn && !openPromptId && PERSONAL_VIEWS.has(view)) ? (
@@ -690,7 +707,7 @@ function HomeInner() {
               ? [...NAV, ANALYTICS_NAV, ...(isWorkspace ? [MEMBERS_NAV] : [ACCOUNTS_NAV])]
               : [...NAV, ...(isWorkspace ? [MEMBERS_NAV] : [])]
             ).filter(item => signedIn || !PERSONAL_VIEWS.has(item.key)).map(item => ({ key: item.key, label: (lang === "fr" ? item.fr : item.en), icon: item.icon }))}
-            activeKey={openPromptId ? null : view}
+            activeKey={hasPageContent || openPromptId ? null : view}
             onNavigate={navigate}
           />
           }

@@ -50,3 +50,11 @@ npm run build
 ```
 
 `test:paddle` uses a disposable in-memory database and mocked Paddle API calls, plus real SDK signature verification. It does not charge cards or delete Paddle data. These checks do not replace a real signed webhook delivery after public deployment.
+
+## Public website review pages
+
+`/pricing`, `/terms`, `/privacy` and `/refunds` are public, linked from the footer and available without an account. Pricing reads the existing catalog, with authoritative Paddle prices as a database-outage fallback. Monthly selections are passed to workspace onboarding.
+
+Publisher information is configured with `LEGAL_OPERATOR_NAME`, `LEGAL_OPERATOR_ADDRESS`, `LEGAL_REGISTRATION_ID`, `LEGAL_CONTACT_EMAIL` and `LEGAL_HOSTING_PROVIDER`. Axly is the provisional publisher name requested for this draft. Complete the actual legal identity, address and contact before submitting the website for approval. Incomplete legal pages show a notice and are marked noindex. `LEGAL_REFUND_GUARANTEE_DAYS=14` implements the chosen commercial first-payment guarantee without limiting statutory rights or Paddle's policies.
+
+References used for the draft: [Paddle domain review](https://www.paddle.com/help/start/account-verification/what-is-domain-verification), [Paddle refund policy](https://www.paddle.com/legal/refund-policy), [Paddle buyer terms](https://www.paddle.com/legal/buyer-terms), and [CNDP data rights](https://www.cndp.ma/vos-droits-en-matiere-de-protection-des-donnees-a-caractere-personnel/). These pages do not assert that account verification or regulatory filings have been completed.

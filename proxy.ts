@@ -18,6 +18,7 @@ async function route(req: NextRequest, headers: Headers): Promise<NextResponse> 
   const pass = () => NextResponse.next({ request: { headers } });
   const context = () => requestFields({ headers, method: req.method, url: req.url });
   const path = req.nextUrl.pathname;
+  if (['/pricing','/terms','/privacy','/refunds'].includes(path) && ['GET','HEAD'].includes(req.method)) return pass();
   // Signed payment events must still reconcile existing transactions when the UI is hidden.
   if (/^\/api\/support\/webhooks\/[a-z]+$/.test(path) && req.method === 'POST') return pass();
   if (!supportEnabled() && isSupportFeaturePath(englishPagePath(path) ?? path)) return new NextResponse(null,{status:404});

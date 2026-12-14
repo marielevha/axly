@@ -4,8 +4,8 @@ import { useCallback,useEffect,useRef,useState } from 'react';
 import { readApi,ApiError } from '@/lib/api-request';
 import { notifyToast } from '@/lib/toasts';
 import { actionFeedback } from '@/lib/action-feedback';
-export function useApi<T>(url:string|null,deps:unknown[]=[]){
- const [data,setData]=useState<T|null>(null),[loading,setLoading]=useState(Boolean(url)),[error,setError]=useState<string|null>(null),[errorStatus,setErrorStatus]=useState<number|null>(null);
+export function useApi<T>(url:string|null,deps:unknown[]=[],initialData:T|null=null){
+ const [data,setData]=useState<T|null>(initialData),[loading,setLoading]=useState(Boolean(url)&&initialData===null),[error,setError]=useState<string|null>(null),[errorStatus,setErrorStatus]=useState<number|null>(null);
  const urlRef=useRef(url),sequence=useRef(0),controller=useRef<AbortController|null>(null);urlRef.current=url;
  const load=useCallback(async(silent?:unknown)=>{
    const id=++sequence.current;controller.current?.abort();controller.current=new AbortController();
@@ -15,7 +15,7 @@ export function useApi<T>(url:string|null,deps:unknown[]=[]){
    catch(e){if(id!==sequence.current)return;setError(e instanceof Error?e.message:'Service indisponible.');setErrorStatus(e instanceof ApiError?e.status:0);}
    finally{if(id===sequence.current)setLoading(false);}
  },[url]);
- useEffect(()=>{setData(null);setError(null);setErrorStatus(null);void load();return()=>{sequence.current++;controller.current?.abort();};},[url,...deps]);
+ useEffect(()=>{setData(initialData);setError(null);setErrorStatus(null);void load(initialData!==null);return()=>{sequence.current++;controller.current?.abort();};},[url,...deps]);
  const refresh=useCallback(()=>load(true),[load]);
  return{data,loading,error,errorStatus,reload:load,refresh,setData};
 }
