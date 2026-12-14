@@ -3,7 +3,7 @@ import { translate } from '@/lib/translations';
 import type { ReactNode } from 'react';
 import './globals.css';
 import { AppFeatures } from '@/components/axly/AppFeatures';
-import { communityOnlyEnabled } from '@/lib/app-features';
+import { communityOnlyEnabled, supportEnabled } from '@/lib/app-features';
 import { ToastViewport } from '@/components/axly/ToastViewport';
 import { cookies } from 'next/headers';
 import { LANG_COOKIE, resolveLanguage } from '@/lib/language';
@@ -29,7 +29,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         />
       </head>
       <body suppressHydrationWarning>
-        <LangProvider initialLang={lang}><AppFeatures communityOnly={communityOnlyEnabled()}>{children}<ToastViewport /></AppFeatures></LangProvider>
+        <LangProvider initialLang={lang}><AppFeatures communityOnly={communityOnlyEnabled()} supportEnabled={supportEnabled()}>{children}<ToastViewport /></AppFeatures></LangProvider>
       </body>
     </html>
   );

@@ -9,6 +9,7 @@ export function environmentSummary(env: Record<string, string | undefined> = pro
     ['application', 'NODE_ENV', 'mode', 'development'],
     ['application', 'NEXT_PUBLIC_APP_URL', 'url', ''],
     ['application', 'AXLY_COMMUNITY_ONLY', 'boolean', 'false'],
+    ['support', 'AXLY_SUPPORT_ENABLED', 'boolean', 'false'],
     ['application', 'AXLY_BIND_HOST', 'host', '127.0.0.1'],
     ['database', 'DB_PROVIDER', 'mode', 'sqlite'],
     ['database', 'DATABASE_URL', 'secret', ''],

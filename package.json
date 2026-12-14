@@ -48,7 +48,8 @@
     "test:workspace-runtime": "node scripts/check-workspace-runtime.cjs",
     "test:workspace-onboarding": "node scripts/check-workspace-onboarding.cjs",
     "test:workspace-created-mail": "node scripts/check-workspace-created-mail.cjs",
-    "test:workspace-owner": "node scripts/check-workspace-owner.cjs"
+    "test:workspace-owner": "node scripts/check-workspace-owner.cjs",
+    "test:support-feature": "node scripts/check-support-feature.cjs"
   },
   "dependencies": {
     "@paddle/paddle-js": "^1.6.6",

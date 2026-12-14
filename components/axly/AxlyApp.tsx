@@ -155,7 +155,7 @@ export function AxlyApp() {
 }
 
 function HomeInner() {
-  const { communityOnly } = useAppFeatures();
+  const { communityOnly, supportEnabled } = useAppFeatures();
   const { t, lang } = useI18n();
   const [view, setView] = useState<ViewKey>("dashboard");
   const [exploreCategory, setExploreCategory] = useState<string | null>(null);
@@ -538,8 +538,8 @@ function HomeInner() {
               <div className="absolute right-0 top-11 z-50 hidden w-60 rounded-2xl border border-line bg-panel p-2 shadow-xl group-open:block">
                 <button onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); navigate('settings'); }} className="block w-full rounded-xl p-3 text-left text-xs font-semibold hover:bg-raised">{t("AxlyApp.account.settings")}</button>
                 {isAdmin && !isWorkspace && <a href="/accounts?tab=mail" className="block rounded-xl p-3 text-xs font-semibold hover:bg-raised">{t("AxlyApp.email.administration")}</a>}
-                {!communityOnly && <a href="/support" className="block rounded-xl p-3 text-xs font-semibold text-brand hover:bg-raised">☕ {t("AxlyApp.buy.axly.a.coffee")}</a>}
-                {!communityOnly && isAdmin && !isWorkspace && <a href="/contributions" className="block rounded-xl p-3 text-xs font-semibold hover:bg-raised">{t("AxlyApp.contribution.administration")}</a>}
+                {supportEnabled && <a href="/support" className="block rounded-xl p-3 text-xs font-semibold text-brand hover:bg-raised">☕ {t("AxlyApp.buy.axly.a.coffee")}</a>}
+                {supportEnabled && isAdmin && !isWorkspace && <a href="/contributions" className="block rounded-xl p-3 text-xs font-semibold hover:bg-raised">{t("AxlyApp.contribution.administration")}</a>}
               </div>
               </DismissibleDetails>
               <button
@@ -674,7 +674,7 @@ function HomeInner() {
         ) : (
           <SettingsView me={me} theme={theme} onToggleTheme={toggleTheme} onReloadMe={meApi.reload} onOpenBadges={() => navigate("badges")} />
         )}
-        {!communityOnly && <footer className="mt-10 border-t border-line pt-5 text-center text-xs text-subtle"><a href="/support" className="font-semibold text-brand hover:underline">☕ {t("AxlyApp.buy.axly.a.coffee")}</a><p className="mt-2">{t("AxlyApp.optional.one.time.support.community.stays.free.and")}</p></footer>}
+        {supportEnabled && <footer className="mt-10 border-t border-line pt-5 text-center text-xs text-subtle"><a href="/support" className="font-semibold text-brand hover:underline">☕ {t("AxlyApp.buy.axly.a.coffee")}</a><p className="mt-2">{t("AxlyApp.optional.one.time.support.community.stays.free.and")}</p></footer>}
         </>}
       </main>
 

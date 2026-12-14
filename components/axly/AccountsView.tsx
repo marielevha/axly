@@ -23,7 +23,7 @@ const inputClass = 'input w-full !rounded-lg';
 const PAGE_SIZE = 12;
 
 export function AccountsView() {
-  const { communityOnly } = useAppFeatures();
+  const { communityOnly, supportEnabled } = useAppFeatures();
   const { t, lang } = useI18n();
   const api = useApi<AccountsData>('/api/accounts');
   const [tab, setTab] = useState<Tab>('users');
@@ -36,13 +36,13 @@ export function AccountsView() {
   useEffect(() => {
     const sync = () => {
       const key = new URLSearchParams(window.location.search).get('tab');
-      const allowed = ['users', 'roles', 'history', 'environment', 'mail', 'nicknames', ...(!communityOnly ? ['organizations', 'contributions'] : [])];
+      const allowed = ['users', 'roles', 'history', 'environment', 'mail', 'nicknames', ...(!communityOnly ? ['organizations'] : []), ...(supportEnabled ? ['contributions'] : [])];
       setTab(allowed.includes(key ?? '') ? key as Tab : 'users');
     };
     sync();
     window.addEventListener('popstate', sync);
     return () => window.removeEventListener('popstate', sync);
-  }, [communityOnly]);
+  }, [communityOnly, supportEnabled]);
   function selectTab(next: Tab) {
     setTab(next);
     const url = new URL(window.location.href);
@@ -109,8 +109,8 @@ export function AccountsView() {
     { key: 'environment' as const, label: t("AccountsView.environment"), icon: Settings2 },
     { key: 'mail' as const, label: t("AccountsView.email"), icon: Mail },
     { key: 'nicknames' as const, label: t('ReservedNicknames.title'), icon: Ban },
-    ...(!communityOnly ? [{ key: 'organizations' as const, label: t("AccountsView.organizations.and.plans"), icon: ShieldCheck },
-    { key: 'contributions' as const, label: t("AccountsView.contributions"), icon: Activity }] : []),
+    ...(!communityOnly ? [{ key: 'organizations' as const, label: t("AccountsView.organizations.and.plans"), icon: ShieldCheck }] : []),
+    ...(supportEnabled ? [{ key: 'contributions' as const, label: t("AccountsView.contributions"), icon: Activity }] : []),
   ];
   const eventLabel = (action: string): string => ({ 'nickname-reserved': t('ReservedNicknames.audit.add'), 'nickname-unreserved': t('ReservedNicknames.audit.remove'), 'environment-update-requested': t("AccountsView.environment.update.requested"), create: t("AccountsView.account.created"), update: t("AccountsView.profile.or.role.changed"), suspend: t("AccountsView.account.suspended"), activate: t("AccountsView.account.reactivated"), 'reset-password': t("AccountsView.password.reset"), 'revoke-sessions': t("AccountsView.sessions.closed") })[action] ?? action;
   const dialogTitle = !dialog ? '' : ({ create: t("AccountsView.new.user"), update: t("AccountsView.edit.account"), 'reset-password': t("AccountsView.reset.password"), suspend: t("AccountsView.suspend.this.account"), 'revoke-sessions': t("AccountsView.close.all.sessions") })[dialog.action];
@@ -133,7 +133,7 @@ export function AccountsView() {
     {!dialog && error && <p role="alert" className="rounded-lg border border-bad/30 bg-bad/5 p-3 text-sm text-bad">{error}</p>}
     {api.error ? <Card className="p-6 text-center"><p role="alert" className="mb-4 text-sm text-bad">{t("AccountsView.cannot.load.accounts.check.your.administrator.access")}</p><Button variant="outline" onClick={() => api.reload()}>{t("common.retry")}</Button></Card> : <div id="accounts-panel" className="space-y-5" role="tabpanel" aria-labelledby={`admin-tab-${tab}`}>
       {tab === 'organizations' && <PlatformOrganizationsPanel />}
-      {tab === 'contributions' && <ContributionsView />}
+      {supportEnabled && tab === 'contributions' && <ContributionsView />}
       {tab === 'environment' && <EnvironmentPanel />}
       {tab === 'mail' && <MailAdminView />}
       {tab === 'nicknames' && <ReservedNicknamesPanel />}

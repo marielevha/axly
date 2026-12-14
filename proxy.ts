@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { isSameOrigin, publicUrl } from '@/lib/request-origin';
 import { getSessionFromRequest } from '@/lib/auth/session';
 import { englishPagePath } from '@/lib/route-aliases';
-import { communityOnlyEnabled, isExtendedFeaturePath } from '@/lib/app-features';
+import { communityOnlyEnabled, isExtendedFeaturePath, supportEnabled, isSupportFeaturePath } from '@/lib/app-features';
 import { logger, newRequestId, requestFields, REQUEST_ID_HEADER } from '@/lib/logger';
 // Every request gets an id, forwarded to route handlers and returned to the client
 // (and thus to the Caddy access log) to correlate application and HTTP logs.
@@ -18,6 +18,9 @@ async function route(req: NextRequest, headers: Headers): Promise<NextResponse> 
   const pass = () => NextResponse.next({ request: { headers } });
   const context = () => requestFields({ headers, method: req.method, url: req.url });
   const path = req.nextUrl.pathname;
+  // Signed payment events must still reconcile existing transactions when the UI is hidden.
+  if (/^\/api\/support\/webhooks\/[a-z]+$/.test(path) && req.method === 'POST') return pass();
+  if (!supportEnabled() && isSupportFeaturePath(englishPagePath(path) ?? path)) return new NextResponse(null,{status:404});
   if (path === '/api/billing/paddle/webhook' && req.method === 'POST') return pass();
   if (['/paddle-checkout', '/api/billing/paddle/config'].includes(path) && ['GET','HEAD'].includes(req.method)) return pass();
   if ((path === '/api/mail/webhook' || path === '/api/mail/unsubscribe') && req.method === 'POST') return pass();
