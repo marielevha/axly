@@ -6,9 +6,11 @@ export function legalConfiguration() {
   return {
     operator: text('LEGAL_OPERATOR_NAME') || 'Axly', address:text('LEGAL_OPERATOR_ADDRESS'),
     registration:text('LEGAL_REGISTRATION_ID'), hosting:text('LEGAL_HOSTING_PROVIDER'),
+    hostingCountry:text('LEGAL_HOSTING_COUNTRY'), retention:text('LEGAL_RETENTION_DETAILS'),
+    cndpReference:text('LEGAL_CNDP_REFERENCE'),
     contact: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : '',
     guaranteeDays: Number.isInteger(days) && days >= 0 && days <= 90 ? days : 0,
-    updated:'2026-12-14',
+    updated:'2026-12-15',
   };
 }
 export type LegalConfiguration = ReturnType<typeof legalConfiguration>;
