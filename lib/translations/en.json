@@ -1856,5 +1856,6 @@
   "public.privacy.infrastructure.pending": "Unspecified details do not constitute a compliance declaration or a guarantee of every processing location.",
   "public.privacy.provider.resend": "Resend privacy information",
   "public.privacy.provider.paddle": "Paddle privacy information",
-  "public.privacy.provider.google": "Google Fonts privacy information"
+  "public.privacy.provider.google": "Google Fonts privacy information",
+  "public.legal.operatedBy": "Axly, operated by {name}"
 }

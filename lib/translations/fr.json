@@ -1856,5 +1856,6 @@
   "public.privacy.infrastructure.pending": "Les précisions non renseignées ne constituent pas une déclaration de conformité ou une garantie de localisation de tous les traitements.",
   "public.privacy.provider.resend": "Confidentialité Resend",
   "public.privacy.provider.paddle": "Confidentialité Paddle",
-  "public.privacy.provider.google": "Confidentialité Google Fonts"
+  "public.privacy.provider.google": "Confidentialité Google Fonts",
+  "public.legal.operatedBy": "Axly, exploit? par {name}"
 }
