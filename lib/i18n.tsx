@@ -5,6 +5,8 @@ import { translate, type MessageKey, type MessageParams } from "@/lib/translatio
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { DEFAULT_LANG, LANG_COOKIE, LANG_STORAGE, resolveLanguage, type Lang } from '@/lib/language';
 import { dateToIso } from '@/lib/dates';
+import { useRouter } from 'next/navigation';
+import { isPublicPage, localizedPublicPath, splitPublicLocale } from '@/lib/public-routes';
 
 export { DEFAULT_LANG, LANG_COOKIE, LANG_STORAGE };
 export type { Lang };
@@ -37,17 +39,28 @@ const Ctx = createContext<I18nCtx>({
 });
 
 export function LangProvider({ children, initialLang = DEFAULT_LANG }: { children: ReactNode; initialLang?: Lang }) {
+  const router = useRouter();
   const [lang, setLangState] = useState<Lang>(initialLang);
 
   useEffect(() => {
     let saved: string | null = null;
     try { saved = localStorage.getItem(LANG_STORAGE); } catch { /* Cookie preference remains available. */ }
     const cookie = document.cookie.match(/(?:^|;\s*)axly-lang=(fr|en)(?:;|$)/)?.[1];
-    const next = resolveLanguage(saved === 'fr' || saved === 'en' ? saved : cookie);
+    const next = splitPublicLocale(window.location.pathname).lang ?? resolveLanguage(saved === 'fr' || saved === 'en' ? saved : cookie);
     currentLang = next;
     setLangState(next);
     document.documentElement.lang = next === "en" ? "en" : "fr";
     document.cookie = `${LANG_COOKIE}=${next};path=/;max-age=31536000;samesite=lax`;
+    const onPop = () => {
+      const locale = splitPublicLocale(window.location.pathname).lang;
+      if (locale) {
+        currentLang = locale; setLangState(locale); document.documentElement.lang = locale;
+        document.cookie = `${LANG_COOKIE}=${locale};path=/;max-age=31536000;samesite=lax`;
+        try { localStorage.setItem(LANG_STORAGE, locale); } catch { /* Preference remains in the cookie. */ }
+      }
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
   }, []);
 
   const setLang = useCallback((l: Lang) => {
@@ -56,7 +69,9 @@ export function LangProvider({ children, initialLang = DEFAULT_LANG }: { childre
     try { localStorage.setItem(LANG_STORAGE, l); } catch { /* Cookie preference remains available. */ }
     document.documentElement.lang = l === "en" ? "en" : "fr";
     document.cookie = `${LANG_COOKIE}=${l};path=/;max-age=31536000;samesite=lax`;
-  }, []);
+    const current = splitPublicLocale(window.location.pathname);
+    if (isPublicPage(current.path)) router.push(localizedPublicPath(current.path, l) + window.location.search + window.location.hash);
+  }, [router]);
 
   const tr = useCallback((key: MessageKey, params?: MessageParams) => translate(lang, key, params), [lang]);
 

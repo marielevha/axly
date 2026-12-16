@@ -4,8 +4,8 @@ const proxy=load(path.join(root,'proxy.ts')).proxy;
 const {legalConfiguration}=load(path.join(root,'lib/legal-config.ts'));
 const {validateEnvironmentChanges}=load(path.join(root,'lib/admin-environment.ts'));
 (async()=>{
- for(const mode of ['true','false']){process.env.AXLY_COMMUNITY_ONLY=mode;for(const page of ['pricing','terms','privacy','refunds'])for(const method of ['GET','HEAD']){
-  const r=await proxy(new NextRequest('https://axly.test/'+page,{method,headers:{cookie:'app_session=invalid'}}));assert.equal(r.headers.get('x-middleware-next'),'1',`${mode}/${page}/${method}`);
+ for(const mode of ['true','false']){process.env.AXLY_COMMUNITY_ONLY=mode;for(const page of ['product','pricing','terms','privacy','refunds','product/library-en.jpg','product/library-fr.jpg','product/collections-en.jpg','product/collections-fr.jpg','product/members-en.jpg','product/members-fr.jpg','product/library-en-dark.jpg','product/library-fr-dark.jpg','product/collections-en-dark.jpg','product/collections-fr-dark.jpg','product/members-en-dark.jpg','product/members-fr-dark.jpg'])for(const method of ['GET','HEAD']){
+  const asset=page.endsWith('.jpg');const r=await proxy(new NextRequest('https://axly.test/'+(asset?'':'fr/')+page,{method,headers:{cookie:'app_session=invalid'}}));assert.equal(r.headers.get('x-middleware-next'),'1',`${mode}/${page}/${method}`);
  }}
  assert.equal(legalConfiguration().operator,'Axly');assert.equal(legalConfiguration().guaranteeDays,14);
  process.env.LEGAL_CONTACT_EMAIL='invalid';assert.equal(legalConfiguration().contact,'');
@@ -42,6 +42,18 @@ const {validateEnvironmentChanges}=load(path.join(root,'lib/admin-environment.ts
    const deps={'@/lib/i18n':{useI18n:()=>({lang,t:translate})},'@/components/axly/PublicPageShell':{PublicPageShell:({children})=>React.createElement('main',null,children)}};
    new Function('require','module','exports',ts.transpileModule(component,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText)(name=>deps[name]??require(name),compiled,compiled.exports);
    const render=(kind,config=details)=>renderToStaticMarkup(React.createElement(compiled.exports.LegalPage,{kind,details:config}));
+   const clientModule=(file,deps)=>{const result={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(path.join(root,file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText)(name=>deps[name]??require(name),result,result.exports);return result.exports;};
+   const productDeps={...deps,'@/lib/workspace-plans':load(path.join(root,'lib/workspace-plans.ts')),'@/lib/public-routes':load(path.join(root,'lib/public-routes.ts'))};
+   productDeps['@/components/axly/PublicLink']=clientModule('components/axly/PublicLink.tsx',productDeps);
+   productDeps['@/components/axly/WorkspacePlanFeatures']=clientModule('components/axly/WorkspacePlanFeatures.tsx',productDeps);
+   const product=clientModule('components/axly/PublicProductPage.tsx',productDeps).PublicProductPage;
+   const productHtml=renderToStaticMarkup(React.createElement(product));
+   assert(productHtml.includes(translate('product.title')),'Product description is server-renderable without account or database');
+   assert(productHtml.includes(translate('product.ai')));assert(productHtml.includes(translate('product.screens.note')));
+   for(const section of ['library','collections','members']){for(const suffix of ['', '-dark']){const file=section+'-'+lang+suffix+'.jpg';assert(fs.statSync(path.join(root,'public','product',file)).size>1000);assert(productHtml.includes(file));}}
+   for(const route of ['/pricing','/explore','/terms','/privacy','/refunds'])assert(productHtml.includes('href="/'+lang+route+'"'));
+   const intro=clientModule('components/axly/ProductIntro.tsx',productDeps).ProductIntro;
+   const introHtml=renderToStaticMarkup(React.createElement(intro));assert(introHtml.includes(translate('product.home.body')));assert(introHtml.includes('href="/'+lang+'/product"'));
    const refunds=render('refunds');assert(refunds.indexOf(translate('public.refunds.guarantee.title'))<refunds.indexOf(translate('public.legal.publisher')),'Guarantee appears before publisher details');
    assert(refunds.includes('mailto:legal@example.test?subject='+encodeURIComponent(translate('public.refunds.request.subject'))));
    assert(!/sandbox/i.test(refunds));assert(!render('refunds',{...details,guaranteeDays:0}).includes(translate('public.refunds.guarantee.title')));

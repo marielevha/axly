@@ -178,3 +178,8 @@ html.dark option { background: #103C55; color: #fff; }
 
 /* Mobile dock safe area */
 .axly-dock { padding-bottom: env(safe-area-inset-bottom, 0px); }
+
+/* Product captures follow the explicit Axly theme, not the OS preference. */
+.product-screen-dark { display: none; }
+html.dark .product-screen-light { display: none; }
+html.dark .product-screen-dark { display: block; }

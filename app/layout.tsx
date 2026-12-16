@@ -5,19 +5,20 @@ import './globals.css';
 import { AppFeatures } from '@/components/axly/AppFeatures';
 import { communityOnlyEnabled, supportEnabled } from '@/lib/app-features';
 import { ToastViewport } from '@/components/axly/ToastViewport';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
+import { LOCALE_HEADER } from '@/lib/public-routes';
 import { LANG_COOKIE, resolveLanguage } from '@/lib/language';
 import { SessionCacheProvider } from '@/components/axly/SessionCache';
 
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata() {
-  const lang = resolveLanguage((await cookies()).get(LANG_COOKIE)?.value);
-  return { title: translate(lang, 'metadata.title'), description: translate(lang, 'metadata.description') };
+  const lang = resolveLanguage((await headers()).get(LOCALE_HEADER) ?? (await cookies()).get(LANG_COOKIE)?.value);
+  return { title: translate(lang, 'metadata.title'), description: translate(lang, 'metadata.description'), robots: { index: false, follow: false } };
 }
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const lang = resolveLanguage((await cookies()).get(LANG_COOKIE)?.value);
+  const lang = resolveLanguage((await headers()).get(LOCALE_HEADER) ?? (await cookies()).get(LANG_COOKIE)?.value);
   return (
     <html lang={lang} suppressHydrationWarning>
       <head>

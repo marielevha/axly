@@ -1,4 +1,6 @@
 "use client";
+import { getBrowserLanguage, type Lang } from '@/lib/language';
+import { localizedPublicPath } from '@/lib/public-routes';
 export function currentWorkspaceSlug(): string | null {
   if (typeof window === 'undefined') return null;
   const match = window.location.pathname.match(/^\/w\/([a-z0-9-]+)(?:\/|$)/);
@@ -14,7 +16,7 @@ export function scopedFetch(input: RequestInfo | URL, init?: RequestInit): Promi
   const deadline = AbortSignal.timeout(20000);
   return fetch(typeof input === 'string' ? scopedApiPath(input) : input, {...init, signal: original ? AbortSignal.any([original,deadline]) : deadline});
 }
-export function workspacePagePath(path: string): string {
+export function workspacePagePath(path: string, lang?: Lang): string {
   const slug = currentWorkspaceSlug();
-  return slug ? `/w/${slug}${path === '/' ? '' : path}` : path;
+  return slug ? `/w/${slug}${path === '/' ? '' : path}` : localizedPublicPath(path, lang ?? getBrowserLanguage());
 }

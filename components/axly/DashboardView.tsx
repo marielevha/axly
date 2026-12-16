@@ -14,8 +14,10 @@ import { Podium } from "@/components/axly/Podium";
 import { PromptRoulette } from "@/components/axly/PromptRoulette";
 import { Card, Button, Avatar, Tag, timeAgo, EmptyState } from "@/components/axly/ui";
 import { cn } from "@/lib/utils";
+import type { ReactNode } from 'react';
+import { workspacePagePath } from '@/lib/workspace-client';
 
-interface StatsPayload {
+export interface StatsPayload {
   kpis: Kpis;
   top3: { rank: number; prompt: Prompt }[];
   trending: Prompt[];
@@ -54,6 +56,8 @@ export function DashboardView({
   me,
   signedIn,
   onSignIn,
+  afterPodium,
+  initialData,
 }: {
   onOpenPrompt: (id: string) => void;
   onNavigate: (view: string, categorySlug?: string) => void;
@@ -61,17 +65,20 @@ export function DashboardView({
   me: Me | null;
   signedIn: boolean;
   onSignIn: () => void;
+  afterPodium?: ReactNode;
+  initialData?: StatsPayload;
 }) {
-  const { data, loading, error: loadError, reload: retryLoad } = useApi<StatsPayload>("/api/stats");
-  const { t } = useI18n();
+  const { data, loading, error: loadError, errorStatus, reload: retryLoad } = useApi<StatsPayload>("/api/stats", [], initialData ?? null);
+  const { t, lang } = useI18n();
 
   const published = me?.stats?.published ?? 0;
   const badges = me?.badges ?? [];
 
-  if (loadError) return <ApiErrorNotice message={loadError} onRetry={retryLoad} />;
+  if (loadError && (!initialData || !data || errorStatus !== 0 && (errorStatus ?? 0) < 500)) return <div className="space-y-6"><ApiErrorNotice message={loadError} onRetry={retryLoad} />{afterPodium}</div>;
 
   return (
     <div className="space-y-10">
+      {loadError && <ApiErrorNotice message={loadError} onRetry={retryLoad} />}
       {/* ============================== 1. HERO ============================== */}
       <section className="axly-hero-bg relative overflow-hidden rounded-3xl border border-line bg-panel">
         {/* playful stickers */}
@@ -135,6 +142,8 @@ export function DashboardView({
         )}
       </section>
 
+      {afterPodium}
+
       {/* ========================== 3. FIND YOUR MAGIC ========================== */}
       <section>
         <SectionHeader
@@ -152,9 +161,10 @@ export function DashboardView({
             {(data?.categories ?? []).slice(0, 8).map((c, i) => {
               const tint = CATEGORY_TINTS[i % CATEGORY_TINTS.length];
               return (
-                <button
+                <a
+                  href={workspacePagePath(`/explore/${encodeURIComponent(c.slug)}`, lang)}
                   key={c.id}
-                  onClick={() => onNavigate("explore", c.slug)}
+                  onClick={event => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); onNavigate("explore", c.slug); }}
                   className={cn(
                     "group flex cursor-pointer flex-col items-start gap-2 rounded-2xl border border-line p-4 text-left transition-all duration-200 hover:-translate-y-1",
                     tint.bg,
@@ -172,7 +182,7 @@ export function DashboardView({
                   <span className="text-[11.5px] font-medium text-subtle tabular-nums">
                     {c.promptCount} {c.promptCount > 1 ? t("AccountsView.prompts") : t("DashboardView.prompt")}
                   </span>
-                </button>
+                </a>
               );
             })}
           </div>

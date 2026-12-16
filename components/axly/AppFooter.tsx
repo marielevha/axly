@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { PublicLink as Link } from '@/components/axly/PublicLink';
 import { ArrowUpRight, Coffee, Globe2, Sparkles } from 'lucide-react';
 import { AxlyLogo } from '@/components/axly/AxlyMascot';
 import { useAppFeatures } from '@/components/axly/AppFeatures';
@@ -23,6 +23,7 @@ export function AppFooter({signedIn}: {signedIn?: boolean}) {
           <Link className={linkClass} href="/explore">{t('AxlyApp.explore')}</Link>
           <Link className={linkClass} href="/leaderboard">{t('AxlyApp.the.podium')}</Link>
           <Link className={linkClass} href="/community">{t('AxlyApp.the.club')}</Link>
+          <Link className={linkClass} href="/product">{t('product.discover')}</Link>
           <Link className={linkClass} href="/pricing">{t('public.pricing.link')}</Link>
           {signedIn === false && <Link className={linkClass} href="/register">{t('footer.join')}</Link>}
           {signedIn === true && <Link className={linkClass} href="/settings">{t('AxlyApp.account.settings')}</Link>}

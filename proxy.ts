@@ -4,6 +4,7 @@ import { getSessionFromRequest } from '@/lib/auth/session';
 import { englishPagePath } from '@/lib/route-aliases';
 import { communityOnlyEnabled, isExtendedFeaturePath, supportEnabled, isSupportFeaturePath } from '@/lib/app-features';
 import { logger, newRequestId, requestFields, REQUEST_ID_HEADER } from '@/lib/logger';
+import { isKnownPrivatePage, isPublicPage, localizedPublicPath, LOCALE_HEADER, splitPublicLocale } from '@/lib/public-routes';
 // Every request gets an id, forwarded to route handlers and returned to the client
 // (and thus to the Caddy access log) to correlate application and HTTP logs.
 export async function proxy(req: NextRequest) {
@@ -15,10 +16,26 @@ export async function proxy(req: NextRequest) {
   return response;
 }
 async function route(req: NextRequest, headers: Headers): Promise<NextResponse> {
-  const pass = () => NextResponse.next({ request: { headers } });
+  const localized = splitPublicLocale(req.nextUrl.pathname);
+  // Derive locale from the URL, never a client-supplied header.
+  headers.delete(LOCALE_HEADER);
+  if (localized.lang) headers.set(LOCALE_HEADER, localized.lang);
+  const pass = () => {
+    const response = NextResponse.next({ request: { headers } });
+    if (localized.lang && req.cookies.get('axly-lang')?.value !== localized.lang) response.cookies.set('axly-lang', localized.lang, { path: '/', maxAge: 31536000, sameSite: 'lax' });
+    return response;
+  };
   const context = () => requestFields({ headers, method: req.method, url: req.url });
-  const path = req.nextUrl.pathname;
-  if (['/pricing','/terms','/privacy','/refunds'].includes(path) && ['GET','HEAD'].includes(req.method)) return pass();
+  const path = localized.path;
+  if (['GET','HEAD'].includes(req.method)) {
+    if (localized.lang && isKnownPrivatePage(path)) return NextResponse.redirect(publicUrl(path + req.nextUrl.search, req), 308);
+    if (path === '/robots.txt' || path === '/sitemap.xml' || /^\/sitemaps\/(?:pages|prompts-[1-9]\d*|categories-[1-9]\d*)\.xml$/.test(path)) return pass();
+    if (isPublicPage(path)) {
+      if (!localized.lang) return NextResponse.redirect(publicUrl(localizedPublicPath(path, 'en') + req.nextUrl.search, req), 308);
+      return pass();
+    }
+  }
+  if ((['/product','/pricing','/terms','/privacy','/refunds'].includes(path) || /^\/product\/(?:library|collections|members)-(?:fr|en)(?:-dark)?\.jpg$/.test(path)) && ['GET','HEAD'].includes(req.method)) return pass();
   // Signed payment events must still reconcile existing transactions when the UI is hidden.
   if (/^\/api\/support\/webhooks\/[a-z]+$/.test(path) && req.method === 'POST') return pass();
   if (!supportEnabled() && isSupportFeaturePath(englishPagePath(path) ?? path)) return new NextResponse(null,{status:404});
@@ -37,7 +54,7 @@ async function route(req: NextRequest, headers: Headers): Promise<NextResponse> 
   if (/^\/api\/support\/webhooks\/[a-z]+$/.test(path) && req.method === 'POST') return pass();
   const canonical = englishPagePath(path);
   if (canonical && ['GET', 'HEAD'].includes(req.method)) {
-    return NextResponse.redirect(publicUrl(canonical + req.nextUrl.search, req), 308);
+    return NextResponse.redirect(publicUrl(localizedPublicPath(canonical, localized.lang ?? 'en') + req.nextUrl.search, req), 308);
   }
   if (['/login','/register','/forgot-password','/reset-password','/verify-email','/unavailable'].includes(path) || path.startsWith('/api/auth/') || path.startsWith('/_next/') || ['/favicon.ico', '/axly-notif.svg'].includes(path)) return pass();
   if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !isSameOrigin(req)) {
@@ -50,6 +67,8 @@ async function route(req: NextRequest, headers: Headers): Promise<NextResponse> 
   const publicPage = /^\/(?:explore(?:\/[^/]+)?|leaderboard|community|prompts\/[0-9a-f-]{36})?\/?$/i.test(path);
   const publicApi = /^\/api\/(?:me|stats|community|categories|ai-models|top|prompts(?:\/(?:random|[0-9a-f-]{36}(?:\/(?:comments|reviews))?))?)$/i.test(path);
   if (['GET','HEAD'].includes(req.method) && (publicPage || publicApi || path === '/api/community/catalog' || /^\/api\/prompts\/[0-9a-f-]{36}\/reuse$/i.test(path) || path.startsWith('/invite/') || path.startsWith('/api/invitations/'))) return pass();
+  // Let Next render a genuine 404; unknown pages must not become login redirects.
+  if (['GET','HEAD'].includes(req.method) && !path.startsWith('/api/') && !isKnownPrivatePage(path)) return NextResponse.rewrite(new URL('/_not-found', req.url), { status: 404, request: { headers }, headers: { 'x-robots-tag': 'noindex' } });
   try { if (await getSessionFromRequest(req)) return pass(); }
   catch (error) {
     logger.error('proxy.session_unavailable', { ...context(), error });

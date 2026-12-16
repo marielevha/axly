@@ -50,10 +50,12 @@ export function PromptDetailView({
   canModerate = false,
   onEdit,
   focus,
+  initialPrompt,
 }: {
   /** Zone to scroll to on open (from a notification). `nonce` makes repeated clicks work. */
   focus?: { target: "reviews" | "comments"; nonce: number } | null;
   promptId: string;
+  initialPrompt?: Prompt | null;
   onBack: () => void;
   signedIn: boolean;
   onSignIn: () => void;
@@ -62,7 +64,7 @@ export function PromptDetailView({
   canModerate?: boolean;
   onEdit?: (prompt: Prompt) => void;
 }) {
-  const detail = useApi<VersionsPayload>(`/api/prompts/${promptId}`);
+  const detail = useApi<VersionsPayload>(`/api/prompts/${promptId}`, [], initialPrompt ? { prompt: initialPrompt, versions: [] } : null);
   const reviewsApi = useApi<ReviewsPayload>(`/api/prompts/${promptId}/reviews`);
   const commentsApi = useApi<CommentsPayload>(`/api/prompts/${promptId}/comments`);
 
@@ -132,11 +134,13 @@ export function PromptDetailView({
   const [restoring, setRestoring] = useState(false);
   const [restoreError, setRestoreError] = useState<string | null>(null);
 
-  const prompt = detail.data?.prompt;
+  const prompt = detail.errorStatus === 404 || detail.errorStatus === 403 ? undefined : detail.data?.prompt;
   const { t, lang } = useI18n();
   const { communityOnly } = useAppFeatures();
-  if (detail.error && detail.errorStatus !== 404) return <ApiErrorNotice message={detail.error} onRetry={() => Promise.all([detail.reload(),reviewsApi.reload(),commentsApi.reload()])} />;
-  if (prompt && (reviewsApi.error || commentsApi.error)) return <ApiErrorNotice message={reviewsApi.error || commentsApi.error} onRetry={() => Promise.all([detail.reload(),reviewsApi.reload(),commentsApi.reload()])} />;
+  const transient = (status: number | null) => status === 0 || (status ?? 0) >= 500;
+  const snapshot = Boolean(initialPrompt && prompt);
+  if (detail.error && detail.errorStatus !== 404 && !(snapshot && transient(detail.errorStatus))) return <ApiErrorNotice message={detail.error} onRetry={() => Promise.all([detail.reload(),reviewsApi.reload(),commentsApi.reload()])} />;
+  if (prompt && (reviewsApi.error || commentsApi.error) && !snapshot) return <ApiErrorNotice message={reviewsApi.error || commentsApi.error} onRetry={() => Promise.all([detail.reload(),reviewsApi.reload(),commentsApi.reload()])} />;
   if (detail.loading) {
     return (
       <div className="flex items-center justify-center py-24 text-subtle">
@@ -212,6 +216,7 @@ export function PromptDetailView({
 
   return (
     <div className="space-y-5 anim-fade-up">
+      {(detail.error || reviewsApi.error || commentsApi.error) && <ApiErrorNotice message={detail.error || reviewsApi.error || commentsApi.error} onRetry={() => Promise.all([detail.reload(),reviewsApi.reload(),commentsApi.reload()])} />}
       {!communityOnly && <PromptSharingTools key={prompt.id} prompt={prompt} isOwn={isOwn} />}
       <button
         onClick={onBack}

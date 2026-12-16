@@ -4,6 +4,7 @@ import type { Prompt } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
 import { AxlyMascot } from "@/components/axly/AxlyMascot";
 import { StarRating, Card, Button, Avatar } from "@/components/axly/ui";
+import { PromptLink } from '@/components/axly/PromptLink';
 import { cn } from "@/lib/utils";
 
 /**
@@ -95,7 +96,7 @@ function PodiumSlot({
             featured ? "text-lg" : "text-[15px]",
           )}
         >
-          {prompt.title}
+          <PromptLink promptId={prompt.id} onOpen={onOpen}>{prompt.title}</PromptLink>
         </h3>
         <p className="mt-1 line-clamp-2 text-[13px] text-subtle">{prompt.description}</p>
       </div>

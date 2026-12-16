@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import type { Prompt } from "@/lib/types";
 import { useI18n, tDifficulty, tModel } from "@/lib/i18n";
 import { Card, StarRating, CopyButton, FavoriteButton, Avatar, timeAgo } from "@/components/axly/ui";
+import { PromptLink } from '@/components/axly/PromptLink';
 import { FittedTags } from "@/components/axly/FittedTags";
 
 export function PromptCard({
@@ -58,7 +59,7 @@ export function PromptCard({
 
       <div>
         <h3 className="line-clamp-2 min-h-[2.6rem] font-display text-[15px] font-semibold leading-snug text-ink group-hover:text-brand transition-colors">
-          {prompt.title}
+          <PromptLink promptId={prompt.id} onOpen={onOpen}>{prompt.title}</PromptLink>
         </h3>
         <p className="mt-1 line-clamp-2 min-h-[2.65rem] text-[13px] leading-relaxed text-subtle">
           {prompt.description}
@@ -96,16 +97,13 @@ export function PromptCard({
               className="w-full"
               label={t("PromptCard.copy")}
             />
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onOpen(prompt.id);
-              }}
+            <PromptLink
+              promptId={prompt.id}
+              onOpen={onOpen}
               className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg bg-brand px-3 text-[13px] font-medium text-white hover:brightness-110 cursor-pointer transition-all"
             >
               <Eye size={14} /> {t("PromptCard.view")}
-            </button>
+            </PromptLink>
           </div>
         </div>
       </div>
@@ -124,13 +122,12 @@ export function PromptRow({
   const [copies, setCopies] = useState(prompt.copyCount);
   const { t, lang } = useI18n();
   return (
-    <button
-      type="button"
+    <div
       onClick={() => onOpen(prompt.id)}
       className="grid w-full cursor-pointer grid-cols-[1fr_auto] items-center gap-3 border-b border-line px-4 py-3 text-left transition-colors hover:bg-[var(--axly-elevated)] md:grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,1.1fr)_auto]"
     >
       <div className="min-w-0">
-        <p className="truncate font-medium text-ink">{prompt.title}</p>
+        <p className="truncate font-medium text-ink"><PromptLink promptId={prompt.id} onOpen={onOpen}>{prompt.title}</PromptLink></p>
         <p className="mt-0.5 truncate text-xs text-subtle">{prompt.description}</p>
       </div>
       <div className="hidden md:flex items-center gap-2 text-xs text-subtle">
@@ -147,7 +144,7 @@ export function PromptRow({
         </span>
         <CopyButton text={prompt.body} promptId={prompt.id} size="sm" label={translate(lang, "components.axly.PromptCard.message")} onCopied={(n) => n !== undefined && setCopies(n)} />
       </div>
-    </button>
+    </div>
   );
 }
 
@@ -158,17 +155,20 @@ export function CategoryPill({
   count,
   active,
   onClick,
+  href,
 }: {
+  href?: string;
   name: string;
   icon: React.ElementType;
   count: number;
   active?: boolean;
   onClick?: () => void;
 }) {
+  const Element = href ? 'a' : 'button';
   return (
-    <button
-      type="button"
-      onClick={onClick}
+    <Element
+      href={href}
+      onClick={event => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; if(href)event.preventDefault(); onClick?.(); }}
       className={cn(
         "inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-[13px] font-medium transition-all cursor-pointer",
         active
@@ -181,6 +181,6 @@ export function CategoryPill({
       <span className="rounded-full bg-[var(--axly-elevated)] px-1.5 py-0.5 text-[10px] tabular-nums">
         {count}
       </span>
-    </button>
+    </Element>
   );
 }

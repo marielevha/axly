@@ -1,6 +1,6 @@
 "use client";
 import { ApiErrorNotice } from "@/components/axly/ApiErrorNotice";
-import { scopedFetch } from '@/lib/workspace-client';
+import { scopedFetch, workspacePagePath } from '@/lib/workspace-client';
 
 
 import { useEffect, useState } from "react";
@@ -32,14 +32,18 @@ export function ExploreView({
   onSignIn,
   signedIn,
   initialCategory = null,
+  initialPrompts,
+  onCategoryChange,
 }: {
   onOpenPrompt: (id: string) => void;
   categories: Category[];
   onSignIn: () => void;
   signedIn: boolean;
   initialCategory?: string | null;
+  initialPrompts?: Prompt[];
+  onCategoryChange?: (category: string | null) => void;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<string | null>(initialCategory);
   const [model, setModel] = useState<string>("");
@@ -60,19 +64,20 @@ export function ExploreView({
   if (searchDebounce) params.set('search',searchDebounce);
   if (category) params.set('category',category);
   if (model) params.set('model',model);
-  const promptsApi = useApi<{ prompts: Prompt[] }>(`/api/prompts?${params}`);
+  const promptsApi = useApi<{ prompts: Prompt[] }>(`/api/prompts?${params}`, [], initialPrompts && category === initialCategory && !search && !model && sort === 'popular' ? { prompts: initialPrompts } : null);
   const results = promptsApi.data?.prompts ?? [];
   const loading = promptsApi.loading;
 
   const hasFilters = Boolean(search || category || model);
 
-  if (promptsApi.error) return <ApiErrorNotice message={promptsApi.error} onRetry={promptsApi.reload} />;
+  if (promptsApi.error && (!initialPrompts || !promptsApi.data || promptsApi.errorStatus !== 0 && (promptsApi.errorStatus ?? 0) < 500)) return <ApiErrorNotice message={promptsApi.error} onRetry={promptsApi.reload} />;
 
   return (
     <div className="space-y-4">
+      {promptsApi.error && <ApiErrorNotice message={promptsApi.error} onRetry={promptsApi.reload} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-xl font-bold tracking-tight text-ink">{t("AxlyApp.explore")}</h1>
+          <h1 className="font-display text-xl font-bold tracking-tight text-ink">{categories.find(c => c.slug === category)?.name ?? t("AxlyApp.explore")}</h1>
           <p className="text-sm text-subtle">{t("ExploreView.the.team.s.prompt.library.search.filter.copy")}</p>
         </div>
         <div className="flex items-center gap-2">
@@ -164,22 +169,24 @@ export function ExploreView({
       {/* categories */}
       <div className="flex flex-wrap gap-1.5">
         <CategoryPill
+          href={workspacePagePath("/explore", lang)}
           name={t("BadgeCollection.all")}
           icon={LucideIcons.Sparkles}
           count={categories.reduce((a, c) => a + c.promptCount, 0)}
           active={category === null}
-          onClick={() => setCategory(null)}
+          onClick={() => { setCategory(null); onCategoryChange?.(null); }}
         />
         {categories.map((c) => {
           const Icon = ICONS[c.icon] ?? LucideIcons.Sparkles;
           return (
             <CategoryPill
               key={c.id}
-              name={c.name}
+              href={workspacePagePath(`/explore/${encodeURIComponent(c.slug)}`, lang)}
+            name={c.name}
               icon={Icon}
               count={c.promptCount}
               active={category === c.slug}
-              onClick={() => setCategory(category === c.slug ? null : c.slug)}
+              onClick={() => { setCategory(c.slug); onCategoryChange?.(c.slug); }}
             />
           );
         })}

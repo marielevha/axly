@@ -3,7 +3,10 @@ import { translate } from "@/lib/translations";
 
 import { AdaptiveNavigation } from "@/components/axly/AdaptiveNavigation";
 import { AppFooter } from '@/components/axly/AppFooter';
-import { useRouter } from 'next/navigation';
+import { ProductIntro } from '@/components/axly/ProductIntro';
+import { useRouter, usePathname } from 'next/navigation';
+import type { PublicPageData } from '@/lib/public-page-data';
+import { splitPublicLocale } from '@/lib/public-routes';
 import { useSessionCache } from '@/components/axly/SessionCache';
 import { DismissibleDetails } from '@/components/axly/DismissibleDetails';
 import { useDismissiblePopover } from '@/lib/use-dismissible-popover';
@@ -101,7 +104,7 @@ function readLegacyQuery(): UrlState | null {
 function readUrl(): UrlState {
   const legacy = readLegacyQuery();
   if (legacy) return legacy;
-  let parts = window.location.pathname.split("/").filter(Boolean).map((s) => {
+  let parts = splitPublicLocale(window.location.pathname).path.split("/").filter(Boolean).map((s) => {
     try {
       return decodeURIComponent(s);
     } catch {
@@ -149,23 +152,24 @@ const NAV: { key: ViewKey; fr: string; en: string; icon: React.ElementType }[] =
   { key: "community", fr: translate('fr', "AxlyApp.the.club"), en: translate('en', "AxlyApp.the.club"), icon: Users },
 ];
 
-export function AxlyApp({ pageContent }: { pageContent?: ReactNode } = {}) {
+export function AxlyApp({ pageContent, homeIntro, initialPublic }: { pageContent?: ReactNode; homeIntro?: ReactNode; initialPublic?: PublicPageData } = {}) {
   return (
     <>
-      <HomeInner pageContent={pageContent} />
+      <HomeInner pageContent={pageContent} homeIntro={homeIntro} initialPublic={initialPublic} />
     </>
   );
 }
 
-function HomeInner({ pageContent }: { pageContent?: ReactNode }) {
+function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: ReactNode; homeIntro?: ReactNode; initialPublic?: PublicPageData }) {
+  const pathname = usePathname();
   const router = useRouter();
   const sessionCache = useSessionCache();
   const hasPageContent = pageContent !== undefined;
   const { communityOnly, supportEnabled } = useAppFeatures();
   const { t, lang } = useI18n();
-  const [view, setView] = useState<ViewKey>("dashboard");
-  const [exploreCategory, setExploreCategory] = useState<string | null>(null);
-  const [openPromptId, setOpenPromptId] = useState<string | null>(null);
+  const [view, setView] = useState<ViewKey>(initialPublic?.view === 'explore' ? 'explore' : 'dashboard');
+  const [exploreCategory, setExploreCategory] = useState<string | null>(initialPublic?.category ?? null);
+  const [openPromptId, setOpenPromptId] = useState<string | null>(initialPublic?.promptId ?? null);
   const [promptFocus, setPromptFocus] = useState<{ target: "reviews" | "comments"; nonce: number } | null>(null);
   const [theme, setTheme] = useState<"dark" | "light">("light");
   const [editingPrompt, setEditingPrompt] = useState<Prompt | null>(null);
@@ -177,7 +181,7 @@ function HomeInner({ pageContent }: { pageContent?: ReactNode }) {
   const notificationsRef = useDismissiblePopover<HTMLDivElement>(notifOpen, () => setNotifOpen(false));
   const [top3Celebration, setTop3Celebration] = useState(false);
   // true once the address bar has been read, so a refresh keeps the current page
-  const [routed, setRouted] = useState(false);
+  const [routed, setRouted] = useState(Boolean(initialPublic));
   const [workspaceSlug, setWorkspaceSlug] = useState<string | null>(null);
   useEffect(() => setWorkspaceSlug(currentWorkspaceSlug()), []);
   const firstSync = useRef(true);
@@ -201,6 +205,8 @@ function HomeInner({ pageContent }: { pageContent?: ReactNode }) {
     else setView((v) => (v === "editor" ? "dashboard" : v));
     setExploreCategory(u.category);
     setOpenPromptId(u.prompt);
+    const focusTarget = window.location.hash.slice(1);
+    if (u.prompt && (focusTarget === 'reviews' || focusTarget === 'comments')) setPromptFocus({ target: focusTarget, nonce: Date.now() });
     setEditingPrompt(editing);
     setRouted(true);
   }, [communityOnly, hasPageContent]);
@@ -214,7 +220,7 @@ function HomeInner({ pageContent }: { pageContent?: ReactNode }) {
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [applyUrl]);
+  }, [applyUrl, pathname]);
 
   // keep the address bar in sync with the current page
   useEffect(() => {
@@ -261,6 +267,7 @@ function HomeInner({ pageContent }: { pageContent?: ReactNode }) {
   const membershipsApi = useApi<{ workspaces: WorkspaceSummary[] }>(signedIn && !communityOnly ? '/api/workspaces' : null);
   const workspace = membershipsApi.data?.workspaces.find(w => w.slug === workspaceSlug);
   const isWorkspace = Boolean(workspaceSlug);
+  const dashboardIntro = !isWorkspace ? (homeIntro ?? <ProductIntro />) : undefined;
   const meEmail = me?.email ?? null;
   const role = me?.role ?? null;
   const isAdmin = role === "Administrateur";
@@ -303,19 +310,24 @@ function HomeInner({ pageContent }: { pageContent?: ReactNode }) {
       window.location.assign(`/login?next=${encodeURIComponent(workspacePagePath(VIEW_PATHS[v]))}`);
       return;
     }
-    if (hasPageContent) { router.push(buildPath(v as ViewKey, categorySlug ?? null, null, null)); return; }
+    if (hasPageContent || (!isWorkspace && ['dashboard','explore','leaderboard','community'].includes(v))) { setPaletteOpen(false); router.push(buildPath(v as ViewKey, categorySlug ?? null, null, null)); return; }
     if (v === "explore") setExploreCategory(categorySlug ?? null);
     setView(v as ViewKey);
     setOpenPromptId(null);
     setPaletteOpen(false);
-  }, [signedIn, communityOnly, hasPageContent, router]);
+  }, [signedIn, communityOnly, hasPageContent, router, isWorkspace]);
 
   const openPrompt = useCallback((id: string, target?: "reviews" | "comments") => {
-    if (hasPageContent) { router.push(workspacePagePath(`/prompts/${id}`)); return; }
+    if (hasPageContent || !isWorkspace) {
+      setPaletteOpen(false);
+      setPromptFocus(target ? { target, nonce: Date.now() } : null);
+      router.push(workspacePagePath(`/prompts/${id}`) + (target ? `#${target}` : ''));
+      return;
+    }
     setOpenPromptId(id);
     setPromptFocus(target ? { target, nonce: Date.now() } : null);
     setPaletteOpen(false);
-  }, [hasPageContent, router]);
+  }, [hasPageContent, router, isWorkspace]);
 
   // live notifications: refresh the bell every 30s + system popups when opted in
   useNotificationPolling({
@@ -335,8 +347,8 @@ function HomeInner({ pageContent }: { pageContent?: ReactNode }) {
     },
   });
 
-  const categoriesApi = useApi<{ categories: Category[] }>("/api/stats");
-  const categories = categoriesApi.data?.categories ?? [];
+  const categoriesApi = useApi<{ categories: Category[] }>("/api/stats", [], initialPublic ? { categories: initialPublic.categories } : null);
+  const categories = categoriesApi.data?.categories ?? initialPublic?.categories ?? [];
 
   function signIn() {
     window.location.href = "/api/auth/login";
@@ -581,10 +593,10 @@ function HomeInner({ pageContent }: { pageContent?: ReactNode }) {
 
       {/* ---------------- MAIN ---------------- */}
       <main className="mx-auto w-full max-w-[1280px] flex-1 p-4 pb-6 md:p-6 lg:pb-8 lg:p-7">
-        {hasPageContent ? pageContent : meApi.error ? <ApiErrorNotice message={meApi.error} onRetry={() => Promise.all([meApi.reload(),categoriesApi.reload()])} /> : <>
+        {hasPageContent ? pageContent : meApi.error && !initialPublic ? <div className="space-y-6"><ApiErrorNotice message={meApi.error} onRetry={() => Promise.all([meApi.reload(),categoriesApi.reload()])} />{view === 'dashboard' && !openPromptId && dashboardIntro}</div> : <>
         {signedIn && !isWorkspace && me?.emailVerified === false && <EmailVerificationBanner email={me.email} />}
         {isWorkspace && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line border-l-4 bg-panel px-4 py-3" style={{ borderLeftColor: workspace?.accent ?? '#EB6739' }}><div><p className="text-xs font-bold text-ink">{translate(lang, "components.axly.AxlyApp.axly.teams")}{" "}{workspace?.name ?? workspaceSlug}</p><p className="mt-1 text-[11px] text-subtle">{translate(lang, "components.axly.AxlyApp.private.professional.workspace.never.published.automatically.in.community")}</p></div><a href={`/w/${workspaceSlug}/members`} className="text-xs font-semibold text-brand">{translate(lang, "components.axly.AxlyApp.members.and.settings")}</a></div>}
-        {!routed || (!signedIn && !openPromptId && PERSONAL_VIEWS.has(view)) ? (
+        {(!routed && !homeIntro) || (!signedIn && !openPromptId && PERSONAL_VIEWS.has(view)) ? (
           <div className="flex justify-center py-24 text-subtle">
             <Loader2 size={20} className="animate-spin" />
           </div>
@@ -624,9 +636,11 @@ function HomeInner({ pageContent }: { pageContent?: ReactNode }) {
           )
         ) : openPromptId ? (
           <PromptDetailView
+            key={`${openPromptId}-${lang}`}
+            initialPrompt={initialPublic?.promptId === openPromptId ? initialPublic.prompt : undefined}
             promptId={openPromptId}
             focus={promptFocus}
-            onBack={() => setOpenPromptId(null)}
+            onBack={() => isWorkspace ? setOpenPromptId(null) : navigate(view, exploreCategory ?? undefined)}
             signedIn={signedIn}
             onSignIn={signIn}
             meEmail={meEmail}
@@ -636,6 +650,9 @@ function HomeInner({ pageContent }: { pageContent?: ReactNode }) {
           />
         ) : view === "dashboard" ? (
           <DashboardView
+            key={`home-${lang}`}
+            initialData={initialPublic?.stats}
+            afterPodium={dashboardIntro}
             onOpenPrompt={openPrompt}
             onNavigate={navigate}
             onCreate={() => openEditor()}
@@ -645,6 +662,9 @@ function HomeInner({ pageContent }: { pageContent?: ReactNode }) {
           />
         ) : view === "explore" ? (
           <ExploreView
+            key={`explore-${lang}-${exploreCategory ?? "all"}`}
+            initialPrompts={initialPublic?.view === 'explore' ? initialPublic.prompts : undefined}
+            onCategoryChange={slug => navigate("explore", slug ?? undefined)}
             onOpenPrompt={openPrompt}
             categories={categories}
             signedIn={signedIn}
