@@ -15,7 +15,7 @@ const compile=(file,deps={})=>{const mod={exports:{}};new Function('require','mo
    const legacy=await proxy(new NextRequest('https://axly.test'+resource));assert.equal(legacy.status,308);assert.equal(legacy.headers.get('location'),'https://axly.test'+routes.localizedPublicPath(resource,'en'));
    const localized=await proxy(new NextRequest('https://axly.test'+routes.localizedPublicPath(resource,'fr'),{headers:{[routes.LOCALE_HEADER]:'en',cookie:'app_session=invalid'}}));assert.equal(localized.headers.get('x-middleware-next'),'1');assert.equal(localized.headers.get('x-middleware-request-'+routes.LOCALE_HEADER),'fr');
   }
-  for(const resource of ['/missing','/fr/missing']){const r=await proxy(new NextRequest('https://axly.test'+resource));assert.equal(r.status,404);assert.equal(r.headers.get('x-robots-tag'),'noindex');}
+  for(const resource of ['/missing','/fr/missing']){const r=await proxy(new NextRequest('https://axly.test'+resource));assert.equal(r.headers.get('x-middleware-next'),'1');assert.equal(r.headers.get('x-middleware-rewrite'),null);assert.equal(r.headers.get('x-robots-tag'),'noindex');}
   const uploads=await proxy(new NextRequest('https://axly.test/uploads/private.png'));assert.equal(uploads.status,307,'Existing upload authentication stays enforced');
  }
  const ctx=load(path.join(root,'lib/workspace-context.ts'));

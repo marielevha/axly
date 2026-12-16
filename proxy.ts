@@ -68,7 +68,13 @@ async function route(req: NextRequest, headers: Headers): Promise<NextResponse> 
   const publicApi = /^\/api\/(?:me|stats|community|categories|ai-models|top|prompts(?:\/(?:random|[0-9a-f-]{36}(?:\/(?:comments|reviews))?))?)$/i.test(path);
   if (['GET','HEAD'].includes(req.method) && (publicPage || publicApi || path === '/api/community/catalog' || /^\/api\/prompts\/[0-9a-f-]{36}\/reuse$/i.test(path) || path.startsWith('/invite/') || path.startsWith('/api/invitations/'))) return pass();
   // Let Next render a genuine 404; unknown pages must not become login redirects.
-  if (['GET','HEAD'].includes(req.method) && !path.startsWith('/api/') && !isKnownPrivatePage(path)) return NextResponse.rewrite(new URL('/_not-found', req.url), { status: 404, request: { headers }, headers: { 'x-robots-tag': 'noindex' } });
+  if (['GET','HEAD'].includes(req.method) && !path.startsWith('/api/') && !isKnownPrivatePage(path)) {
+    // The catch-all page calls notFound(). Avoid an internal rewrite: behind
+    // HTTPS termination its request origin can differ from Next's HTTP listener.
+    const response = pass();
+    response.headers.set('x-robots-tag', 'noindex');
+    return response;
+  }
   try { if (await getSessionFromRequest(req)) return pass(); }
   catch (error) {
     logger.error('proxy.session_unavailable', { ...context(), error });
