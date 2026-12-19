@@ -12,7 +12,7 @@ export async function dispatchWorkspace(req: Request, slug: string, path: string
     if (!['GET','HEAD'].includes(req.method) && !isSameOrigin(req)) throw new WorkspaceError('Origine refusée.', 403);
     if (workspace.role === 'viewer' && !['GET','HEAD'].includes(req.method)) throw new WorkspaceError('Le rôle Viewer est limité à la consultation.', 403);
     if (!['GET','HEAD'].includes(req.method)) await requireAvailableSeats(workspace.id);
-    const commercialAccess = ['active','trialing'].includes(workspace.subscription_status) || (!paddleSelected() && workspace.subscription_status === 'configuration_pending' && process.env.NODE_ENV !== 'production');
+    const commercialAccess = ['active','trialing'].includes(workspace.subscription_status) || (billingProvider() === 'stripe' && workspace.subscription_status === 'configuration_pending' && process.env.NODE_ENV !== 'production');
     if (!commercialAccess && !['GET','HEAD'].includes(req.method)) throw new WorkspaceError('Activez un abonnement Teams pour publier dans ce workspace.', 402);
     if (workspace.plan_key === 'starter' && ['studio','analytics','collections'].includes(path[0])) throw new WorkspaceError('Cette fonctionnalité nécessite une offre Team.', 402);
     if (path[0] === 'studio' && !['owner','admin'].includes(workspace.role)) throw new WorkspaceError('Le Badge Studio privé est réservé aux administrateurs du workspace.', 403);
@@ -76,4 +76,4 @@ export async function dispatchWorkspace(req: Request, slug: string, path: string
     });
   } catch (error) { return workspaceFailure(error); }
 }
-import { paddleSelected } from '@/lib/paddle-config';
+import { billingProvider } from '@/lib/billing-provider';

@@ -6,6 +6,9 @@ import { translate } from '@/lib/translations';
 export function PaddlePrice({priceId,fallback,fallbackOnError=false}:{priceId:string|null;fallback:React.ReactNode;fallbackOnError?:boolean}) {
   const {lang} = useI18n(); const [total,setTotal] = useState<string>(),[paddleEnabled,setPaddleEnabled] = useState(false),[failed,setFailed] = useState(false),[trial,setTrial] = useState<number>();
   useEffect(()=>{let disposed=false; setTotal(undefined);
+    setPaddleEnabled(false); setFailed(false); setTrial(undefined);
+    // Creem product IDs and Stripe price IDs use the server catalog, never Paddle's SDK.
+    if (!priceId?.startsWith('pri_')) return;
     void (async()=>{const response=await fetch('/api/billing/paddle/config'); if(response.status===404)return; setPaddleEnabled(true); if(!response.ok||!priceId){if(!disposed)setFailed(true);return;}
       const config=await response.json(); const paddle=await initializePaddle({environment:config.environment,token:config.token});
       if(!paddle)throw new Error('Paddle unavailable');

@@ -40,6 +40,7 @@ async function route(req: NextRequest, headers: Headers): Promise<NextResponse> 
   if (/^\/api\/support\/webhooks\/[a-z]+$/.test(path) && req.method === 'POST') return pass();
   if (!supportEnabled() && isSupportFeaturePath(englishPagePath(path) ?? path)) return new NextResponse(null,{status:404});
   if (path === '/api/billing/paddle/webhook' && req.method === 'POST') return pass();
+  if (path === '/api/billing/creem/webhook' && req.method === 'POST') return pass();
   if (['/paddle-checkout', '/api/billing/paddle/config'].includes(path) && ['GET','HEAD'].includes(req.method)) return pass();
   if ((path === '/api/mail/webhook' || path === '/api/mail/unsubscribe') && req.method === 'POST') return pass();
   if (path === '/mail/unsubscribe' && ['GET','HEAD'].includes(req.method)) return pass();

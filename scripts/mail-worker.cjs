@@ -9,6 +9,8 @@ const { ensureMailSchema } = load(path.join(root, 'lib/mail-schema.ts'));
 // The existing deployment-managed worker also retries durable Paddle deliveries.
 const paddleEnabled = Boolean(process.env.PADDLE_WEBHOOK_SECRET && process.env.PADDLE_ENVIRONMENT);
 const processPaddleInbox = paddleEnabled ? load(path.join(root, 'lib/paddle-billing.ts')).processPaddleInbox : null;
+const creemEnabled = Boolean(process.env.CREEM_API_KEY && process.env.CREEM_WEBHOOK_SECRET && process.env.CREEM_ENVIRONMENT);
+const processCreemInbox = creemEnabled ? load(path.join(root, 'lib/creem-billing.ts')).processCreemInbox : null;
 // Structured logs (journald). Falls back to silence if the logger cannot be loaded.
 const silent = { info() {}, warn() {}, error() {} };
 const logger = load(path.join(root, 'lib/logger.ts')).logger || silent;
@@ -54,6 +56,10 @@ const once = process.argv.includes('--once');
     if (processPaddleInbox) {
       try { await processPaddleInbox(5); }
       catch (error) { logger.error('billing.paddle_worker_failed', { error }); if (once) process.exitCode = 1; }
+    }
+    if (processCreemInbox) {
+      try { await processCreemInbox(5); }
+      catch { logger.error('billing.creem_worker_failed'); if (once) process.exitCode = 1; }
     }
     try {
       const result = await processMailQueue(once ? 10 : 5);

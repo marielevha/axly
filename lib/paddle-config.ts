@@ -1,8 +1,7 @@
+import { billingProvider } from './billing-provider';
 /** Server configuration. Only publicPaddleConfiguration may be sent to a browser. */
 export function paddleSelected() {
-  const provider = process.env.BILLING_PROVIDER ?? 'stripe';
-  if (!['stripe','paddle'].includes(provider)) throw new Error('BILLING_PROVIDER must be stripe or paddle.');
-  return provider === 'paddle';
+  return billingProvider() === 'paddle';
 }
 export function paddleConfiguration() {
   const environment = process.env.PADDLE_ENVIRONMENT;

@@ -10,7 +10,7 @@ export function legalConfiguration() {
     cndpReference:text('LEGAL_CNDP_REFERENCE'),
     contact: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : '',
     guaranteeDays: Number.isInteger(days) && days >= 0 && days <= 90 ? days : 0,
-    updated:'2026-12-15',
+    updated:'2026-12-18',
   };
 }
 export type LegalConfiguration = ReturnType<typeof legalConfiguration>;

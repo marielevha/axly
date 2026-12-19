@@ -12,8 +12,11 @@ const {validateEnvironmentChanges}=load(path.join(root,'lib/admin-environment.ts
  process.env.LEGAL_CONTACT_EMAIL='legal@example.test';assert.equal(legalConfiguration().contact,'legal@example.test');
  assert.deepEqual(validateEnvironmentChanges({LEGAL_REFUND_GUARANTEE_DAYS:'14',LEGAL_CONTACT_EMAIL:'legal@example.test'}),{LEGAL_REFUND_GUARANTEE_DAYS:'14',LEGAL_CONTACT_EMAIL:'legal@example.test'});
  assert.throws(()=>validateEnvironmentChanges({LEGAL_REFUND_GUARANTEE_DAYS:'-1'}));assert.throws(()=>validateEnvironmentChanges({LEGAL_REFUND_GUARANTEE_DAYS:'100'}));
- const ts=require('typescript'),fs=require('node:fs'),mod={exports:{}};let recurring=true;
+ const ts=require('typescript'),fs=require('node:fs'),mod={exports:{}};let recurring=true,useCreem=false;
  const dependencies={
+  '@/lib/billing-provider':{creemSelected:()=>useCreem},
+  '@/lib/creem-config':{creemConfiguration:()=>({products:{starter:'prod_starter',team:'prod_team'}})},
+  '@/lib/creem-billing':{assertCreemMode(){},creemRequest:async()=>({status:'active',billing_type:recurring?'recurring':'onetime',billing_period:'every-month',price:777,currency:'EUR'})},
   '@/lib/workspaces':{plans:async()=>{throw Error('Database offline');}},
   '@/lib/paddle-config':{paddleSelected:()=>true,paddleConfiguration:()=>({prices:{starter:'pri_starter',team:'pri_team'}})},
   '@/lib/paddle-billing':{paddleRequest:async()=>({status:'active',billing_cycle:recurring?{interval:'month',frequency:1}:null,unit_price:{amount:'777',currency_code:'EUR'}})},
@@ -23,6 +26,8 @@ const {validateEnvironmentChanges}=load(path.join(root,'lib/admin-environment.ts
  new Function('require','module','exports',ts.transpileModule(fs.readFileSync(path.join(root,'lib/public-pricing.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(name=>dependencies[name],mod,mod.exports);
  const prices=await mod.exports.publicPricingPlans();assert.equal(prices.length,2);assert.equal(prices[0].monthly_amount,777);assert.equal(prices[0].currency,'EUR','Use provider data, not invented default prices');
  recurring=false;assert.equal(await mod.exports.publicPricingPlans(),null,'Do not advertise a one-time price as a monthly subscription');
+ useCreem=true;recurring=true;const creemPrices=await mod.exports.publicPricingPlans();assert.equal(creemPrices.length,2);assert.equal(creemPrices[0].monthly_amount,777);assert.equal(creemPrices[0].monthly_price_id,'prod_starter');
+ recurring=false;assert.equal(await mod.exports.publicPricingPlans(),null,'Reject one-time Creem products in monthly pricing');
 
  // Public legal configuration is an explicit allowlist, not an environment dump.
  process.env.LEGAL_OPERATOR_NAME='Publisher fixture';process.env.LEGAL_OPERATOR_ADDRESS='Public address';

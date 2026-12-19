@@ -9,6 +9,9 @@ import { logger } from '@/lib/logger';
 import { AVAILABLE_WORKSPACE_PLANS, validPlan, type StoredPlanKey } from '@/lib/workspace-plans';
 import { paddleSelected, paddleConfiguration } from '@/lib/paddle-config';
 import { paddleSchema } from '@/lib/paddle-schema';
+import { creemSchema } from '@/lib/creem-schema';
+import { creemSelected } from '@/lib/billing-provider';
+import { creemConfiguration } from '@/lib/creem-config';
 import { notifyWorkspaceCreated } from '@/lib/workspace-created-mail';
 import { DEFAULT_LANG, type Lang } from '@/lib/language';
 
@@ -40,6 +43,7 @@ export async function ensureWorkspaces(): Promise<void> {
     CREATE INDEX IF NOT EXISTS workspace_audit_org_idx ON workspace_audit_logs(organization_id,created_at);
   `).then(async () => {
     await getIdentityPool().query(paddleSchema);
+    await getIdentityPool().query(creemSchema);
     for (const { key, name, monthlyAmount: amount } of AVAILABLE_WORKSPACE_PLANS) {
       await getIdentityPool().query('INSERT INTO subscription_plans (key,name,monthly_amount,currency) VALUES ($1,$2,$3,$4) ON CONFLICT(key) DO NOTHING', [key, name, amount, 'USD']);
     }
@@ -53,9 +57,9 @@ export async function identity(req: Request) {
 }
 export async function listWorkspaces(userId: string): Promise<WorkspaceSummary[]> {
   await ensureWorkspaces();
-  const result = await getIdentityPool().query(`SELECT o.id,o.name,o.slug,o.logo,o.accent,o.status,m.role,s.plan_key,s.status AS subscription_status FROM organizations o
+  const result = await getIdentityPool().query(`SELECT o.id,o.name,o.slug,o.logo,o.accent,o.status,m.role,s.plan_key,s.status AS subscription_status,s.provider_mode,s.current_period_end FROM organizations o
     JOIN organization_memberships m ON m.organization_id=o.id JOIN subscriptions s ON s.organization_id=o.id WHERE m.user_id=$1 AND m.status='active' ORDER BY o.name`, [userId]);
-  return result.rows;
+  return result.rows.map(({provider_mode,current_period_end,...row}) => ({...row,subscription_status: String(provider_mode??'').startsWith('creem:') && ['active','trialing'].includes(row.subscription_status) && (!current_period_end || !Number.isFinite(Date.parse(current_period_end)) || Date.parse(current_period_end)<=Date.now()) ? 'unpaid' : row.subscription_status}));
 }
 export async function workspaceFor(slug: string, userId: string): Promise<WorkspaceSummary> {
   if (!/^[a-z0-9][a-z0-9-]{1,62}$/.test(slug)) throw new WorkspaceError('Workspace introuvable.', 404);
@@ -73,6 +77,10 @@ export async function plans(includeRetired = false): Promise<HistoricalWorkspace
   if (paddleSelected() && !includeRetired) {
     const prices = paddleConfiguration().prices;
     return rows.map(row => ({...row, monthly_price_id: prices[row.key as keyof typeof prices] || null, yearly_price_id: null}));
+  }
+  if (creemSelected() && !includeRetired) {
+    const products = creemConfiguration().products;
+    return rows.map(row => ({...row, monthly_price_id: products[row.key as keyof typeof products] || null, yearly_price_id: null}));
   }
   return rows;
 }

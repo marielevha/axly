@@ -15,7 +15,7 @@ import type { WorkspaceSummary } from '@/lib/workspace-types';
 export async function transferContext(slug: string, user: { id: string; email: string }, readOnly = false) {
   const workspace = await workspaceFor(slug, user.id);
   if (!readOnly && workspace.role === 'viewer') throw new WorkspaceError('Le rôle Viewer ne permet pas de publier.', 403);
-  if (!readOnly && !['active','trialing'].includes(workspace.subscription_status) && !(!paddleSelected() && workspace.subscription_status === 'configuration_pending' && process.env.NODE_ENV !== 'production')) throw new WorkspaceError('Abonnement Teams inactif.', 402);
+  if (!readOnly && !['active','trialing'].includes(workspace.subscription_status) && !(billingProvider() === 'stripe' && workspace.subscription_status === 'configuration_pending' && process.env.NODE_ENV !== 'production')) throw new WorkspaceError('Abonnement Teams inactif.', 402);
   if (!readOnly) await requireAvailableSeats(workspace.id);
   const teams = await getIdentityPool().query('SELECT team_id FROM team_memberships WHERE organization_id=$1 AND user_id=$2', [workspace.id, user.id]);
   return { workspace, context: { id: workspace.id, slug, name: workspace.name, role: workspace.role, userId: user.id, email: user.email, pool: await workspacePool(workspace.id), teamIds: teams.rows.map(row => String(row.team_id)) } };
@@ -97,4 +97,4 @@ export async function publishWorkspacePrompt(slug: string, user: { id: string; e
     return identityTransaction(operation());
   });
 }
-import { paddleSelected } from '@/lib/paddle-config';
+import { billingProvider } from '@/lib/billing-provider';

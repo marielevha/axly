@@ -11,6 +11,8 @@ import type { WorkspaceRole } from '@/lib/workspace-context';
 import { sendMail } from '@/lib/mail';
 import { stripeBillingConfiguration } from '@/lib/stripe-billing';
 import { paddleSelected, paddleConfiguration } from '@/lib/paddle-config';
+import { billingProvider, creemSelected } from '@/lib/billing-provider';
+import { creemConfiguration } from '@/lib/creem-config';
 const hash = (value: string): string => createHash('sha256').update(value).digest('hex');
 export async function workspaceOverview(workspace: WorkspaceSummary, currentUserId: string): Promise<WorkspaceOverview> {
   const pool = getIdentityPool();
@@ -25,10 +27,13 @@ export async function workspaceOverview(workspace: WorkspaceSummary, currentUser
   ]);
   const subscription = (await pool.query('SELECT * FROM subscriptions WHERE organization_id=$1', [workspace.id])).rows[0];
   const pending = (await pool.query('SELECT organization_id FROM billing_checkout_intents WHERE organization_id=$1', [workspace.id])).rows.length > 0;
-  const configuration = paddleSelected() ? paddleConfiguration() : stripeBillingConfiguration();
+  const configuration = creemSelected() ? creemConfiguration() : paddleSelected() ? paddleConfiguration() : stripeBillingConfiguration();
+  const creemPending = creemSelected() && (await pool.query("SELECT id FROM creem_checkout_intents WHERE organization_id=$1 AND environment=$2 AND status IN ('creating','pending') LIMIT 1",[workspace.id,creemConfiguration().environment])).rows.length > 0;
   const paddlePending = paddleSelected() && (await pool.query("SELECT id FROM paddle_checkout_intents WHERE organization_id=$1 AND environment=$2 AND status='pending' LIMIT 1",[workspace.id,paddleConfiguration().environment])).rows.length > 0;
-  return { currentUserId, workspace, members: members.rows, teams: teams.rows.map(team => ({ ...team, member_ids: teamMembers.rows.filter(m => m.team_id === team.id).map(m => m.user_id) })), invitations: invitations.rows, events: events.rows, plans: offers, allow_public_sharing: Boolean(settings.rows[0]?.allow_public_sharing), billingReady: configuration.ready && (!subscription.provider_mode || subscription.provider_mode === (paddleSelected() ? paddleConfiguration().binding : configuration.mode)), isAdmin: admin,
-    billing: { mode: configuration.mode, hasCustomer: Boolean(subscription.provider_customer_id), hasSubscription: Boolean(subscription.provider_subscription_id), checkoutPending: paddleSelected() ? paddlePending : pending, cancelAtPeriodEnd: Boolean(subscription.cancel_at_period_end), currentPeriodEnd: subscription.current_period_end ?? null, trialEnd: subscription.trial_end ?? null } };
+  const binding = creemSelected() ? creemConfiguration().binding : paddleSelected() ? paddleConfiguration().binding : configuration.mode;
+  const matching = !subscription.provider_mode || subscription.provider_mode === binding;
+  return { currentUserId, workspace, members: members.rows, teams: teams.rows.map(team => ({ ...team, member_ids: teamMembers.rows.filter(m => m.team_id === team.id).map(m => m.user_id) })), invitations: invitations.rows, events: events.rows, plans: offers, allow_public_sharing: Boolean(settings.rows[0]?.allow_public_sharing), billingReady: configuration.ready && matching, isAdmin: admin,
+    billing: { provider: billingProvider(), providerMismatch: !matching, mode: configuration.mode, hasCustomer: Boolean(subscription.provider_customer_id), hasSubscription: Boolean(subscription.provider_subscription_id), checkoutPending: creemSelected() ? creemPending : paddleSelected() ? paddlePending : pending, cancelAtPeriodEnd: Boolean(subscription.cancel_at_period_end), currentPeriodEnd: subscription.current_period_end ?? null, trialEnd: subscription.trial_end ?? null } };
 }
 
 export async function mutateWorkspace(req: Request, user: { id: string; email: string }, workspace: WorkspaceSummary, body: Record<string, unknown>) {

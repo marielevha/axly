@@ -6,6 +6,8 @@ import { stripeBillingConfiguration, stripeBillingRequest as stripe, validateStr
 import type { WorkspaceSummary } from '@/lib/workspace-types';
 import { paddleSelected } from '@/lib/paddle-config';
 import { openPaddleBilling } from '@/lib/paddle-billing';
+import { creemSelected } from '@/lib/billing-provider';
+import { openCreemBilling } from '@/lib/creem-billing';
 
 function assertMode(row: Record<string, any>) {
   if (row.provider_customer_id && !String(row.provider_customer_id).startsWith('cus_')) throw new WorkspaceError('This workspace uses another payment provider.',409);
@@ -16,6 +18,7 @@ function* ownerGuard(organizationId: string, userId: string): Generator<Identity
   if (member?.role !== 'owner') throw new WorkspaceError('Accès facturation réservé aux propriétaires actifs du workspace.', 403);
 }
 export async function openBilling(_req: Request, workspace: WorkspaceSummary, user: { id: string; email: string }, body: Record<string, unknown>) {
+  if (creemSelected()) return openCreemBilling(_req, workspace, user, body);
   if (paddleSelected()) return openPaddleBilling(_req, workspace, user, body);
   await ensureWorkspaces();
   if (workspace.role !== 'owner') throw new WorkspaceError('La facturation est réservée aux propriétaires.', 403);
