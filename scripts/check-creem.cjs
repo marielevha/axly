@@ -21,7 +21,7 @@ global.fetch=async(url,opts={})=>{
   if(failCreate)throw new Error('fixture ambiguous timeout');
   current={...b,id:'ch_'+creates,mode:'test',product:b.product_id,status:'pending',checkout_url:'https://creem.io/test/checkout/ch_'+creates,customer:'cust_fixture'};checkouts.set(current.id,current);data=current;
  }
- else if(route==='/v1/checkouts'){assert(u.searchParams.get('checkout_id'));data=checkouts.get(u.searchParams.get('checkout_id'));}
+ else if(route==='/v1/checkouts'){assert(u.searchParams.get('checkout_id'));const {checkout_url,...snapshot}=checkouts.get(u.searchParams.get('checkout_id'));data=snapshot;}
  else if(route==='/v1/subscriptions'){assert.equal(u.searchParams.get('subscription_id'),'sub_fixture');data=subscription();}
  else if(route==='/v1/transactions'){assert.equal(u.searchParams.get('transaction_id'),'tran_fixture');data={id:'tran_fixture',mode:'test',subscription:'sub_fixture',customer:'cust_fixture',status:txStatus,amount_paid:499,refunded_amount:txStatus==='refunded'?499:txStatus==='partialRefund'?100:0};}
  else if(route==='/v1/customers/billing'){const b=JSON.parse(opts.body);assert.equal(b.customer_id,'cust_fixture');data={customer_portal_link:'https://creem.io/portal/session/fixture'};}
@@ -41,7 +41,10 @@ const getSub=async w=>(await pool.query('SELECT * FROM subscriptions WHERE organ
  await assert.rejects(billing.openCreemBilling(req,w,{id:'other',email:'other@test.invalid'},{action:'checkout',plan:'starter'}),e=>e.status===403);
  priceOverride=1;await assert.rejects(checkout(),e=>e.status===409);assert.equal(creates,0);priceOverride=null;
  const first=await checkout();assert.equal(first.url,'https://creem.io/test/checkout/ch_1');assert.equal((await getSub(w)).status,'configuration_pending');assert.equal((await getSub(w)).provider_mode,'creem:test');
- await checkout();assert.equal(creates,1);
+ const resumed=await checkout();assert.equal(resumed.url,first.url,'Resume uses the saved URL when Creem retrieval omits checkout_url');assert.equal(creates,1,'Resuming must not create a second payable checkout');
+ const originalRequest=current.request_id;current.request_id='different-intent';await assert.rejects(checkout(),e=>e.status===409);current.request_id=originalRequest;
+ await pool.query('UPDATE creem_checkout_intents SET checkout_url=$1 WHERE checkout_id=$2',['https://attacker.invalid/checkout',current.id]);await assert.rejects(checkout(),e=>e.status===502);
+ await pool.query('UPDATE creem_checkout_intents SET checkout_url=$1 WHERE checkout_id=$2',[first.url,current.id]);
  await assert.rejects(billing.openCreemBilling(req,w,user,{action:'checkout',plan:'team'}),e=>e.status===409);
  await assert.rejects(billing.openCreemBilling(req,w,user,{action:'cancel-checkout'}),e=>e.status===409);
  current.status='completed';current.subscription='sub_fixture';current.order={status:'paid'};

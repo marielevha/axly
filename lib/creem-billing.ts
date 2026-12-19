@@ -60,6 +60,7 @@ async function checkoutById(id: string) { return creemRequest(`checkouts?checkou
 export async function openCreemBilling(req: Request, workspace: WorkspaceSummary, user: { id: string; email: string; name?: string }, body: Record<string, unknown>) {
   try { return { ...await open(req, workspace, user, body), provider:'creem' as const }; }
   catch (error) {
+    if (error instanceof CreemError && error.status >= 500) logger.warn('billing.creem_request_failed',{organizationId:workspace.id,reason:error.reason,...(error instanceof CreemHttpError ? {upstreamStatus:error.upstreamStatus} : {})});
     if (error instanceof CreemError) throw new WorkspaceError(translate(mcpLanguage(req), error.message as MessageKey), error.status);
     if (error instanceof Error && ['TimeoutError','AbortError','TypeError'].includes(error.name)) throw new WorkspaceError(translate(mcpLanguage(req),'billing.creem.unavailable'),502);
     throw error;
@@ -138,7 +139,9 @@ async function open(_req: Request, workspace: WorkspaceSummary, user: { id: stri
       throw new CreemError('expired');
     }
     if (checkout.status !== 'pending') throw new CreemError('confirming');
-    return {url:creemHostedUrl(checkout.checkout_url)};
+    // Retrieval can omit checkout_url even for a pending session. The original
+    // URL was saved at creation; only reuse it after all binding checks above.
+    return {url:creemHostedUrl(checkout.checkout_url ?? intent.checkout_url)};
   }
   const returnUrl = new URL(`/w/${workspace.slug}/billing`,c.appUrl); returnUrl.searchParams.set('checkout','complete');
   // Use the signed-in account name, never customer details supplied by the browser.
