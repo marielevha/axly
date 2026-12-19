@@ -73,8 +73,13 @@ Apply migrations using `npm run db:migrate`, then restart the app and the existi
 
 ## Verification
 
+Checkout opens inside an Axly modal using `@creem_io/embed`, preserving the current language and theme. After workspace creation, the billing page resumes the server-reserved checkout automatically. Closing the modal leaves that checkout available to resume. A loading timeout offers a retry of the same URL and a hosted checkout link in a new tab. Customer portal navigation remains hosted.
+
+The embed completion callback is only a UI signal: Axly cancels the SDK redirect and refreshes its webhook-backed subscription state. It never grants access based on a browser message. Only HTTPS checkout URLs on exact Creem origins matching the configured test/live environment are accepted.
+
 ```sh
 npm run test:creem
+npm run test:creem:embed
 npm run test:creem:postgres
 npm run test:paddle
 npm run test:i18n

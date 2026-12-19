@@ -235,7 +235,7 @@ function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: Re
     if (view === 'accounts' && ['users', 'roles', 'history', 'environment', 'mail', 'organizations', 'contributions'].includes(adminTab ?? '')) url += `?tab=${adminTab}`;
     if (first && view === 'billing') {
       const hints = new URLSearchParams();
-      if (['complete','canceled','unavailable'].includes(checkout ?? '')) hints.set('checkout',checkout!);
+      if (['complete','canceled','unavailable','embedded'].includes(checkout ?? '')) hints.set('checkout',checkout!);
       if (new URLSearchParams(window.location.search).get('created') === '1') hints.set('created','1');
       if (hints.size) url += `?${hints}`;
     }

@@ -17,7 +17,7 @@ global.fetch=async(url,opts={})=>{
  let data;
  if(route.startsWith('/v1/products/')){const id=route.split('/').pop();data={id,mode:remoteMode,status:'active',billing_type:'recurring',billing_period:'every-month',recurring_interval:'month',recurring_interval_count:1,price:priceOverride??(id==='prod_starter'?499:999),currency:'USD'};}
  else if(route==='/v1/checkouts'&&opts.method==='POST'){
-  creates++;const b=JSON.parse(opts.body);assert.equal(b.units,1);assert(!('custom_price'in b));assert.equal(new URL(b.success_url).searchParams.get('checkout'),'complete');
+  creates++;const b=JSON.parse(opts.body);assert.equal(b.units,1);assert(!('custom_price'in b));assert.equal(b.customer.name,'Owner from account');assert.equal(new URL(b.success_url).searchParams.get('checkout'),'complete');
   if(failCreate)throw new Error('fixture ambiguous timeout');
   current={...b,id:'ch_'+creates,mode:'test',product:b.product_id,status:'pending',checkout_url:'https://creem.io/test/checkout/ch_'+creates,customer:'cust_fixture'};checkouts.set(current.id,current);data=current;
  }
@@ -33,11 +33,11 @@ const event=(id,type='subscription.update',when=tick())=>({id:'evt_'+id,eventTyp
 const getSub=async w=>(await pool.query('SELECT * FROM subscriptions WHERE organization_id=$1',[w.id])).rows[0];
 (async()=>{
  assert(config.creemConfiguration().ready);delete process.env.CREEM_ENVIRONMENT;assert.throws(()=>config.creemConfiguration());process.env.CREEM_ENVIRONMENT='test';
- await ws.ensureWorkspaces();const at=new Date().toISOString(),user={id:'owner',email:'owner@test.invalid'},req=new Request('http://localhost:3100',{headers:{'accept-language':'en'}});
+ await ws.ensureWorkspaces();const at=new Date().toISOString(),user={id:'owner',email:'owner@test.invalid',name:'  Owner from account  '},req=new Request('http://localhost:3100',{headers:{'accept-language':'en'}});
  await pool.query('INSERT INTO internal_users(id,email,name,password_hash,role,created_at) VALUES ($1,$2,$3,$4,$5,$6)',[user.id,user.email,'Owner','fixture','Contributeur',at]);
  const w=await ws.createWorkspace(user,{name:'Creem fixture',slug:'creem-fixture',plan:'starter'});
  assert.equal((await ws.plans())[0].monthly_price_id,'prod_starter');
- const checkout=()=>billing.openCreemBilling(req,w,user,{action:'checkout',plan:'starter'});
+ const checkout=()=>billing.openCreemBilling(req,w,user,{action:'checkout',plan:'starter',name:'Untrusted browser name',customer:{name:'Untrusted browser name'}});
  await assert.rejects(billing.openCreemBilling(req,w,{id:'other',email:'other@test.invalid'},{action:'checkout',plan:'starter'}),e=>e.status===403);
  priceOverride=1;await assert.rejects(checkout(),e=>e.status===409);assert.equal(creates,0);priceOverride=null;
  const first=await checkout();assert.equal(first.url,'https://creem.io/test/checkout/ch_1');assert.equal((await getSub(w)).status,'configuration_pending');assert.equal((await getSub(w)).provider_mode,'creem:test');

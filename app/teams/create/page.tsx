@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowRight, Building2, Check, LockKeyhole, Sparkles } from '
 import { useApi, apiSend } from '@/lib/client';
 import { Button, Card } from '@/components/axly/ui';
 import { AxlyLogo, AxlyMascot } from '@/components/axly/AxlyMascot';
-import type { PlanKey, WorkspacePlan, WorkspaceSummary } from '@/lib/workspace-types';
+import type { PlanKey, WorkspacePlan, WorkspaceSummary, WorkspaceBillingResult } from '@/lib/workspace-types';
 import { PaddlePrice } from '@/components/axly/PaddlePrice';
 import { WorkspacePlanFeatures } from '@/components/axly/WorkspacePlanFeatures';
 import { useI18n } from '@/lib/i18n';
@@ -29,7 +29,7 @@ function CreateTeamForm() {
     try {
       const url = await createWorkspaceAndOpenCheckout(
         () => apiSend<{workspace: WorkspaceSummary}>('/api/workspaces','POST',{name,slug,accent,logo,plan}),
-        workspace => apiSend<{url?: string}>(`/api/workspaces/${workspace.slug}/billing`,'POST',{action:'checkout',plan:workspace.plan_key,interval:'month'}),
+        workspace => apiSend<WorkspaceBillingResult>(`/api/workspaces/${workspace.slug}/billing`,'POST',{action:'checkout',plan:workspace.plan_key,interval:'month'}),
       );
       window.location.assign(url);
     }

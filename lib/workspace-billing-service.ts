@@ -17,7 +17,7 @@ function* ownerGuard(organizationId: string, userId: string): Generator<Identity
   const member = (yield { sql: "SELECT m.role FROM organization_memberships m JOIN organizations o ON o.id=m.organization_id LEFT JOIN internal_user_state state ON state.user_id=m.user_id WHERE m.organization_id=$1 AND m.user_id=$2 AND m.status='active' AND o.status='active' AND COALESCE(state.status,'active')='active'", params: [organizationId, userId] }).rows[0];
   if (member?.role !== 'owner') throw new WorkspaceError('Accès facturation réservé aux propriétaires actifs du workspace.', 403);
 }
-export async function openBilling(_req: Request, workspace: WorkspaceSummary, user: { id: string; email: string }, body: Record<string, unknown>) {
+export async function openBilling(_req: Request, workspace: WorkspaceSummary, user: { id: string; email: string; name?: string }, body: Record<string, unknown>) {
   if (creemSelected()) return openCreemBilling(_req, workspace, user, body);
   if (paddleSelected()) return openPaddleBilling(_req, workspace, user, body);
   await ensureWorkspaces();

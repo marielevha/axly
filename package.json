@@ -53,12 +53,14 @@
     "test:public-pages": "node scripts/check-public-pages.cjs",
     "test:seo": "node scripts/check-seo.cjs",
     "test:creem": "node scripts/check-creem.cjs",
+    "test:creem:embed": "node scripts/check-creem-embed.cjs",
     "billing:creem:check": "node scripts/creem-setup.cjs",
     "billing:creem:setup": "node scripts/creem-setup.cjs --create-webhook",
     "billing:creem:worker": "node scripts/creem-worker.cjs",
     "test:creem:postgres": "node scripts/check-creem-postgres.cjs"
   },
   "dependencies": {
+    "@creem_io/embed": "^0.3.3",
     "@paddle/paddle-js": "^1.6.6",
     "@paddle/paddle-node-sdk": "^3.13.0",
     "autoprefixer": "^10.4.20",

@@ -11,6 +11,8 @@ const {createWorkspaceAndOpenCheckout}=load(path.join(root,'lib/workspace-onboar
    let creates=0;const url=await createWorkspaceAndOpenCheckout(async()=>{creates++;return {workspace:{slug:'already-created',plan_key:'team'}};},fail);
    assert.equal(url,'/w/already-created/billing?created=1&checkout=unavailable');assert.equal(creates,1,'A checkout error must not recreate the workspace');
  }
+ const embedded=await createWorkspaceAndOpenCheckout(async()=>({workspace:{slug:'creem-fixture',plan_key:'starter'}}),async()=>({provider:'creem',url:'https://creem.io/test/checkout/ch_fixture'}));
+ assert.equal(embedded,'/w/creem-fixture/billing?created=1&checkout=embedded','Creem onboarding stays in Axly before opening the embedded session');
  let payments=0;await assert.rejects(createWorkspaceAndOpenCheckout(async()=>{throw Error('Creation failed');},async()=>{payments++;return {url:'never'};}),/Creation failed/);assert.equal(payments,0);
  console.log('PASS onboarding: Starter/Team open their selected checkout immediately; creation failures never charge; checkout failures retain the existing workspace and resume URL.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

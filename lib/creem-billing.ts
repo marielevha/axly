@@ -57,15 +57,15 @@ function assertCheckout(checkout: Record<string, any>, intent: Record<string, an
 }
 async function checkoutById(id: string) { return creemRequest(`checkouts?checkout_id=${encodeURIComponent(id)}`); }
 
-export async function openCreemBilling(req: Request, workspace: WorkspaceSummary, user: { id: string; email: string }, body: Record<string, unknown>) {
-  try { return await open(req, workspace, user, body); }
+export async function openCreemBilling(req: Request, workspace: WorkspaceSummary, user: { id: string; email: string; name?: string }, body: Record<string, unknown>) {
+  try { return { ...await open(req, workspace, user, body), provider:'creem' as const }; }
   catch (error) {
     if (error instanceof CreemError) throw new WorkspaceError(translate(mcpLanguage(req), error.message as MessageKey), error.status);
     if (error instanceof Error && ['TimeoutError','AbortError','TypeError'].includes(error.name)) throw new WorkspaceError(translate(mcpLanguage(req),'billing.creem.unavailable'),502);
     throw error;
   }
 }
-async function open(_req: Request, workspace: WorkspaceSummary, user: { id: string; email: string }, body: Record<string, unknown>): Promise<{ url?: string; pending?: boolean }> {
+async function open(_req: Request, workspace: WorkspaceSummary, user: { id: string; email: string; name?: string }, body: Record<string, unknown>): Promise<{ url?: string; pending?: boolean }> {
   await ensureWorkspaces(); const c = creemConfiguration(), pool = getIdentityPool();
   await identityTransaction(ownerGuard(workspace.id, user.id));
   if (!c.ready) throw new CreemError('configuration',503);
@@ -141,9 +141,12 @@ async function open(_req: Request, workspace: WorkspaceSummary, user: { id: stri
     return {url:creemHostedUrl(checkout.checkout_url)};
   }
   const returnUrl = new URL(`/w/${workspace.slug}/billing`,c.appUrl); returnUrl.searchParams.set('checkout','complete');
+  // Use the signed-in account name, never customer details supplied by the browser.
+  const name = user.name?.trim();
+  const customer = { ...(sub.provider_customer_id ? {id:sub.provider_customer_id} : {email:user.email}), ...(name ? {name} : {}) };
   try {
     const checkout = await creemRequest('checkouts',{request_id:intent.id,product_id:product.id,units:1,
-      customer:sub.provider_customer_id ? {id:sub.provider_customer_id} : {email:user.email},success_url:returnUrl.toString(),
+      customer,success_url:returnUrl.toString(),
       metadata:{axly_intent_id:intent.id,organization_id:workspace.id,axly_environment:c.environment}});
     assertCheckout(checkout,intent); const url = creemHostedUrl(checkout.checkout_url);
     await pool.query("UPDATE creem_checkout_intents SET checkout_id=$1,checkout_url=$2,status='pending',updated_at=$3 WHERE id=$4 AND status='creating'",[checkout.id,url,new Date().toISOString(),intent.id]);

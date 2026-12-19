@@ -5,10 +5,11 @@ import { PaddlePrice } from '@/components/axly/PaddlePrice';
 import { WorkspacePlanFeatures } from '@/components/axly/WorkspacePlanFeatures';
 import { translate } from "@/lib/translations";
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, CreditCard, Loader2 } from 'lucide-react';
 import { useApi, apiSend } from '@/lib/client';
-import type { WorkspaceOverview } from '@/lib/workspace-types';
+import type { WorkspaceOverview, WorkspaceBillingResult } from '@/lib/workspace-types';
+import { CreemCheckoutDialog, type CreemCheckoutSession } from '@/components/axly/CreemCheckoutDialog';
 import { Button, Card } from '@/components/axly/ui';
 import { cn } from '@/lib/utils';
 
@@ -22,6 +23,9 @@ export function WorkspaceBillingPanel({ slug }: { slug: string }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [returned, setReturned] = useState(false);
   const [awaitingPlan,setAwaitingPlan] = useState<string>();
+  const [checkout,setCheckout] = useState<CreemCheckoutSession | null>(null);
+  const [checkoutAttempted,setCheckoutAttempted] = useState(false);
+  const autoOpened = useRef(false);
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('created') === '1') setNotice(translate(lang,'billing.workspace.created'));
     const checkout = new URLSearchParams(window.location.search).get('checkout');
@@ -39,13 +43,33 @@ export function WorkspaceBillingPanel({ slug }: { slug: string }) {
   async function billing(action: string, plan?: string) {
     setBusy(true); setError('');
     try {
-      const result = await apiSend<{ url?: string; pending?: boolean }>(`/api/workspaces/${slug}/billing`, 'POST', { action, plan, interval: 'month', ...(action === 'change-plan' ? {confirm:true,currentPlan:api.data?.workspace.plan_key} : {}) });
-      if (result.url) window.location.assign(result.url);
+      const result = await apiSend<WorkspaceBillingResult>(`/api/workspaces/${slug}/billing`, 'POST', { action, plan, interval: 'month', ...(action === 'change-plan' ? {confirm:true,currentPlan:api.data?.workspace.plan_key} : {}) });
+      if (result.url && action === 'checkout' && result.provider === 'creem' && data) {
+        setReturned(false); setAwaitingPlan(undefined); setCheckoutAttempted(true);
+        setCheckout({url:result.url,mode:data.billing.mode,workspaceName:data.workspace.name,planName:data.plans.find(p=>p.key===plan)?.name??String(plan)});
+      }
+      else if (result.url) window.location.assign(result.url);
       else if (result.pending) { setAwaitingPlan(plan); setReturned(true); setNotice(translate(lang,'billing.creem.pendingChange')); await api.reload(); }
       else { setNotice(translate(lang, "components.axly.WorkspaceBillingPanel.the.checkout.session.has.been.closed")); await api.reload(); }
     } catch (e) { setError(e instanceof Error ? e.message : translate(lang, "components.axly.WorkspaceBillingPanel.billing.unavailable")); }
     finally { setBusy(false); }
   }
+  useEffect(() => {
+    if (autoOpened.current || !data?.billingReady || data.billing.provider !== 'creem' || data.workspace.role !== 'owner' || data.billing.hasSubscription || new URLSearchParams(window.location.search).get('checkout') !== 'embedded') return;
+    autoOpened.current = true;
+    const url = new URL(window.location.href); url.searchParams.delete('checkout');
+    window.history.replaceState(window.history.state,'',url.pathname+url.search+url.hash);
+    void billing('checkout',data.workspace.plan_key);
+  },[data?.billingReady,data?.workspace.id,data?.workspace.plan_key]);
+  useEffect(() => {
+    if (!returned && !checkoutAttempted) return;
+    const refresh = () => { void api.refresh(); };
+    window.addEventListener('focus',refresh);
+    return () => window.removeEventListener('focus',refresh);
+  },[returned,checkoutAttempted,api.refresh]);
+  useEffect(() => {
+    if (checkoutAttempted && ['active','trialing'].includes(data?.workspace.subscription_status??'')) setReturned(true);
+  },[checkoutAttempted,data?.workspace.subscription_status]);
   if (!data) return <p className="p-5 text-sm text-subtle">{api.error ? translate(lang, "components.axly.WorkspaceBillingPanel.billing.unavailable.refresh.the.page") : translate(lang, "components.axly.WorkspaceBillingPanel.loading.your.subscription")}</p>;
   const confirmed = ['active', 'trialing'].includes(data.workspace.subscription_status);
   const existing = data.billing.hasSubscription && !['canceled', 'incomplete_expired'].includes(data.workspace.subscription_status);
@@ -53,6 +77,11 @@ export function WorkspaceBillingPanel({ slug }: { slug: string }) {
   const waiting = returned && (!confirmed || Boolean(awaitingPlan && data.workspace.plan_key !== awaitingPlan));
   const activePlan = data.plans.find(plan => plan.key === data.workspace.plan_key);
   return <div className="space-y-4">
+    {checkout && <CreemCheckoutDialog session={checkout} onComplete={()=>{
+      setCheckout(null); setReturned(true);
+      setNotice(translate(lang,'components.axly.WorkspaceBillingPanel.returned.from.stripe.waiting.for.secure.server.confirmation'));
+      void api.refresh();
+    }} onDismiss={()=>{setCheckout(null);setNotice(translate(lang,'billing.embed.closed'));void api.refresh();}} />}
     {error && <p role="alert" className="rounded-xl border border-bad/30 p-4 text-sm text-bad">{error}</p>}
     {notice && <div role="status" className="rounded-xl border border-line bg-raised p-4 text-sm">{returned && confirmed && !waiting ? translate(lang, "components.axly.WorkspaceBillingPanel.your.subscription.is.confirmed.welcome.to.axly.teams") : notice}{waiting && <Button className="ml-3" size="sm" variant="ghost" onClick={() => void api.reload()}>{translate(lang, "components.axly.SupportThanks.refresh.status")}</Button>}</div>}
     <Card className="p-5"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="flex items-center gap-2 font-semibold"><CreditCard size={18} className="text-brand" />{translate(lang, "components.axly.WorkspaceBillingPanel.workspace.subscription")}</h2><span className="rounded-full bg-raised px-3 py-1 text-xs font-semibold">{data.billing.mode === 'test' ? translate(lang, "components.axly.WorkspaceBillingPanel.stripe.test.mode") : translate(lang, "components.axly.WorkspaceBillingPanel.stripe.live.payments")}</span></div>
