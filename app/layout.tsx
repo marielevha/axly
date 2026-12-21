@@ -9,6 +9,7 @@ import { cookies, headers } from 'next/headers';
 import { LOCALE_HEADER } from '@/lib/public-routes';
 import { LANG_COOKIE, resolveLanguage } from '@/lib/language';
 import { SessionCacheProvider } from '@/components/axly/SessionCache';
+import { SessionActivity } from '@/components/auth/SessionActivity';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,7 +33,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         />
       </head>
       <body suppressHydrationWarning>
-        <LangProvider initialLang={lang}><SessionCacheProvider><AppFeatures communityOnly={communityOnlyEnabled()} supportEnabled={supportEnabled()}>{children}<ToastViewport /></AppFeatures></SessionCacheProvider></LangProvider>
+        <LangProvider initialLang={lang}><SessionCacheProvider><SessionActivity /><AppFeatures communityOnly={communityOnlyEnabled()} supportEnabled={supportEnabled()}>{children}<ToastViewport /></AppFeatures></SessionCacheProvider></LangProvider>
       </body>
     </html>
   );

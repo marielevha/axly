@@ -10,6 +10,26 @@ Appliquer `npm run db:migrate` sur une nouvelle base, puis redémarrer le serveu
 local après un changement de connexion. Les comptes et contenus des deux bases
 sont indépendants.
 
+## Expiration des sessions
+
+Les variables `AUTH_SESSION_IDLE_SECONDS` (7200 par défaut),
+`AUTH_SESSION_REMEMBER_IDLE_SECONDS` (86400) et `AUTH_SESSION_MAX_AGE_SECONDS`
+(604800) configurent les délais d'inactivité sans/avec « Rester connecté » et la
+durée maximale depuis la connexion. Elles sont aussi modifiables dans l'onglet
+Environnement ; redémarrer le serveur après modification.
+
+Seule une activité sur une page visible renouvelle le délai d'inactivité. Les
+requêtes automatiques, notifications et onglets en arrière-plan ne le prolongent
+pas. Le serveur refuse toute session expirée, même si le navigateur conserve son
+cookie. Une autre page ouverte peut prolonger la session du même navigateur.
+
+La migration additive `0022_session_inactivity` ajoute la date de dernière
+activité et le choix de mémorisation. Les sessions antérieures, sans ces
+informations, nécessitent une nouvelle connexion ; les comptes sont conservés.
+`npm run test:session-inactivity` vérifie les délais et le suivi navigateur.
+`npm run test:session-inactivity:postgres` vérifie aussi les migrations dans une
+base temporaire isolée (tunnel PostgreSQL et droit de créer une base requis).
+
 ## Variables personnalisées dans l'administration
 
 Dans `/accounts?tab=environment`, les administrateurs globaux peuvent utiliser

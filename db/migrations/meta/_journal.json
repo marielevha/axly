@@ -155,6 +155,13 @@
       "when": 1797000000013,
       "tag": "0021_creem_billing",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797000000014,
+      "tag": "0022_session_inactivity",
+      "breakpoints": true
     }
   ]
 }

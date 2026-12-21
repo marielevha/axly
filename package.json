@@ -57,7 +57,9 @@
     "billing:creem:check": "node scripts/creem-setup.cjs",
     "billing:creem:setup": "node scripts/creem-setup.cjs --create-webhook",
     "billing:creem:worker": "node scripts/creem-worker.cjs",
-    "test:creem:postgres": "node scripts/check-creem-postgres.cjs"
+    "test:creem:postgres": "node scripts/check-creem-postgres.cjs",
+    "test:session-inactivity": "node scripts/check-session-inactivity.cjs && node scripts/check-session-activity.cjs",
+    "test:session-inactivity:postgres": "node scripts/check-session-postgres.cjs"
   },
   "dependencies": {
     "@creem_io/embed": "^0.3.3",

@@ -948,7 +948,7 @@
   "components.auth.AuthPage.password": "Password",
   "components.auth.AuthPage.previous.slide": "Previous slide",
   "components.auth.AuthPage.prompt.of.the.day": "PROMPT OF THE DAY",
-  "components.auth.AuthPage.remember.me.for.7.days": "Remember me for 7 days",
+  "components.auth.AuthPage.remember.me.for.7.days": "Remember me",
   "components.auth.AuthPage.share.your.expertise.exchange.ideas.with.your.team": "Share your expertise, exchange ideas with your team and turn a good idea into a collective resource.",
   "components.auth.AuthPage.show.password": "Show password",
   "components.auth.AuthPage.suggest.three.original.angles.to.present": "Suggest three original angles to present",

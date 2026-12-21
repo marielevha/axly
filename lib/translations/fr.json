@@ -948,7 +948,7 @@
   "components.auth.AuthPage.password": "Mot de passe",
   "components.auth.AuthPage.previous.slide": "Présentation précédente",
   "components.auth.AuthPage.prompt.of.the.day": "LE PROMPT DU JOUR",
-  "components.auth.AuthPage.remember.me.for.7.days": "Rester connecté pendant 7 jours",
+  "components.auth.AuthPage.remember.me.for.7.days": "Rester connecté",
   "components.auth.AuthPage.share.your.expertise.exchange.ideas.with.your.team": "Partagez votre savoir-faire, échangez avec votre équipe et transformez une bonne idée en ressource collective.",
   "components.auth.AuthPage.show.password": "Afficher le mot de passe",
   "components.auth.AuthPage.suggest.three.original.angles.to.present": "Propose trois angles originaux pour présenter",

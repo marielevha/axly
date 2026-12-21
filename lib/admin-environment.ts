@@ -11,6 +11,9 @@ export function environmentSummary(env: Record<string, string | undefined> = pro
     ['application', 'AXLY_COMMUNITY_ONLY', 'boolean', 'false'],
     ['support', 'AXLY_SUPPORT_ENABLED', 'boolean', 'false'],
     ['application', 'AXLY_BIND_HOST', 'host', '127.0.0.1'],
+    ['application', 'AUTH_SESSION_IDLE_SECONDS', 'text', '7200'],
+    ['application', 'AUTH_SESSION_REMEMBER_IDLE_SECONDS', 'text', '86400'],
+    ['application', 'AUTH_SESSION_MAX_AGE_SECONDS', 'text', '604800'],
     ['application', 'LEGAL_OPERATOR_NAME', 'text', 'Axly'],
     ['application', 'LEGAL_OPERATOR_ADDRESS', 'text', ''],
     ['application', 'LEGAL_REGISTRATION_ID', 'text', ''],
@@ -108,6 +111,7 @@ export function validateEnvironmentChanges(input: unknown): Record<string, strin
     if (definition.type === 'address' && value && !environmentSummary({ [name]: value }).find(row => row.name === name)?.value) throw new EnvironmentError('invalid');
     if (name === 'AXLY_MAIL_FROM' && !value) throw new EnvironmentError('invalid');
     if (name === 'LEGAL_REFUND_GUARANTEE_DAYS' && (!/^\d{1,2}$/.test(value) || Number(value)>90)) throw new EnvironmentError('invalid');
+    if (['AUTH_SESSION_IDLE_SECONDS','AUTH_SESSION_REMEMBER_IDLE_SECONDS','AUTH_SESSION_MAX_AGE_SECONDS'].includes(name) && (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value)<60 || Number(value)>365*86400)) throw new EnvironmentError('invalid');
     if (definition.type === 'country' && value && !/^[A-Z]{2}$/.test(value)) throw new EnvironmentError('invalid');
     if (name === 'DATABASE_URL' || (name === 'WORKSPACE_DATABASE_URL' && value)) {
       try { const url = new URL(value); if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.hostname || !url.pathname.slice(1)) throw Error(); } catch { throw new EnvironmentError('invalid'); }

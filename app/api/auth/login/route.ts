@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { isSameOrigin, publicUrl, requestOrigin } from '@/lib/request-origin';
-import { authenticate, SESSION_AGE } from '@/lib/auth/internal';
+import { authenticate } from '@/lib/auth/internal';
+import { sessionPolicy } from '@/lib/auth/session-policy';
 import { signSession, SESSION_COOKIE } from '@/lib/auth/session';
 import { createHash } from 'node:crypto';
 import { logger, requestFields } from '@/lib/logger';
@@ -17,9 +18,10 @@ export async function POST(req: Request) {
   if (!email || email.length > 254 || !password || password.length > 128) return NextResponse.json({ error: 'Identifiants invalides.' }, { status: 400 });
   const user = await authenticate(email, password);
   if (!user) { logger.warn('auth.login_failed', { ...requestFields(req), emailRef: emailRef(email) }); return NextResponse.json({ error: 'Connexion refusée. Vérifiez vos identifiants ou réessayez dans 15 minutes.' }, { status: 401 }); }
-  logger.info('auth.login_succeeded', { ...requestFields(req), userId: user.sub, remember: body.remember !== false });
+  logger.info('auth.login_succeeded', { ...requestFields(req), userId: user.sub, remember: body.remember === true });
   const response = NextResponse.json({ authenticated: true });
-  response.cookies.set(SESSION_COOKIE, await signSession(user), { httpOnly: true, secure: requestOrigin(req).startsWith('https:'), sameSite: 'lax', path: '/', ...(body.remember === false ? {} : { maxAge: SESSION_AGE }) });
+  const remember = body.remember === true;
+  response.cookies.set(SESSION_COOKIE, await signSession(user, remember), { httpOnly: true, secure: requestOrigin(req).startsWith('https:'), sameSite: 'lax', path: '/', ...(remember ? { maxAge: sessionPolicy().absolute } : {}) });
   return response;
 }
 

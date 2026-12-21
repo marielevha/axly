@@ -1,0 +1,31 @@
+const assert=require('node:assert/strict'),path=require('node:path'),Module=require('node:module');
+const {load,root}=require('./lib/load-typescript.cjs');
+const originalLoad=Module._load,originalNow=Date.now;
+let cleanup,now=Date.now(),tick,reloads=0,post=0,get=0,serverDeadline=now+7200000,outage=false;
+const windowEvents=new Map(),documentEvents=new Map(),saved={window:global.window,document:global.document,fetch:global.fetch};
+global.window={location:{reload(){reloads++;}},addEventListener:(k,v)=>windowEvents.set(k,v),removeEventListener:k=>windowEvents.delete(k),setInterval:f=>{tick=f;return 1;},clearInterval(){}};
+global.document={visibilityState:'visible',addEventListener:(k,v)=>documentEvents.set(k,v),removeEventListener:k=>documentEvents.delete(k)};
+Date.now=()=>now;
+global.fetch=async(_,options)=>{
+ if(outage)return Response.json({}, {status:503});
+ if(options.method==='POST')post++;else get++;
+ if(now>=serverDeadline)return Response.json({authenticated:false},{status:401});
+ if(options.method==='POST')serverDeadline=now+7200000;
+ return Response.json({authenticated:true,expiresAt:serverDeadline});
+};
+Module._load=function(name,...args){if(name==='react')return {useEffect:f=>{cleanup=f();}};return originalLoad.call(this,name,...args);};
+const settle=()=>new Promise(r=>setImmediate(r));
+(async()=>{try{
+ const {SessionActivity}=load(path.join(root,'components/auth/SessionActivity.tsx'));SessionActivity();await settle();assert.equal(post,1);
+ now+=60001;tick();await settle();assert.equal(post,1,'Idle timers do not renew sessions');
+ windowEvents.get('pointerdown')({isTrusted:false});await settle();assert.equal(post,1,'Synthetic activity ignored');
+ windowEvents.get('pointerdown')({isTrusted:true});await settle();assert.equal(post,2);
+ windowEvents.get('keydown')({isTrusted:true});await settle();assert.equal(post,2,'Interaction is throttled');
+ now+=60001;document.visibilityState='hidden';tick();await settle();assert.equal(post,2,'Hidden tabs cannot renew');
+ document.visibilityState='visible';documentEvents.get('visibilitychange')();await settle();assert.equal(post,3);
+ now=serverDeadline;serverDeadline=now+3600000;tick();await settle();assert.equal(get,1);assert.equal(reloads,0,'Activity in another tab is respected');
+ now=serverDeadline;outage=true;tick();await settle();assert.equal(reloads,0,'An outage is not an expired session');
+ outage=false;tick();await settle();assert.equal(reloads,1,'An expired open tab refreshes its authentication state');
+ cleanup();assert.equal(windowEvents.size,0);assert.equal(documentEvents.size,0);
+ console.log('PASS browser activity lifecycle: trusted/visible activity, throttling, no idle polling renewal, multi-tab expiry, outage handling and cleanup.');
+}finally{Module._load=originalLoad;Date.now=originalNow;Object.assign(global,saved);}})().catch(e=>{console.error(e);process.exitCode=1;});
