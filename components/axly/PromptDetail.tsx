@@ -19,6 +19,7 @@ import { apiSend, useApi } from "@/lib/client";
 import { cn } from "@/lib/utils";
 import { PromptSharingTools } from '@/components/axly/PromptSharingTools';
 import { useAppFeatures } from '@/components/axly/AppFeatures';
+import { ReportButton } from '@/components/axly/ReportButton';
 
 interface ReviewsPayload {
   reviews: Review[];
@@ -248,7 +249,8 @@ export function PromptDetailView({
                 <span>· {timeAgo(prompt.createdAt)}</span>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {!isOwn && prompt.status==='published' && prompt.visibility==='team' && <ReportButton kind="prompt" id={prompt.id} signedIn={signedIn} onSignIn={onSignIn}/>}
               {(isOwn || canModerate) && onEdit && (
                 <Button variant="outline" size="md" onClick={() => onEdit(prompt)}>
                   <Edit3 size={14} /> {t("common.edit")}
@@ -787,7 +789,6 @@ function CommentNode({
 }) {
   const [editing, setEditing] = useState(false);
   const [editBody, setEditBody] = useState(comment.body);
-  const [reported, setReported] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const { t, lang } = useI18n();
 
@@ -900,15 +901,7 @@ function CommentNode({
                   )}
                 </>
               )}
-              {!comment.isMine && (
-                <button
-                  onClick={() => setReported(true)}
-                  title={t("PromptDetail.report.to.moderators")}
-                  className="inline-flex items-center gap-1 hover:text-warn cursor-pointer"
-                >
-                  <Flag size={11} /> {reported ? t("PromptDetail.reported") : t("PromptDetail.report")}
-                </button>
-              )}
+              {!comment.isMine && <ReportButton kind="comment" id={comment.id} signedIn={signedIn}/>}
             </div>
 
             {/* inline reply form, right under the comment being answered */}

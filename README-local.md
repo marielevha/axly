@@ -10,6 +10,29 @@ Appliquer `npm run db:migrate` sur une nouvelle base, puis redémarrer le serveu
 local après un changement de connexion. Les comptes et contenus des deux bases
 sont indépendants.
 
+## Signalements Community
+
+Les utilisateurs connectés peuvent signaler un prompt public ou un commentaire
+public depuis sa fiche. Le motif est obligatoire, les précisions facultatives
+(1 000 caractères maximum). Un compte ne peut créer qu'un signalement par
+contenu ; les limites sont de 5 nouveaux signalements par heure et 20 par jour.
+Le signalement ne retire pas automatiquement le contenu et ne modifie ni les
+notes, ni les badges, ni les classements.
+
+Dans `/accounts?tab=reports`, les administrateurs et modérateurs peuvent classer
+sans suite ou retirer un contenu, avec confirmation et motif obligatoires.
+Les modérateurs n'accèdent qu'à cette file, sans gestion des comptes ni des
+paramètres. L'identité du déclarant n'est jamais incluse dans les réponses API
+de modération. Les décisions sont conservées dans `moderation_report_events`.
+Un prompt retiré rejoint la corbeille existante ; un commentaire et ses réponses
+sont supprimés définitivement selon le comportement habituel des commentaires.
+
+Ce parcours ne couvre pas les contenus personnels privés ni les espaces Teams.
+Si un contenu signalé devient privé, son texte ne reste pas visible dans la
+file. La migration additive `0023_community_reports` prépare les tables.
+Vérifications : `npm run test:reports` et `npm run test:reports:postgres`
+(base temporaire isolée, tunnel PostgreSQL requis).
+
 ## Expiration des sessions
 
 Les variables `AUTH_SESSION_IDLE_SECONDS` (7200 par défaut),

@@ -16,13 +16,15 @@ import { Mail, Settings2 } from 'lucide-react';
 import { MailAdminView } from '@/components/axly/MailAdminView';
 import { EnvironmentPanel } from '@/components/axly/EnvironmentPanel';
 import { ReservedNicknamesPanel } from '@/components/axly/ReservedNicknamesPanel';
+import { ModerationPanel } from '@/components/axly/ModerationPanel';
 
-type Tab = 'users' | 'roles' | 'history' | 'organizations' | 'contributions' | 'environment' | 'mail' | 'nicknames';
+type Tab = 'users' | 'roles' | 'history' | 'organizations' | 'contributions' | 'environment' | 'mail' | 'nicknames' | 'reports';
 type DialogState = { action: 'create' | 'update' | 'reset-password' | 'suspend' | 'revoke-sessions'; user?: ManagedAccount };
 const inputClass = 'input w-full !rounded-lg';
 const PAGE_SIZE = 12;
 
-export function AccountsView() {
+export function AccountsView({reportsOnly=false}:{reportsOnly?:boolean}) {return reportsOnly?<ModerationPanel/>:<AccountsAdministration/>;}
+function AccountsAdministration() {
   const { communityOnly, supportEnabled } = useAppFeatures();
   const { t, lang } = useI18n();
   const api = useApi<AccountsData>('/api/accounts');
@@ -36,7 +38,7 @@ export function AccountsView() {
   useEffect(() => {
     const sync = () => {
       const key = new URLSearchParams(window.location.search).get('tab');
-      const allowed = ['users', 'roles', 'history', 'environment', 'mail', 'nicknames', ...(!communityOnly ? ['organizations'] : []), ...(supportEnabled ? ['contributions'] : [])];
+      const allowed = ['users', 'roles', 'history', 'environment', 'mail', 'nicknames', 'reports', ...(!communityOnly ? ['organizations'] : []), ...(supportEnabled ? ['contributions'] : [])];
       setTab(allowed.includes(key ?? '') ? key as Tab : 'users');
     };
     sync();
@@ -106,6 +108,7 @@ export function AccountsView() {
     { key: 'users' as const, label: t("AccountsView.users"), icon: Users },
     { key: 'roles' as const, label: t("AccountsView.roles.and.permissions"), icon: ShieldCheck },
     { key: 'history' as const, label: t("AccountsView.administration.log"), icon: History },
+    { key: 'reports' as const, label: t('reports.queue'), icon: ShieldCheck },
     { key: 'environment' as const, label: t("AccountsView.environment"), icon: Settings2 },
     { key: 'mail' as const, label: t("AccountsView.email"), icon: Mail },
     { key: 'nicknames' as const, label: t('ReservedNicknames.title'), icon: Ban },
@@ -133,6 +136,7 @@ export function AccountsView() {
     {!dialog && error && <p role="alert" className="rounded-lg border border-bad/30 bg-bad/5 p-3 text-sm text-bad">{error}</p>}
     {api.error ? <Card className="p-6 text-center"><p role="alert" className="mb-4 text-sm text-bad">{t("AccountsView.cannot.load.accounts.check.your.administrator.access")}</p><Button variant="outline" onClick={() => api.reload()}>{t("common.retry")}</Button></Card> : <div id="accounts-panel" className="space-y-5" role="tabpanel" aria-labelledby={`admin-tab-${tab}`}>
       {tab === 'organizations' && <PlatformOrganizationsPanel />}
+      {tab === 'reports' && <ModerationPanel/>}
       {supportEnabled && tab === 'contributions' && <ContributionsView />}
       {tab === 'environment' && <EnvironmentPanel />}
       {tab === 'mail' && <MailAdminView />}

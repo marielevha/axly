@@ -141,6 +141,7 @@ const isPersonalView = (view: string): view is 'mine' | 'pepites' | 'badges' => 
 const STUDIO_NAV = { key: "studio" as ViewKey, fr: translate('fr', "AxlyApp.badge.studio"), en: translate('en', "AxlyApp.badge.studio"), icon: Medal };
 const ANALYTICS_NAV = { key: "analytics" as ViewKey, fr: translate('fr', "AnalyticsView.analytics"), en: translate('en', "AnalyticsView.analytics"), icon: BarChart3 };
 const ACCOUNTS_NAV = { key: "accounts" as ViewKey, fr: translate('fr', "AxlyApp.administration"), en: translate('en', "AxlyApp.administration"), icon: UsersRound };
+const REPORTS_NAV = { ...ACCOUNTS_NAV, fr: translate('fr','reports.queue'), en: translate('en','reports.queue') };
 const MEMBERS_NAV = { key: 'members' as ViewKey, fr: translate('fr', "AxlyApp.members"), en: translate('en', "AxlyApp.members"), icon: UsersRound };
 
 const NAV: { key: ViewKey; fr: string; en: string; icon: React.ElementType }[] = [
@@ -232,7 +233,7 @@ function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: Re
     // Preserve onboarding/payment feedback until the billing panel has mounted.
     const checkout = new URLSearchParams(window.location.search).get('checkout');
     const adminTab = new URLSearchParams(window.location.search).get('tab');
-    if (view === 'accounts' && ['users', 'roles', 'history', 'environment', 'mail', 'organizations', 'contributions'].includes(adminTab ?? '')) url += `?tab=${adminTab}`;
+    if (view === 'accounts' && ['users', 'roles', 'history', 'environment', 'mail', 'organizations', 'contributions', 'reports'].includes(adminTab ?? '')) url += `?tab=${adminTab}`;
     if (first && view === 'billing') {
       const hints = new URLSearchParams();
       if (['complete','canceled','unavailable','embedded'].includes(checkout ?? '')) hints.set('checkout',checkout!);
@@ -385,6 +386,7 @@ function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: Re
     ...NAV.slice(0, 5).filter(n => signedIn || !PERSONAL_VIEWS.has(n.key)),
     ...(signedIn ? [BADGES_NAV] : []),
     ...(isAdmin ? [ANALYTICS_NAV, ...(!isWorkspace ? [ACCOUNTS_NAV] : [])] : []),
+    ...(!isAdmin && canModerate && !isWorkspace ? [REPORTS_NAV] : []),
     NAV[5],
     ...(canStudio ? [STUDIO_NAV] : []),
     ...(isWorkspace ? [MEMBERS_NAV] : []),
@@ -695,7 +697,7 @@ function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: Re
         ) : isWorkspace && (['members','teams','billing','settings'].includes(view)) ? (
           <WorkspaceAdminView key={view} initialTab={view === 'settings' ? 'settings' : view === 'teams' ? 'teams' : view === 'billing' ? 'billing' : 'members'} />
         ) : view === "accounts" ? (
-          meApi.loading ? <div className="flex justify-center p-12"><Loader2 className="animate-spin text-brand" size={24} /></div> : isAdmin && !isWorkspace ? <AccountsView /> : <div className="rounded-2xl border border-line bg-panel p-10 text-center"><h2 className="font-display text-lg font-semibold text-ink">{t("AxlyApp.administrator.access.required")}</h2><p className="mt-2 text-sm text-subtle">{t("AxlyApp.user.and.role.management.is.restricted.to.administrators")}</p><Button className="mt-4" variant="outline" onClick={() => navigate('dashboard')}>{t("AxlyApp.back.to.home")}</Button></div>
+          meApi.loading ? <div className="flex justify-center p-12"><Loader2 className="animate-spin text-brand" size={24} /></div> : canModerate && !isWorkspace ? <AccountsView reportsOnly={!isAdmin}/> : <div className="rounded-2xl border border-line bg-panel p-10 text-center"><h2 className="font-display text-lg font-semibold text-ink">{t("AxlyApp.moderators.and.administrators.only")}</h2><Button className="mt-4" variant="outline" onClick={() => navigate('dashboard')}>{t("AxlyApp.back.to.home")}</Button></div>
         ) : view === "badges" ? (
           <BadgeCollectionView signedIn={signedIn} onSignIn={signIn} />
         ) : view === "studio" ? (
@@ -725,7 +727,7 @@ function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: Re
             mobileIconsOnly={signedIn}
             items={(isAdmin
               ? [...NAV, ANALYTICS_NAV, ...(isWorkspace ? [MEMBERS_NAV] : [ACCOUNTS_NAV])]
-              : [...NAV, ...(isWorkspace ? [MEMBERS_NAV] : [])]
+              : [...NAV, ...(isWorkspace ? [MEMBERS_NAV] : canModerate ? [REPORTS_NAV] : [])]
             ).filter(item => signedIn || !PERSONAL_VIEWS.has(item.key)).map(item => ({ key: item.key, label: (lang === "fr" ? item.fr : item.en), icon: item.icon }))}
             activeKey={hasPageContent || openPromptId ? null : view}
             onNavigate={navigate}
@@ -777,6 +779,7 @@ function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: Re
         onNavigate={navigate}
         onOpenPrompt={openPrompt}
         isAdmin={isAdmin}
+        canModerate={canModerate}
         canStudio={canStudio}
         onCreate={() => {
           setPaletteOpen(false);
@@ -808,6 +811,7 @@ function CommandPalette({
   onNavigate,
   onOpenPrompt,
   isAdmin,
+  canModerate,
   canStudio,
   onCreate,
   signedIn,
@@ -817,6 +821,7 @@ function CommandPalette({
   onNavigate: (view: string, categorySlug?: string) => void;
   onOpenPrompt: (id: string) => void;
   isAdmin: boolean;
+  canModerate: boolean;
   canStudio: boolean;
   onCreate: () => void;
   signedIn: boolean;
@@ -832,6 +837,7 @@ function CommandPalette({
     ...NAV,
     BADGES_NAV,
     ...(isAdmin ? [ANALYTICS_NAV, ...(currentWorkspaceSlug() ? [] : [ACCOUNTS_NAV])] : []),
+    ...(!isAdmin && canModerate && !currentWorkspaceSlug() ? [REPORTS_NAV] : []),
     ...(currentWorkspaceSlug() ? [MEMBERS_NAV] : []),
     ...(canStudio ? [STUDIO_NAV] : []),
     { key: "settings" as ViewKey, fr: translate('fr', "AxlyApp.settings"), en: translate('en', "AxlyApp.settings"), icon: Settings },
