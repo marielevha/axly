@@ -9,12 +9,14 @@ import { moveToTrash } from '@/lib/trash';
 import { resolveChallenge } from "@/lib/challenges";
 import { checkCategoryUsable } from "@/lib/category-access";
 import { checkModelUsable } from "@/lib/ai-models";
-import { db } from "@/lib/db";
-import { prompts, promptVersions, promptViews, favorites } from "@/db/schema";
-import { and, eq, sql } from "drizzle-orm";
+import { db, getDatabasePool } from "@/lib/db";
+import { activeWorkspace } from '@/lib/workspace-context';
+import { PromptWriteError, promptWriteRevision, updatePromptAtomically } from '@/lib/prompt-write';
+import { prompts, promptViews } from "@/db/schema";
+import { eq, sql } from "drizzle-orm";
 import { extractVariables, sanitizeVariableOptions, sanitizeVariableTypes } from "@/lib/seed";
 import { getCurrentUser, getRole, roleAtLeast, errText, getRequestLang, refreshBadges } from "@/lib/server-user";
-import { getPromptById, getTopPrompts, toIso } from "@/lib/queries";
+import { getPromptById, toIso } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +59,8 @@ export async function GET(req: Request, { params }: Params) {
 }
 
 interface PatchBody {
+  revision?: string;
+  accessTeamId?: string | null;
   title?: string;
   description?: string;
   body?: string;
@@ -79,13 +83,15 @@ export async function PATCH(req: Request, { params }: Params) {
   const user = await getCurrentUser(req);
   if (!user) return NextResponse.json({ error: errText(req, "ai.models.sign.in.required") }, { status: 401 });
 
-  const [existing] = await db.select().from(prompts).where(_liveAnd(_liveContent('prompts'), eq(prompts.id, id))).limit(1);
-  if (!existing) return NextResponse.json({ error: errText(req, "prompts.id.copy.prompt.not.found") }, { status: 404 });
+  const raw = (await getDatabasePool().query('SELECT * FROM prompts WHERE id=$1 AND deleted_at IS NULL', [id])).rows[0];
+  if (!raw) return NextResponse.json({ error: errText(req, "prompts.id.copy.prompt.not.found") }, { status: 404 });
+  const existing = { authorEmail: raw.author_email, body: raw.body, variables: raw.variables, variableTypes: raw.variable_types, variableOptions: raw.variable_options, categoryId: raw.category_id, challengeId: raw.challenge_id, aiModel: raw.ai_model, status: raw.status };
   if (existing.authorEmail !== user.email && !roleAtLeast(await getRole(req), "Modérateur")) {
     return NextResponse.json({ error: errText(req, "prompts.id.only.the.author.or.a.moderator.can.edit") }, { status: 403 });
   }
 
   const b = (await req.json()) as PatchBody;
+  if (typeof b.revision !== 'string' || !/^[a-f0-9]{64}$/.test(b.revision)) return NextResponse.json({ error: errText(req, 'prompts.edit.revisionRequired'), code: 'PROMPT_REVISION_REQUIRED' }, { status: 428 });
   const updates: Record<string, unknown> = { updatedAt: new Date() };
 
   if (b.title !== undefined) {
@@ -132,6 +138,10 @@ export async function PATCH(req: Request, { params }: Params) {
   }
   if (b.difficulty !== undefined) updates.difficulty = b.difficulty;
   if (b.visibility !== undefined) updates.visibility = b.visibility === "private" ? "private" : "team";
+  if (b.accessTeamId !== undefined) {
+    if (!activeWorkspace()) return NextResponse.json({ error: errText(req, 'errors.forbidden') }, { status: 403 });
+    updates.accessTeamId = b.accessTeamId || null;
+  }
 
   let justPublished = false;
   if (b.status !== undefined) {
@@ -147,23 +157,12 @@ export async function PATCH(req: Request, { params }: Params) {
     }
   }
 
-  const bodyChanged = b.body !== undefined && b.body.trim() !== existing.body;
-
-  const changed = await db.update(prompts).set(updates).where(_liveAnd(_liveContent('prompts'), eq(prompts.id, id))).returning({ id: prompts.id });
-  if (!changed.length) return NextResponse.json({ error: errText(req, "prompts.id.copy.prompt.not.found") }, { status: 404 });
-
-  // new version when the body changed
-  if (bodyChanged) {
-    const [maxRow] = await db.execute<{ max: number }>(
-      sql`SELECT COALESCE(max(version_number), 0)::int AS max FROM (SELECT * FROM prompt_versions WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) prompt_versions WHERE prompt_id = ${id}`,
-    ).then((r) => r.rows);
-    await db.insert(promptVersions).values({
-      promptId: id,
-      versionNumber: (maxRow?.max ?? 0) + 1,
-      body: (b.body as string).trim(),
-      note: b.versionNote?.trim() || "Updated content",
-      authorEmail: user.email,
-    });
+  let saved: { revision: string; versionCreated: boolean };
+  try {
+    saved = await updatePromptAtomically({ id, revision: b.revision, baseRevision: promptWriteRevision(raw), updates, authorEmail: user.email, note: b.versionNote?.trim() });
+  } catch (error) {
+    if (!(error instanceof PromptWriteError)) throw error;
+    return NextResponse.json({ error: errText(req, error.reason === 'conflict' ? 'prompts.edit.conflict' : 'errors.notFound'), code: error.reason === 'conflict' ? 'PROMPT_EDIT_CONFLICT' : 'PROMPT_NOT_FOUND' }, { status: error.reason === 'conflict' ? 409 : 404 });
   }
 
   // a draft published through the editor can unlock First Prompt / Top Contributor
@@ -171,7 +170,7 @@ export async function PATCH(req: Request, { params }: Params) {
     await refreshBadges(existing.authorEmail, { lang: getRequestLang(req), promptId: id });
   }
 
-  return NextResponse.json({ ok: true, justPublished, versionCreated:bodyChanged });
+  return NextResponse.json({ ok: true, justPublished, ...saved });
 }
 
 export async function DELETE(req: Request, { params }: Params) {

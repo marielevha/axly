@@ -4,7 +4,7 @@ const {spawn}=require('node:child_process');const {once}=require('node:events');
 const {Pool}=require('pg');const {drizzle}=require('drizzle-orm/node-postgres');const {migrate}=require('drizzle-orm/node-postgres/migrator');
 const root=path.resolve(__dirname,'..');require('@next/env').loadEnvConfig(root,true,{info(){},error(){}});
 const {parseArgs}=require('node:util');
-const {values}=parseArgs({options:{port:{type:'string',default:'3102'},'security-only':{type:'boolean',default:false},'mcp-only':{type:'boolean',default:false},'mail-only':{type:'boolean',default:false},'timestamps-only':{type:'boolean',default:false},'trash-only':{type:'boolean',default:false}}});
+const {values}=parseArgs({options:{port:{type:'string',default:'3102'},'security-only':{type:'boolean',default:false},'mcp-only':{type:'boolean',default:false},'mail-only':{type:'boolean',default:false},'timestamps-only':{type:'boolean',default:false},'trash-only':{type:'boolean',default:false},'prompt-writes-only':{type:'boolean',default:false}}});
 const mailTestConfig={AXLY_MAIL_PROVIDER:values['mail-only']?'resend':'http',AXLY_MAIL_ENABLED:'true',AXLY_MAIL_ENCRYPTION_KEY:randomBytes(32).toString('base64'),RESEND_API_KEY:'re_test_no_live_delivery',RESEND_WEBHOOK_SECRET:'whsec_'+randomBytes(32).toString('base64')};
 // Next.js canonicalizes loopback URLs to localhost for origin checks.
 const port=Number(values.port),base=`http://localhost:${port}`;
@@ -25,7 +25,7 @@ async function stop(){
 }
 async function start(connectionString){
  serverFailure=undefined;
- child=spawn(process.execPath,[path.join(root,'node_modules/next/dist/bin/next'),'dev','--hostname','127.0.0.1','--port',String(port)],{cwd:root,windowsHide:true,env:{...process.env,...mailTestConfig,NODE_ENV:'development',DB_PROVIDER:'postgres',DATABASE_URL:connectionString,AXLY_TEST_RUN:'1',AXLY_TEST_DATABASE:name,AXLY_TEST_ENV_FILE:environmentFile,AXLY_COMMUNITY_ONLY:values['mcp-only']||values['mail-only']||values['trash-only']?'false':'true',NEXT_PUBLIC_APP_URL:base,AXLY_MAIL_URL:mailUrl,AXLY_MAIL_TOKEN:'integration-mail-only'},stdio:['ignore','pipe','pipe']});
+ child=spawn(process.execPath,[path.join(root,'node_modules/next/dist/bin/next'),'dev','--hostname','127.0.0.1','--port',String(port)],{cwd:root,windowsHide:true,env:{...process.env,...mailTestConfig,NODE_ENV:'development',DB_PROVIDER:'postgres',DATABASE_URL:connectionString,WORKSPACE_DATABASE_URL:connectionString,AXLY_TEST_RUN:'1',AXLY_TEST_DATABASE:name,AXLY_TEST_ENV_FILE:environmentFile,AXLY_COMMUNITY_ONLY:values['mcp-only']||values['mail-only']||values['trash-only']||values['prompt-writes-only']?'false':'true',NEXT_PUBLIC_APP_URL:base,AXLY_MAIL_URL:mailUrl,AXLY_MAIL_TOKEN:'integration-mail-only'},stdio:['ignore','pipe','pipe']});
  const launched=child;
  launched.stdout.pipe(log,{end:false});launched.stderr.pipe(log,{end:false});
  launched.on('error',e=>{if(child===launched)serverFailure=e.code??'SERVER_ERROR';});
@@ -45,7 +45,7 @@ async function main(){
  const logFile=path.join(logDirectory,name+'.log');log=fs.createWriteStream(logFile,{flags:'wx'});
  fs.writeFileSync(environmentFile,Object.entries(mailTestConfig).map(([key,value])=>key+'='+JSON.stringify(value)).join('\n')+'\n',{mode:0o600});
  admin=new Pool({connectionString:source.toString(),connectionTimeoutMillis:5000});
- if(values['mcp-only']||values['timestamps-only']||values['trash-only']) {
+ if(values['mcp-only']||values['timestamps-only']||values['trash-only']||values['prompt-writes-only']) {
    const role=(await admin.query('SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user')).rows[0];
    if(role.rolsuper||role.rolbypassrls) {
      const proposed='axly_mcp_test_'+randomBytes(12).toString('hex'),password=randomBytes(32).toString('hex');
@@ -67,6 +67,7 @@ async function main(){
  await new Promise(resolve=>mailServer.listen(0,'127.0.0.1',resolve));mailUrl='http://127.0.0.1:'+mailServer.address().port;
  console.log('Applied PostgreSQL migrations; starting isolated server on '+base);
  await start(target.toString());
+ if(values['prompt-writes-only']){await require('./lib/prompt-writes-postgres-suite.cjs')({base,pool,database:name});return;}
  if(values['trash-only']){await require('./lib/trash-postgres-suite.cjs')({base,pool});return;}
  if(values['mail-only']) {
    const mailResult=await require('./lib/mail-postgres-suite.cjs')({base,pool,connectionString:target.toString(),configuration:mailTestConfig});

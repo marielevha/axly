@@ -42,7 +42,7 @@ export function MyPromptsView({
     setBusyId(p.id);
     try {
       const status = action === "publish" ? "published" : action === "archive" ? "archived" : "draft";
-      await apiSend(`/api/prompts/${p.id}`, "PATCH", { status });
+      await apiSend(`/api/prompts/${p.id}`, "PATCH", { status, revision: p.revision });
       await reload();
       onChanged();
     } catch {

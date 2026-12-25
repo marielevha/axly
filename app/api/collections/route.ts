@@ -43,6 +43,7 @@ export async function GET(req: Request) {
     {
       collections: rows.rows.map((r) => ({
         id: r.id,
+        canDelete: r.owner_email === user.email,
         name: r.name,
         description: r.description,
         ownerEmail: r.owner_email,

@@ -191,6 +191,7 @@ export function PromptDetailView({
     setRestoreError(null);
     try {
       await apiSend(`/api/prompts/${prompt!.id}`, "PATCH", {
+        revision: prompt!.revision,
         body: viewedVersion.body,
         versionNote: t("PromptDetail.restored.v", { versionNumber: viewedVersion.versionNumber }),
       });

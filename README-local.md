@@ -536,6 +536,14 @@ Pour préparer Stripe, configurer côté serveur `STRIPE_SECRET_KEY`, `STRIPE_WE
 Après `check-local.cjs` sur un serveur de test fraîchement démarré, exécuter `node scripts/check-teams.cjs`, puis `node scripts/check-teams-sharing.cjs` et `node scripts/check-teams-metrics.cjs` avec `SQLITE_PATH=.tools/integration.sqlite`. Ces deux derniers utilisent les comptes temporaires du premier. Les métriques vérifient le minimum de trois avis, la pondération, les podiums distincts et l’attribution privée des badges. `node scripts/check-billing.cjs` vérifie les signatures et transitions avec un prestataire simulé, sans réseau ni paiement. Les tests Teams ne doivent jamais cibler la base normale.
 
 Les limites et les vérifications nécessaires avant un déploiement PostgreSQL/Stripe sont détaillées dans `TEAMS_ARCHITECTURE.md`. SQLite n’offre pas de Row Level Security native.
+## Enregistrement des prompts
+
+L’éditeur enregistre uniquement après un clic sur Brouillon, Publier ou Mettre à jour. Les changements non enregistrés restent protégés par une confirmation de sortie.
+
+`GET /api/prompts/:id` et les listes renvoient `prompt.revision`. Toute requête `PATCH /api/prompts/:id` doit fournir cette valeur dans son JSON (`revision`). Une valeur absente ou invalide renvoie HTTP 428 ; une révision dépassée renvoie HTTP 409, sans modifier le prompt. Il faut relire et comparer le contenu avant de réessayer. Le même contrat s’applique à `/api/w/:workspace/prompts/:id`.
+
+La création du prompt et de sa première version, ainsi que les modifications de contenu et leurs versions, sont transactionnelles. `npm run test:prompt-writes` vérifie les annulations et conflits sur SQLite en mémoire. `npm run test:prompt-writes:postgres -- --port 3124` vérifie les requêtes concurrentes, les erreurs simulées, les permissions des collections et l’isolation Teams dans une base PostgreSQL temporaire ; le tunnel doit être ouvert. Ces tests n’envoient aucun paiement ni e-mail réel.
+
 ## Soutenir Axly
 
 Le coin café est disponible à `/support`, avec les liens dans le menu du profil et le footer. La page de remerciement est `/support/thanks`. Les administrateurs globaux disposent de `/contributions` et d’un onglet Contributions dans `/accounts`.

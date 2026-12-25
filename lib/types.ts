@@ -19,6 +19,7 @@ export const VARIABLE_TYPES: VariableType[] = ["text", "longtext", "number", "da
 
 export interface Prompt {
   id: string;
+  revision?: string;
   title: string;
   description: string;
   body: string;
@@ -122,6 +123,7 @@ export interface ContributorProfile {
 
 export interface Collection {
   id: string;
+  canDelete?: boolean;
   name: string;
   description: string;
   ownerEmail: string;

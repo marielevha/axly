@@ -1,0 +1,24 @@
+const assert=require('node:assert/strict'),path=require('node:path');
+process.env.DB_PROVIDER='sqlite';process.env.SQLITE_PATH=':memory:';
+const {load,root}=require('./lib/load-typescript.cjs');
+const {getIdentityPool}=load(path.join(root,'lib/db.ts'));
+const {createPromptAtomically,updatePromptAtomically,promptWriteRevision}=load(path.join(root,'lib/prompt-write.ts'));
+(async()=>{
+ const pool=getIdentityPool();
+ const values={title:'Atomic prompt',description:'',body:'Original',status:'draft',visibility:'private',authorEmail:'owner@test.invalid',authorName:'Owner',tags:[],variables:[],variableTypes:{},variableOptions:{}};
+ const {id}=await createPromptAtomically(values,values.authorEmail);
+ const read=async()=>{const row=(await pool.query('SELECT * FROM prompts WHERE id=$1',[id])).rows[0];return {row,revision:promptWriteRevision(row),versions:(await pool.query('SELECT * FROM prompt_versions WHERE prompt_id=$1',[id])).rows};};
+ let state=await read();assert.equal(state.versions.length,1);
+ pool.database.exec("CREATE TRIGGER fail_version BEFORE INSERT ON prompt_versions WHEN NEW.note='rollback' OR NEW.body='failed creation' BEGIN SELECT RAISE(ABORT,'fixture failure'); END");
+ await assert.rejects(updatePromptAtomically({id,revision:state.revision,baseRevision:state.revision,updates:{body:'Must roll back',title:'Also rolled back'},authorEmail:values.authorEmail,note:'rollback'}));
+ let next=await read();assert.equal(next.revision,state.revision);assert.equal(next.row.body,'Original');assert.equal(next.row.title,'Atomic prompt');assert.equal(next.versions.length,1);
+ await assert.rejects(createPromptAtomically({...values,body:'failed creation',title:'Must not exist'},values.authorEmail));assert.equal((await pool.query('SELECT * FROM prompts WHERE title=$1',['Must not exist'])).rows.length,0);
+ console.log('PASS prompt creation and update roll back when version insertion fails');
+ const results=await Promise.allSettled(['First writer','Second writer'].map(body=>updatePromptAtomically({id,revision:state.revision,baseRevision:state.revision,updates:{body},authorEmail:values.authorEmail})));
+ assert.equal(results.filter(r=>r.status==='fulfilled').length,1);assert.equal(results.find(r=>r.status==='rejected').reason.reason,'conflict');
+ next=await read();assert.equal(next.row.body,'First writer');assert.equal(next.versions.length,2);assert.deepEqual(next.versions.map(v=>v.version_number),[1,2]);
+ const saved=await updatePromptAtomically({id,revision:next.revision,baseRevision:next.revision,updates:{tags:['new tag']},authorEmail:values.authorEmail});state=await read();assert.equal(state.revision,saved.revision);assert.notEqual(state.revision,next.revision);assert.equal(state.versions.length,2);
+ await assert.rejects(updatePromptAtomically({id,revision:next.revision,baseRevision:state.revision,updates:{body:'Stale overwrite'},authorEmail:values.authorEmail}),e=>e.reason==='conflict');
+ console.log('PASS competing writes, stale revisions, metadata changes and consecutive content versions');
+ await pool.end();
+})().catch(e=>{console.error(e);process.exitCode=1;});

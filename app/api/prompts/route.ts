@@ -1,13 +1,11 @@
 import { publicIdentityJson } from '@/lib/public-identity';
+import { createPromptAtomically } from '@/lib/prompt-write';
 import { NextResponse } from "next/server";
 import { requireVerifiedEmail } from '@/lib/auth/verification';
-import { db } from "@/lib/db";
-import { prompts, promptVersions, activities } from "@/db/schema";
-import { sql } from "drizzle-orm";
 import { ensureSeeded } from "@/lib/seed";
 import { extractVariables, sanitizeVariableOptions, sanitizeVariableTypes } from "@/lib/seed";
 import { getCurrentUser, refreshBadges, getRequestLang, errText } from "@/lib/server-user";
-import { listPrompts, getTopPrompts } from "@/lib/queries";
+import { listPrompts } from "@/lib/queries";
 import { resolveChallenge } from "@/lib/challenges";
 import { checkCategoryUsable } from "@/lib/category-access";
 import { checkModelUsable } from "@/lib/ai-models";
@@ -85,15 +83,7 @@ export async function POST(req: Request) {
   if ("error" in challenge) return NextResponse.json({ error: challenge.error }, { status: 400 });
   const visibility = b.visibility === "private" ? "private" : "team";
 
-  // was this the author's very first prompt?
-  const firstRes = await db.execute<{ n: number }>(
-    sql`SELECT count(*)::int AS n FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) prompts WHERE author_email = ${user.email}`,
-  );
-  const wasFirst = (firstRes.rows[0]?.n ?? 0) === 0;
-
-  const [row] = await db
-    .insert(prompts)
-    .values({
+  const row = await createPromptAtomically({
       title,
       description: (b.description ?? "").trim(),
       body,
@@ -110,27 +100,10 @@ export async function POST(req: Request) {
       authorEmail: user.email,
       authorName: user.name,
       publishedAt: status === "published" ? new Date() : null,
-    })
-    .returning({ id: prompts.id });
-
-  await db.insert(promptVersions).values({
-    promptId: row.id,
-    versionNumber: 1,
-    body,
-    note: "Initial version",
-    authorEmail: user.email,
-  });
+    }, user.email);
 
   let firstPrompt = false;
   if (status === "published") {
-    await db.insert(activities).values({
-      type: "publish",
-      actorEmail: user.email,
-      actorName: user.name,
-      promptId: row.id,
-      promptTitle: title,
-      detail: "published a new prompt",
-    });
     // awards badges + sends the in-app notification and email for each new one
     const newlyEarned = await refreshBadges(user.email, { lang: getRequestLang(req), promptId: row.id });
     firstPrompt = newlyEarned.includes("first_prompt");

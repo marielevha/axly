@@ -1,4 +1,5 @@
 import { applyDisplayNames } from '@/lib/display-names';
+import { promptWriteRevision } from '@/lib/prompt-write';
 import { db } from "@/lib/db";
 import { dateToIso } from '@/lib/dates';
 import { activeWorkspace } from '@/lib/workspace-context';
@@ -16,6 +17,7 @@ const rankingScope = () => !activeWorkspace() ? sql`` : activeWorkspace()!.ranki
 
 const promptSelect = (viewerEmail: string | null) => sql`
   p.id, p.title, p.description, p.body,
+  p.category_id AS edit_category_id, p.ai_model AS edit_ai_model,
   ${activeWorkspace() ? sql`p.access_team_id` : sql`NULL`} AS access_team_id,
   CASE WHEN (c.status = 'approved' OR (c.proposed_by_email IS NOT NULL AND c.proposed_by_email = ${viewerEmail ?? ""})) THEN p.category_id END AS category_id,
   CASE WHEN (c.status = 'approved' OR (c.proposed_by_email IS NOT NULL AND c.proposed_by_email = ${viewerEmail ?? ""})) THEN c.name END AS category_name,
@@ -88,6 +90,7 @@ export function toIso(v: unknown): string {
 
 function toPrompt(r: PromptRow): Prompt {
   return {
+    revision: promptWriteRevision({ ...r, category_id: r.edit_category_id, ai_model: r.edit_ai_model }),
     organizationId: activeWorkspace()?.id ?? null,
     contentScope: activeWorkspace() ? 'organization' : r.visibility === 'private' ? 'personal_private' : 'community',
     accessTeamId: typeof r.access_team_id === 'string' ? r.access_team_id : null,

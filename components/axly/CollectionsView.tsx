@@ -95,7 +95,7 @@ export function CollectionsView({
   }
 
   async function removeCollection(col: Collection) {
-    if (deleting) return;
+    if (deleting || !col.canDelete) return;
     setDeleting(true);
     try {
     await apiSend(`/api/collections/${col.id}`, "DELETE");
@@ -108,7 +108,6 @@ export function CollectionsView({
 
   const collections = data?.collections ?? [];
   const mine = collections;
-  const sharedByOthers = collections.filter((c) => c.isShared && c.ownerEmail !== "me");
 
   if (loadError) return <ApiErrorNotice message={loadError} onRetry={reload} />;
 
@@ -196,13 +195,13 @@ export function CollectionsView({
                     <Button size="sm" variant="outline" onClick={() => setAddTo(c)}>
                       <Plus size={13} /> {t("CollectionsView.add.prompt")}
                     </Button>
-                    <button
+                    {c.canDelete && <button
                       onClick={() => setConfirmDelete(c)}
                       className="rounded-lg p-1.5 text-subtle hover:text-bad cursor-pointer"
                       aria-label={t("CollectionsView.delete.collection")}
                     >
                       <Trash2 size={14} />
-                    </button>
+                    </button>}
                   </span>
                 </div>
                 {/* keep already referenced to silence unused warning */}
@@ -298,7 +297,6 @@ export function CollectionsView({
         </div>
       </Modal>
 
-      <span className="hidden">{sharedByOthers.length}</span>
       </>}
       <Modal open={!!confirmDelete} onClose={() => { if (!deleting) setConfirmDelete(null); }}><div className="space-y-4 p-6"><h3 className="font-display text-lg font-semibold text-ink">{t("CollectionsView.move.this.collection.to.trash")}</h3><p className="break-words text-sm text-ink">{confirmDelete?.name}</p><p className="text-sm text-subtle">{t("CollectionsView.its.associations.will.be.preserved.for.restoration.the")}</p><div className="flex justify-end gap-2"><Button variant="ghost" disabled={deleting} onClick={() => setConfirmDelete(null)}>{t("common.cancel")}</Button><Button disabled={deleting} onClick={() => { if (confirmDelete) void removeCollection(confirmDelete); }}>{deleting && <Loader2 size={14} className="animate-spin" />}{t("CollectionsView.move.to.trash")}</Button></div></div></Modal>
     </div>

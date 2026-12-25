@@ -1,12 +1,13 @@
 "use client";
 import { translate } from "@/lib/translations";
 
-import { currentWorkspaceSlug } from '@/lib/workspace-client';
+import { currentWorkspaceSlug, workspacePagePath } from '@/lib/workspace-client';
+import { ApiError } from '@/lib/api-request';
 import { confirmUnsavedNavigation, useUnsavedChanges } from '@/lib/unsaved-navigation';
 import type { WorkspaceOverview, WorkspaceSummary } from '@/lib/workspace-types';
 import { useAppFeatures } from '@/components/axly/AppFeatures';
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Save,
@@ -20,7 +21,6 @@ import {
   SlidersHorizontal,
   FileText,
   Braces,
-  CheckCircle2,
   Plus,
   Send,
   Hourglass,
@@ -63,7 +63,7 @@ function guessType(name: string): VariableType {
 /**
  * Full-page prompt editor ("Balance ton prompt").
  * Left: content + typed variables. Right (sticky): settings + live preview.
- * Existing prompts autosave every 2s of inactivity.
+ * Changes are saved only through an explicit draft/publish/update action.
  */
 interface OpenChallenge {
   id: string;
@@ -84,7 +84,7 @@ export function PromptEditor({
 }: {
   categories: Category[];
   onCancel: () => void;
-  onSaved: (result: EditorResult) => void;
+  onSaved: (result: EditorResult) => void | Promise<void>;
   editing?: Prompt | null;
 }) {
   const { t, lang } = useI18n();
@@ -120,8 +120,8 @@ export function PromptEditor({
   const [typeOverrides, setTypeOverrides] = useState<Record<string, VariableType>>(editing?.variableTypes ?? {});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [savedAt, setSavedAt] = useState<Date | null>(null);
-  const [autosaving, setAutosaving] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const saveInFlight = useRef(false);
 
   const variables = useMemo(() => {
     const set = new Set<string>();
@@ -157,38 +157,6 @@ export function PromptEditor({
     }
   }, [categories, categoryId, editing]);
 
-  // autosave — only for existing prompts (new ones wait for an explicit save)
-  useEffect(() => {
-    if (!editing || !dirty) return;
-    const timer = setTimeout(async () => {
-      if (!title.trim() || !body.trim()) return;
-      setAutosaving(true);
-      try {
-        await apiSend(`/api/prompts/${editing.id}`, "PATCH", {
-          title: title.trim(),
-          description,
-          body,
-          categoryId,
-          ...(challengeMismatch ? {} : { challengeId: challengeId || null }),
-          tags,
-          aiModel,
-          difficulty,
-          visibility,
-          ...(workspaceSlug ? { accessTeamId: accessTeamId || null } : {}),
-          variableTypes,
-          variableOptions,
-        }, { feedback:false });
-        setLastSaved(snapshot);
-        setSavedAt(new Date());
-      } catch {
-        /* silent — the explicit save surfaces errors */
-      } finally {
-        setAutosaving(false);
-      }
-    }, 2000);
-    return () => clearTimeout(timer);
-  }, [editing, dirty, snapshot, title, description, body, categoryId, challengeId, challengeMismatch, tags, aiModel, difficulty, visibility, variableTypes, variableOptions]);
-
   function leave() {
     if (!confirmUnsavedNavigation()) return;
     onCancel();
@@ -201,12 +169,14 @@ export function PromptEditor({
   }
 
   async function save(status: "draft" | "published") {
+    if (saveInFlight.current) return;
     if (!title.trim() || !body.trim()) {
       setError(t("PromptEditor.title.and.prompt.content.are.both.required"));
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
     const payload = {
+      ...(editing ? { revision: editing.revision } : {}),
       title: title.trim(),
       description: description.trim(),
       body,
@@ -222,22 +192,26 @@ export function PromptEditor({
       status,
     };
     setSaving(true);
+    saveInFlight.current = true;
     setError(null);
+    setConflict(false);
     try {
       if (editing) {
         await apiSend(`/api/prompts/${editing.id}`, "PATCH", payload);
         setLastSaved(snapshot);
         markSaved();
-        onSaved({ id: editing.id });
+        await onSaved({ id: editing.id });
       } else {
         const res = await apiSend<{ id: string; firstPrompt: boolean }>("/api/prompts", "POST", payload);
         setLastSaved(snapshot);
         markSaved();
-        onSaved({ id: res.id, firstPrompt: res.firstPrompt });
+        await onSaved({ id: res.id, firstPrompt: res.firstPrompt });
       }
     } catch (err) {
+      setConflict(err instanceof ApiError && err.status === 409);
       setError(err instanceof Error ? err.message : t("PromptEditor.could.not.save.the.prompt"));
     } finally {
+      saveInFlight.current = false;
       setSaving(false);
     }
   }
@@ -273,7 +247,7 @@ export function PromptEditor({
   );
 
   return (
-    <div className="space-y-6">
+    <fieldset disabled={saving} className="min-w-0 space-y-6">
       {showWorkspaceContext && <div className="rounded-xl border border-line bg-panel px-4 py-3 text-xs text-subtle"><strong className="text-ink">{workspaceSlug ? `${workspaceApi.data?.workspace.name ?? t("PromptEditor.professional.workspace")} · ${t("PromptEditor.private.publication")}` : t("PromptEditor.axly.community.personal.account")}</strong><p className="mt-1">{workspaceSlug ? t("PromptEditor.this.prompt.stays.in.your.workspace.it.will") : t("PromptEditor.explicitly.choose.a.public.publication.or.a.private")}</p></div>}
       {/* ---------- page header ---------- */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -292,20 +266,8 @@ export function PromptEditor({
             <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
               {editing ? t("PromptEditor.polish.your.prompt") : t("DashboardView.drop.your.best.prompt")}
             </h1>
-            <div className="mt-1 h-4 text-[12px]">
-              {autosaving ? (
-                <span className="inline-flex items-center gap-1 text-subtle">
-                  <Loader2 size={11} className="animate-spin" /> {t("PromptEditor.autosaving")}
-                </span>
-              ) : savedAt && !dirty ? (
-                <span className="inline-flex items-center gap-1 text-ok">
-                  <CheckCircle2 size={12} /> {t("PromptEditor.draft.saved")}
-                </span>
-              ) : editing ? (
-                <span className="text-subtle">{t("PromptEditor.autosave.is.on")}</span>
-              ) : (
-                <span className="text-subtle">{t("PromptEditor.nothing.goes.live.until.you.hit.publish")}</span>
-              )}
+            <div className="mt-1 min-h-4 text-[12px] text-subtle" role="status">
+              {dirty || tagInput ? t('PromptEditor.unsaved.changes') : t('PromptEditor.manual.save.hint', { action: publishLabel })}
             </div>
           </div>
         </div>
@@ -317,6 +279,7 @@ export function PromptEditor({
           {error}
         </p>
       )}
+      {conflict && editing && <a href={workspacePagePath(`/prompts/${editing.id}`, lang)} target="_blank" rel="noopener noreferrer" className="inline-block text-sm font-semibold text-brand underline">{t('PromptEditor.open.latest')}</a>}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         {/* ---------- LEFT: content ---------- */}
@@ -536,7 +499,7 @@ export function PromptEditor({
       <div className="sticky bottom-24 z-20 flex justify-end rounded-2xl border border-line bg-panel p-3 shadow-soft sm:hidden">
         {actions}
       </div>
-    </div>
+    </fieldset>
   );
 }
 

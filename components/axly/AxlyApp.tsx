@@ -665,6 +665,16 @@ function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: Re
               onCancel={closeEditor}
               onSaved={async (res) => {
                 await reloadAll();
+                if (editingPrompt) {
+                  const slug = currentWorkspaceSlug();
+                  let destination = workspacePagePath(`/prompts/${res.id}`);
+                  try {
+                    const source = sessionStorage.getItem(editorReturnStorageKey(editingPrompt.id, slug));
+                    if (source && isEditorReturnPath(source, slug)) destination = source;
+                  } catch { /* The saved prompt remains the fallback destination. */ }
+                  router.push(destination);
+                  return;
+                }
                 setEditingPrompt(null);
                 if (res.firstPrompt) {
                   setView("mine");

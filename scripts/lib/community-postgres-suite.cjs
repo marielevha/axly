@@ -56,7 +56,7 @@ module.exports = async function communitySuite({ base, database, pool, restart }
   }
   expect(await request('/api/prompts/'+publicId,{cookie:member.cookie,method:'PATCH',body:{body:'Forbidden overwrite'}}),403);
   expect(await request('/api/prompts/'+publicId,{cookie:member.cookie,method:'DELETE'}),403);
-  expect(await request('/api/prompts/'+publicId,{cookie:author.cookie,method:'PATCH',body:{body:'Bonjour {nom}, version 2',versionNote:'Postgres revision'}}),200);
+  expect(await request('/api/prompts/'+publicId,{cookie:author.cookie,method:'PATCH',body:{revision:expect(await request('/api/prompts/'+publicId,{cookie:author.cookie}),200).prompt.revision,body:'Bonjour {nom}, version 2',versionNote:'Postgres revision'}}),200);
   const updated=expect(await request('/api/prompts/'+publicId,{cookie:author.cookie}),200);assert.equal(updated.prompt.body,'Bonjour {nom}, version 2');assert.ok(updated.versions.length>=2);
   const stored=(await pool.query('SELECT tags,variables,variable_types FROM prompts WHERE id=$1',[publicId])).rows[0];assert.deepEqual(stored.tags,['integration']);assert.deepEqual(stored.variables,['nom']);assert.equal(stored.variable_types.nom,'text');
   pass('publication, editing/version history, PostgreSQL JSON fields, private/draft isolation including child APIs and forbidden edits');

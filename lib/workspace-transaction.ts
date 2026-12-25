@@ -1,5 +1,5 @@
 import { activeWorkspace } from '@/lib/workspace-context';
-import { getIdentityPool } from '@/lib/db';
+import { workspaceRuntimePool } from '@/lib/workspace-pools';
 import { SqlitePool } from '@/lib/sqlite-pool';
 import { databaseProvider } from '@/lib/database-config';
 import type { IdentityQuery, IdentityResult } from '@/lib/identity-transaction';
@@ -16,7 +16,7 @@ export async function workspaceTransaction<T>(operation: Generator<IdentityQuery
       pool.database.exec('COMMIT'); return step.value;
     } catch (error) { pool.database.exec('ROLLBACK'); throw error; }
   }
-  const client = await getIdentityPool().connect();
+  const client = await workspaceRuntimePool().connect();
   try {
     await client.query('BEGIN');
     await client.query(`SET LOCAL search_path="workspace_${context.id.replaceAll('-', '')}"`);

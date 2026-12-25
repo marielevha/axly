@@ -11,7 +11,7 @@ module.exports=async({base,pool})=>{
  const fields={title:'TRASH_PUBLIC_MARKER',body:'Original prompt',status:'published',visibility:'team',description:'Trash integration'};
  const create=(cookie,title=fields.title,path='/api/prompts')=>expect(path,{cookie,method:'POST',body:{...fields,title}},201);
  const prompt=(await create(owner.cookie)).id;
- await expect('/api/prompts/'+prompt,{cookie:owner.cookie,method:'PATCH',body:{body:'Revised prompt'}});
+ await expect('/api/prompts/'+prompt,{cookie:owner.cookie,method:'PATCH',body:{revision:(await expect('/api/prompts/'+prompt,{cookie:owner.cookie})).prompt.revision,body:'Revised prompt'}});
  await expect('/api/prompts/'+prompt+'/reviews',{cookie:other.cookie,method:'POST',body:{rating:5,comment:'A useful prompt'}});
  const comment=await expect('/api/prompts/'+prompt+'/comments',{cookie:other.cookie,method:'POST',body:{body:'Keep this comment'}} ,201);
  await expect('/api/prompts/'+prompt+'/favorite',{cookie:other.cookie,method:'POST',body:{}});
@@ -51,7 +51,7 @@ module.exports=async({base,pool})=>{
  const preservedAfter=(await pool.query('SELECT (SELECT count(*)::int FROM prompt_versions WHERE prompt_id=$1) AS versions,(SELECT count(*)::int FROM reviews WHERE prompt_id=$1) AS reviews,(SELECT count(*)::int FROM comments WHERE prompt_id=$1) AS comments,(SELECT count(*)::int FROM favorites WHERE prompt_id=$1) AS favorites',[prompt])).rows[0];
  check(preservedAfter,preservedBefore,'all versions, reviews, comments and favorites survive');
  await expect('/api/prompts/'+prompt,{},404);await expect('/api/prompts/'+prompt,{cookie:owner.cookie});
- await expect('/api/prompts/'+prompt,{cookie:owner.cookie,method:'PATCH',body:{status:'published'}});
+ await expect('/api/prompts/'+prompt,{cookie:owner.cookie,method:'PATCH',body:{revision:(await expect('/api/prompts/'+prompt,{cookie:owner.cookie})).prompt.revision,status:'published'}});
  check((await expect('/api/prompts/'+prompt)).prompt.reviewCount,1,'reviews available after explicit republish');
  const secret=(await expect('/api/prompts',{cookie:owner.cookie,method:'POST',body:{...fields,title:'TRASH_PRIVATE_MARKER',visibility:'private'}},201)).id;
  await expect('/api/prompts/'+secret,{cookie:owner.cookie,method:'DELETE'});

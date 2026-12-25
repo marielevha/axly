@@ -3,6 +3,8 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
+    "test:prompt-writes": "node scripts/check-prompt-writes.cjs",
+    "test:prompt-writes:postgres": "node scripts/check-postgres.cjs --prompt-writes-only",
     "test:workspace-plans": "node scripts/check-workspace-plans.cjs",
     "nicknames:seed": "node scripts/seed-reserved-nicknames.cjs",
     "test:reserved-nicknames:seed": "node scripts/check-reserved-nickname-seed.cjs",

@@ -5,6 +5,7 @@ import { workspacePool } from '@/lib/workspace-pools';
 import { inWorkspace } from '@/lib/workspace-context';
 import { scopedRoutes } from '@/lib/workspace-route-map';
 import { canExportWorkspaceCsv } from '@/lib/workspace-plans';
+import { promptWriteRevision } from '@/lib/prompt-write';
 
 export async function dispatchWorkspace(req: Request, slug: string, path: string[]): Promise<Response> {
   try {
@@ -60,7 +61,7 @@ export async function dispatchWorkspace(req: Request, slug: string, path: string
       const createWithTeam = Boolean(targetTeam && path.length === 1 && path[0] === 'prompts' && req.method === 'POST');
       const handlerRequest = createWithTeam ? new Request(req.url, { method: req.method, headers: req.headers, body: JSON.stringify({ ...body, status: 'draft' }) }) : req;
       const response = await handler(handlerRequest, { params: Promise.resolve(params) });
-      if (response.ok && path[0] === 'prompts' && body && Object.prototype.hasOwnProperty.call(body, 'accessTeamId')) {
+      if (response.ok && req.method === 'POST' && path.length === 1 && path[0] === 'prompts' && body && Object.prototype.hasOwnProperty.call(body, 'accessTeamId')) {
         const id = resourceId ?? (await response.clone().json()).id;
         const existing = (await getDatabasePool().query('SELECT author_email FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) prompts WHERE id=$1', [id])).rows[0];
         if (existing?.author_email !== user.email) throw new WorkspaceError('Seul l’auteur peut changer le périmètre de diffusion.', 403);
@@ -68,7 +69,8 @@ export async function dispatchWorkspace(req: Request, slug: string, path: string
         if (createWithTeam && body.status === 'published') {
           const promptRoute = scopedRoutes.find(r => r.parts.join('/') === 'prompts/:id')!;
           const edit = await promptRoute.load() as { PATCH: (req: Request, ctx: { params: Promise<{ id: string }> }) => Promise<Response> };
-          const published = await edit.PATCH(new Request(req.url, { method: 'PATCH', headers: req.headers, body: JSON.stringify({ status: 'published' }) }), { params: Promise.resolve({ id }) });
+          const current = (await getDatabasePool().query('SELECT * FROM prompts WHERE id=$1 AND deleted_at IS NULL', [id])).rows[0];
+          const published = await edit.PATCH(new Request(req.url, { method: 'PATCH', headers: req.headers, body: JSON.stringify({ status: 'published', revision: promptWriteRevision(current) }) }), { params: Promise.resolve({ id }) });
           if (!published.ok) return published;
         }
       }
