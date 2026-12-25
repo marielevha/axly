@@ -7,6 +7,10 @@ import { ProductIntro } from '@/components/axly/ProductIntro';
 import { useRouter, usePathname } from 'next/navigation';
 import type { PublicPageData } from '@/lib/public-page-data';
 import { splitPublicLocale } from '@/lib/public-routes';
+import { editorReturnStorageKey, isEditorReturnPath, isPromptReturnPath, promptReturnStorageKey } from '@/lib/prompt-navigation';
+import { confirmUnsavedNavigation, useNavigationGuard } from '@/lib/unsaved-navigation';
+import { ApiError, readApi } from '@/lib/api-request';
+import { getBrowserLanguage } from '@/lib/language';
 import { useSessionCache } from '@/components/axly/SessionCache';
 import { DismissibleDetails } from '@/components/axly/DismissibleDetails';
 import { useDismissiblePopover } from '@/lib/use-dismissible-popover';
@@ -162,6 +166,7 @@ export function AxlyApp({ pageContent, homeIntro, initialPublic }: { pageContent
 }
 
 function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: ReactNode; homeIntro?: ReactNode; initialPublic?: PublicPageData }) {
+  useNavigationGuard();
   const pathname = usePathname();
   const router = useRouter();
   const sessionCache = useSessionCache();
@@ -174,6 +179,8 @@ function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: Re
   const [promptFocus, setPromptFocus] = useState<{ target: "reviews" | "comments"; nonce: number } | null>(null);
   const [theme, setTheme] = useState<"dark" | "light">("light");
   const [editingPrompt, setEditingPrompt] = useState<Prompt | null>(null);
+  const [editorLoad, setEditorLoad] = useState<{ id: string; loading: boolean; error: string | null } | null>(null);
+  const urlReadSequence = useRef(0);
   // where to go back when leaving the editor page
   const [editorReturn, setEditorReturn] = useState<{ view: ViewKey; promptId: string | null }>({ view: "dashboard", promptId: null });
   const [firstPublish, setFirstPublish] = useState(false);
@@ -188,18 +195,28 @@ function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: Re
   const firstSync = useRef(true);
 
   const applyUrl = useCallback(async () => {
+    const sequence = ++urlReadSequence.current;
     if (hasPageContent) { setRouted(true); return; }
     const u = readUrl();
     if (communityOnly && u.view && ['members', 'teams', 'billing'].includes(u.view)) u.view = 'dashboard';
     let editing: Prompt | null = null;
     if (u.view === "editor" && u.edit) {
+      const address = window.location.pathname;
+      setEditorLoad({ id: u.edit, loading: true, error: null });
+      setView('editor');
+      setOpenPromptId(null);
+      setRouted(true);
       try {
-        const res = await scopedFetch(`/api/prompts/${u.edit}`, { cache: "no-store" });
-        if (res.ok) editing = ((await res.json()) as { prompt: Prompt }).prompt;
-      } catch {
-        /* fall back to a new prompt */
+        const result = await readApi<{ prompt: Prompt }>(scopedFetch, `/api/prompts/${u.edit}`, { cache: 'no-store' });
+        if (!result.prompt || result.prompt.id !== u.edit) throw new ApiError(translate(getBrowserLanguage(), 'errors.invalidResponse'), 502);
+        editing = result.prompt;
+      } catch (error) {
+        if (sequence === urlReadSequence.current && window.location.pathname === address) setEditorLoad({ id: u.edit, loading: false, error: error instanceof Error ? error.message : translate(getBrowserLanguage(), 'errors.unavailable') });
+        return;
       }
+      if (sequence !== urlReadSequence.current || window.location.pathname !== address) return;
     }
+    setEditorLoad(null);
     // all at once, so the URL-writing effect never sees a half-applied state
     const nextView = u.view;
     if (nextView) setView(nextView);
@@ -225,7 +242,7 @@ function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: Re
 
   // keep the address bar in sync with the current page
   useEffect(() => {
-    if (!routed || hasPageContent) return;
+    if (!routed || hasPageContent || view === 'editor' && editorLoad) return;
     let url = buildPath(view, exploreCategory, openPromptId, editingPrompt);
     const current = window.location.pathname + window.location.search;
     const first = firstSync.current;
@@ -233,7 +250,7 @@ function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: Re
     // Preserve onboarding/payment feedback until the billing panel has mounted.
     const checkout = new URLSearchParams(window.location.search).get('checkout');
     const adminTab = new URLSearchParams(window.location.search).get('tab');
-    if (view === 'accounts' && ['users', 'roles', 'history', 'environment', 'mail', 'organizations', 'contributions', 'reports'].includes(adminTab ?? '')) url += `?tab=${adminTab}`;
+    if (view === 'accounts' && ['users', 'roles', 'history', 'environment', 'mail', 'nicknames', 'organizations', 'contributions', 'reports'].includes(adminTab ?? '')) url += `?tab=${adminTab}`;
     if (first && view === 'billing') {
       const hints = new URLSearchParams();
       if (['complete','canceled','unavailable','embedded'].includes(checkout ?? '')) hints.set('checkout',checkout!);
@@ -243,7 +260,7 @@ function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: Re
     if (url === current) return;
     if (first) window.history.replaceState(window.history.state, "", url);
     else window.history.pushState(null, "", url);
-  }, [routed, view, exploreCategory, openPromptId, editingPrompt, hasPageContent]);
+  }, [routed, view, exploreCategory, openPromptId, editingPrompt, editorLoad, hasPageContent]);
 
   const sessionKey = currentWorkspaceSlug() ?? 'community';
   const meApi = useApi<Me>("/api/me", [sessionKey], sessionCache?.get(sessionKey) ?? null);
@@ -306,6 +323,7 @@ function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: Re
   }, []);
 
   const navigate = useCallback((v: string, categorySlug?: string) => {
+    if (!confirmUnsavedNavigation()) return;
     if (communityOnly && ['members', 'teams', 'billing'].includes(v)) v = 'dashboard';
     if (!signedIn && isPersonalView(v)) {
       window.location.assign(`/login?next=${encodeURIComponent(workspacePagePath(VIEW_PATHS[v]))}`);
@@ -319,6 +337,12 @@ function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: Re
   }, [signedIn, communityOnly, hasPageContent, router, isWorkspace]);
 
   const openPrompt = useCallback((id: string, target?: "reviews" | "comments") => {
+    if (!confirmUnsavedNavigation()) return;
+    const source = window.location.pathname + window.location.search;
+    const slug = currentWorkspaceSlug();
+    if (isPromptReturnPath(source, slug)) {
+      try { sessionStorage.setItem(promptReturnStorageKey(id, slug), source); } catch { /* Navigation also works when storage is unavailable. */ }
+    }
     if (hasPageContent || !isWorkspace) {
       setPaletteOpen(false);
       setPromptFocus(target ? { target, nonce: Date.now() } : null);
@@ -329,6 +353,16 @@ function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: Re
     setPromptFocus(target ? { target, nonce: Date.now() } : null);
     setPaletteOpen(false);
   }, [hasPageContent, router, isWorkspace]);
+
+  const closePrompt = useCallback(() => {
+    const slug = currentWorkspaceSlug();
+    try {
+      const source = sessionStorage.getItem(promptReturnStorageKey(openPromptId ?? '', slug));
+      if (source && isPromptReturnPath(source, slug)) { router.push(source); return; }
+    } catch { /* Fall back to the current section. */ }
+    if (isWorkspace) { setOpenPromptId(null); return; }
+    navigate(view, exploreCategory ?? undefined);
+  }, [isWorkspace, openPromptId, router, navigate, view, exploreCategory]);
 
   // live notifications: refresh the bell every 30s + system popups when opted in
   useNotificationPolling({
@@ -352,14 +386,28 @@ function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: Re
   const categories = categoriesApi.data?.categories ?? initialPublic?.categories ?? [];
 
   function signIn() {
+    if (!confirmUnsavedNavigation()) return;
     window.location.href = "/api/auth/login";
   }
   function signOut() {
+    if (!confirmUnsavedNavigation()) return;
     window.location.href = "/api/auth/logout";
   }
 
   function openEditor(prompt?: Prompt) {
+    if (!confirmUnsavedNavigation()) return;
+    const source = window.location.pathname + window.location.search + window.location.hash;
+    const slug = currentWorkspaceSlug();
+    if (isEditorReturnPath(source, slug)) {
+      try { sessionStorage.setItem(editorReturnStorageKey(prompt?.id ?? null, slug), source); } catch { /* Keep the in-memory fallback when storage is unavailable. */ }
+    }
+    if (hasPageContent) {
+      setPaletteOpen(false);
+      router.push(workspacePagePath(prompt ? `/prompts/${prompt.id}/edit` : '/new'));
+      return;
+    }
     setEditingPrompt(prompt ?? null);
+    setEditorLoad(null);
     if (view !== "editor") setEditorReturn({ view, promptId: openPromptId });
     setView("editor");
     setOpenPromptId(null);
@@ -368,6 +416,12 @@ function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: Re
   }
 
   function closeEditor() {
+    if (!confirmUnsavedNavigation()) return;
+    const slug = currentWorkspaceSlug();
+    try {
+      const source = sessionStorage.getItem(editorReturnStorageKey(editorLoad?.id ?? editingPrompt?.id ?? null, slug));
+      if (source && isEditorReturnPath(source, slug)) { router.push(source); return; }
+    } catch { /* Keep the in-memory fallback when storage is unavailable. */ }
     setView(editorReturn.view);
     setOpenPromptId(editorReturn.promptId);
     setEditingPrompt(null);
@@ -603,7 +657,7 @@ function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: Re
             <Loader2 size={20} className="animate-spin" />
           </div>
         ) : view === "editor" ? (
-          signedIn && (!isWorkspace || workspace?.role !== 'viewer') ? (
+          editorLoad ? (editorLoad.loading ? <div role="status" aria-label={t('common.loading')} className="flex justify-center py-24 text-subtle"><Loader2 size={20} className="animate-spin" /></div> : <div className="space-y-4"><ApiErrorNotice message={editorLoad.error} onRetry={applyUrl} /><Button variant="outline" onClick={closeEditor}>{t('common.back')}</Button></div>) : signedIn && (!isWorkspace || workspace?.role !== 'viewer') ? (
             <PromptEditor
               key={editingPrompt?.id ?? "new"}
               categories={categories}
@@ -642,7 +696,7 @@ function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: Re
             initialPrompt={initialPublic?.promptId === openPromptId ? initialPublic.prompt : undefined}
             promptId={openPromptId}
             focus={promptFocus}
-            onBack={() => isWorkspace ? setOpenPromptId(null) : navigate(view, exploreCategory ?? undefined)}
+            onBack={closePrompt}
             signedIn={signedIn}
             onSignIn={signIn}
             meEmail={meEmail}

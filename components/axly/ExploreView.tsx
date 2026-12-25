@@ -1,6 +1,7 @@
 "use client";
 import { ApiErrorNotice } from "@/components/axly/ApiErrorNotice";
 import { scopedFetch, workspacePagePath } from '@/lib/workspace-client';
+import { useSessionViewState } from '@/lib/use-session-view-state';
 
 
 import { useEffect, useState } from "react";
@@ -26,6 +27,14 @@ const ICONS: Record<string, React.ElementType> = {
   Sparkles: LucideIcons.Sparkles,
 };
 
+interface ExplorePreferences { search: string; model: string; sort: 'popular' | 'newest' | 'rating' | 'copies'; view: 'grid' | 'list'; showFilters: boolean }
+const DEFAULT_PREFERENCES: ExplorePreferences = { search: '', model: '', sort: 'popular', view: 'grid', showFilters: false };
+function parsePreferences(value: unknown): ExplorePreferences | null {
+  const p = value as Partial<ExplorePreferences> | null;
+  if (!p || typeof p.search !== 'string' || p.search.length > 500 || typeof p.model !== 'string' || p.model.length > 200 || !['popular','newest','rating','copies'].includes(p.sort ?? '') || !['grid','list'].includes(p.view ?? '') || typeof p.showFilters !== 'boolean') return null;
+  return { search: p.search, model: p.model, sort: p.sort!, view: p.view!, showFilters: p.showFilters };
+}
+
 export function ExploreView({
   onOpenPrompt,
   categories,
@@ -44,13 +53,15 @@ export function ExploreView({
   onCategoryChange?: (category: string | null) => void;
 }) {
   const { t, lang } = useI18n();
-  const [search, setSearch] = useState("");
+  const [preferences, setPreferences] = useSessionViewState('explore', DEFAULT_PREFERENCES, parsePreferences);
+  const { search, model, sort, view, showFilters } = preferences;
+  const setSearch = (search: string) => setPreferences(p => ({ ...p, search }));
+  const setModel = (model: string) => setPreferences(p => ({ ...p, model }));
+  const setSort = (sort: ExplorePreferences['sort']) => setPreferences(p => ({ ...p, sort }));
+  const setView = (view: ExplorePreferences['view']) => setPreferences(p => ({ ...p, view }));
+  const setShowFilters = (showFilters: boolean) => setPreferences(p => ({ ...p, showFilters }));
   const [category, setCategory] = useState<string | null>(initialCategory);
-  const [model, setModel] = useState<string>("");
   const modelsApi = useApi<{ models: AiModelItem[] }>("/api/ai-models");
-  const [sort, setSort] = useState<"popular" | "newest" | "rating" | "copies">("popular");
-  const [view, setView] = useState<"grid" | "list">("grid");
-  const [showFilters, setShowFilters] = useState(false);
 
   const [searchDebounce, setSearchDebounce] = useState("");
 
@@ -215,6 +226,7 @@ export function ExploreView({
                 onClick={() => {
                   setSearch("");
                   setCategory(null);
+                  onCategoryChange?.(null);
                   setModel("");
                 }}
               >

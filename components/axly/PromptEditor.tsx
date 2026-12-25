@@ -2,6 +2,7 @@
 import { translate } from "@/lib/translations";
 
 import { currentWorkspaceSlug } from '@/lib/workspace-client';
+import { confirmUnsavedNavigation, useUnsavedChanges } from '@/lib/unsaved-navigation';
 import type { WorkspaceOverview, WorkspaceSummary } from '@/lib/workspace-types';
 import { useAppFeatures } from '@/components/axly/AppFeatures';
 
@@ -90,7 +91,7 @@ export function PromptEditor({
   const { communityOnly } = useAppFeatures();
   const [title, setTitle] = useState(editing?.title ?? "");
   const [description, setDescription] = useState(editing?.description ?? "");
-  const [categoryId, setCategoryId] = useState(editing?.categoryId || categories[0]?.id || "");
+  const [categoryId, setCategoryId] = useState(editing ? editing.categoryId ?? '' : categories[0]?.id ?? '');
   const [tags, setTags] = useState<string[]>(editing?.tags ?? []);
   const [tagInput, setTagInput] = useState("");
   const [aiModel, setAiModel] = useState(editing?.aiModel ?? "Any model");
@@ -122,11 +123,6 @@ export function PromptEditor({
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [autosaving, setAutosaving] = useState(false);
 
-  // categories may arrive after mount
-  useEffect(() => {
-    if (!categoryId && categories[0]) setCategoryId(categories[0].id);
-  }, [categories, categoryId]);
-
   const variables = useMemo(() => {
     const set = new Set<string>();
     for (const m of body.matchAll(VAR_RE)) set.add(m[1].trim());
@@ -150,6 +146,16 @@ export function PromptEditor({
   const snapshot = JSON.stringify({ title, description, body, categoryId, challengeId, tags, aiModel, difficulty, visibility, variableTypes, variableOptions, accessTeamId });
   const [lastSaved, setLastSaved] = useState(snapshot);
   const dirty = snapshot !== lastSaved;
+  const markSaved = useUnsavedChanges(dirty || Boolean(tagInput), t('PromptEditor.leave.without.saving.your.prompt.will.be.lost'));
+
+  // A late default category is initialization, not an unsaved user change.
+  useEffect(() => {
+    if (!editing && !categoryId && categories[0]) {
+      const id = categories[0].id;
+      setCategoryId(id);
+      setLastSaved(saved => JSON.stringify({ ...JSON.parse(saved), categoryId: id }));
+    }
+  }, [categories, categoryId, editing]);
 
   // autosave — only for existing prompts (new ones wait for an explicit save)
   useEffect(() => {
@@ -184,10 +190,7 @@ export function PromptEditor({
   }, [editing, dirty, snapshot, title, description, body, categoryId, challengeId, challengeMismatch, tags, aiModel, difficulty, visibility, variableTypes, variableOptions]);
 
   function leave() {
-    if (!editing && (title.trim() || body.trim())) {
-      const ok = window.confirm(t("PromptEditor.leave.without.saving.your.prompt.will.be.lost"));
-      if (!ok) return;
-    }
+    if (!confirmUnsavedNavigation()) return;
     onCancel();
   }
 
@@ -224,10 +227,12 @@ export function PromptEditor({
       if (editing) {
         await apiSend(`/api/prompts/${editing.id}`, "PATCH", payload);
         setLastSaved(snapshot);
+        markSaved();
         onSaved({ id: editing.id });
       } else {
         const res = await apiSend<{ id: string; firstPrompt: boolean }>("/api/prompts", "POST", payload);
         setLastSaved(snapshot);
+        markSaved();
         onSaved({ id: res.id, firstPrompt: res.firstPrompt });
       }
     } catch (err) {

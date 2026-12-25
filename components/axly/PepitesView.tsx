@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useSessionViewState } from '@/lib/use-session-view-state';
 import { Gem, FolderOpen } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { FavoritesView } from "@/components/axly/FavoritesView";
@@ -23,7 +23,7 @@ export function PepitesView({
   onChanged: () => void;
 }) {
   const { t } = useI18n();
-  const [tab, setTab] = useState<"favorites" | "collections">("favorites");
+  const [tab, setTab] = useSessionViewState<'favorites' | 'collections'>('gems-tab', 'favorites', value => value === 'favorites' || value === 'collections' ? value : null);
 
   return (
     <div className="space-y-5">
