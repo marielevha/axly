@@ -13,7 +13,7 @@ import type { Lang } from '@/lib/language';
 import { communityOnlyEnabled } from '@/lib/app-features';
 export interface SendMailOptions {
   to: string; subject: string; html: string; text: string; replyTo?: string;
-  kind?: 'security' | 'invitation' | 'notification' | 'transactional' | 'test'; lang?: Lang; organizationId?: string;
+  kind?: 'security' | 'invitation' | 'notification' | 'transactional' | 'contact' | 'test'; lang?: Lang; organizationId?: string;
   actorId?: string;
   channel?: MailChannel; reference?: { type: 'auth' | 'invitation'; id: string }; dedupeKey?: string; expiresAt?: string;
 }

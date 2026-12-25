@@ -1,13 +1,18 @@
 const assert=require('node:assert/strict'),path=require('node:path');
 const {NextRequest}=require('next/server'),{load,root}=require('./lib/load-typescript.cjs');
 const proxy=load(path.join(root,'proxy.ts')).proxy;
-const {legalConfiguration}=load(path.join(root,'lib/legal-config.ts'));
+const {legalConfiguration,legalPageDetails}=load(path.join(root,'lib/legal-config.ts'));
 const {validateEnvironmentChanges}=load(path.join(root,'lib/admin-environment.ts'));
 (async()=>{
+ delete process.env.LEGAL_SHOW_PUBLISHER;
+ delete process.env.CONTACT_RECIPIENT_EMAIL;
  for(const mode of ['true','false']){process.env.AXLY_COMMUNITY_ONLY=mode;for(const page of ['product','pricing','terms','privacy','refunds','product/library-en.jpg','product/library-fr.jpg','product/collections-en.jpg','product/collections-fr.jpg','product/members-en.jpg','product/members-fr.jpg','product/library-en-dark.jpg','product/library-fr-dark.jpg','product/collections-en-dark.jpg','product/collections-fr-dark.jpg','product/members-en-dark.jpg','product/members-fr-dark.jpg'])for(const method of ['GET','HEAD']){
   const asset=page.endsWith('.jpg');const r=await proxy(new NextRequest('https://axly.test/'+(asset?'':'fr/')+page,{method,headers:{cookie:'app_session=invalid'}}));assert.equal(r.headers.get('x-middleware-next'),'1',`${mode}/${page}/${method}`);
  }}
  assert.equal(legalConfiguration().operator,'Axly');assert.equal(legalConfiguration().guaranteeDays,14);
+ assert.equal(legalConfiguration().showPublisher,true);
+ assert.deepEqual(validateEnvironmentChanges({LEGAL_SHOW_PUBLISHER:'false'}),{LEGAL_SHOW_PUBLISHER:'false'});
+ assert.throws(()=>validateEnvironmentChanges({LEGAL_SHOW_PUBLISHER:'invalid'}));
  process.env.LEGAL_CONTACT_EMAIL='invalid';assert.equal(legalConfiguration().contact,'');
  process.env.LEGAL_CONTACT_EMAIL='legal@example.test';assert.equal(legalConfiguration().contact,'legal@example.test');
  assert.deepEqual(validateEnvironmentChanges({LEGAL_REFUND_GUARANTEE_DAYS:'14',LEGAL_CONTACT_EMAIL:'legal@example.test'}),{LEGAL_REFUND_GUARANTEE_DAYS:'14',LEGAL_CONTACT_EMAIL:'legal@example.test'});
@@ -44,9 +49,17 @@ const {validateEnvironmentChanges}=load(path.join(root,'lib/admin-environment.ts
    const catalog=JSON.parse(fs.readFileSync(path.join(root,'lib/translations',lang+'.json'),'utf8'));
    const translate=(key,params={})=>{assert(key in catalog,key);return catalog[key].replace(/\{(\w+)\}/g,(_,key)=>String(params[key]??''));};
    const compiled={exports:{}};
-   const deps={'@/lib/i18n':{useI18n:()=>({lang,t:translate})},'@/components/axly/PublicPageShell':{PublicPageShell:({children})=>React.createElement('main',null,children)}};
+   const deps={'@/lib/i18n':{useI18n:()=>({lang,t:translate})},'@/components/axly/PublicPageShell':{PublicPageShell:({children})=>React.createElement('main',null,children)},'@/components/axly/ContactForm':{ContactForm:({initialTopic})=>React.createElement('form',{'data-contact-form':initialTopic})}};
    new Function('require','module','exports',ts.transpileModule(component,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText)(name=>deps[name]??require(name),compiled,compiled.exports);
    const render=(kind,config=details)=>renderToStaticMarkup(React.createElement(compiled.exports.LegalPage,{kind,details:config}));
+   for(const kind of ['terms','privacy','refunds']){
+     assert(render(kind).includes('id="publisher"'));
+     process.env.LEGAL_SHOW_PUBLISHER='false';const hidden=legalPageDetails();
+     assert.equal(hidden.operator,'');assert.equal(hidden.address,'');assert.equal(hidden.registration,'');
+     const html=render(kind,hidden);assert(!html.includes('id="publisher"'));assert(!html.includes('Publisher fixture'));assert(!html.includes('Public address'));assert(!html.includes(translate('public.legal.incomplete')));
+     assert(html.includes('data-contact-form'),'The contact form remains available');assert(!html.includes('mailto:'));assert(!html.includes('legal@example.test'));assert.equal(hidden.contact,'');
+     process.env.LEGAL_SHOW_PUBLISHER='true';assert(render(kind,legalPageDetails()).includes('id="publisher"'));
+   }
    const clientModule=(file,deps)=>{const result={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(path.join(root,file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText)(name=>deps[name]??require(name),result,result.exports);return result.exports;};
    const productDeps={...deps,'@/lib/workspace-plans':load(path.join(root,'lib/workspace-plans.ts')),'@/lib/public-routes':load(path.join(root,'lib/public-routes.ts'))};
    productDeps['@/components/axly/PublicLink']=clientModule('components/axly/PublicLink.tsx',productDeps);
@@ -60,7 +73,7 @@ const {validateEnvironmentChanges}=load(path.join(root,'lib/admin-environment.ts
    const intro=clientModule('components/axly/ProductIntro.tsx',productDeps).ProductIntro;
    const introHtml=renderToStaticMarkup(React.createElement(intro));assert(introHtml.includes(translate('product.home.body')));assert(introHtml.includes('href="/'+lang+'/product"'));
    const refunds=render('refunds');assert(refunds.indexOf(translate('public.refunds.guarantee.title'))<refunds.indexOf(translate('public.legal.publisher')),'Guarantee appears before publisher details');
-   assert(refunds.includes('mailto:legal@example.test?subject='+encodeURIComponent(translate('public.refunds.request.subject'))));
+   assert(refunds.includes('href="#contact"'));assert(refunds.includes('data-contact-form="refund"'));assert(!refunds.includes('mailto:'));assert(!refunds.includes('legal@example.test'));
    assert(!/sandbox/i.test(refunds));assert(!render('refunds',{...details,guaranteeDays:0}).includes(translate('public.refunds.guarantee.title')));
    const privacy=render('privacy');assert(privacy.includes('id="connections"'));assert(privacy.includes('id="transfers"'));assert(privacy.includes('France'));assert(!privacy.includes(translate('public.privacy.infrastructure.cndp')));
    assert(render('privacy',{...details,cndpReference:'Confirmed reference fixture'}).includes('Confirmed reference fixture'));

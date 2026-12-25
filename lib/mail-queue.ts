@@ -8,12 +8,14 @@ import { decryptMail, deliverResend, type MailPayload } from '@/lib/mail-deliver
 import { mailPreferences } from '@/lib/mail-preferences';
 import { logger } from '@/lib/logger';
 import { communityOnlyEnabled } from '@/lib/app-features';
+import {contactRecipient} from '@/lib/contact-config';
 
 const now = () => new Date().toISOString();
 async function allowed(job: Record<string, unknown>) {
   const pool = getIdentityPool();
   if (job.organization_id && communityOnlyEnabled()) return false;
   if ((await pool.query('SELECT recipient_hash FROM internal_mail_suppressions WHERE recipient_hash=$1', [tokenHash(String(job.recipient).toLowerCase())])).rows.length) return false;
+  if (job.kind === 'contact' && (job.organization_id || !contactRecipient() || job.recipient !== contactRecipient())) return false;
   if (job.kind === 'test' && (!job.user_id || !(await pool.query("SELECT u.id FROM internal_users u LEFT JOIN internal_user_state s ON s.user_id=u.id WHERE u.id=$1 AND u.role='Administrateur' AND COALESCE(s.status,'active')='active'", [job.user_id])).rows.length)) return false;
   if (job.reference_type === 'auth') {
     const r = await pool.query(`SELECT u.password_hash,t.credential_hash FROM internal_auth_tokens t JOIN internal_users u ON u.id=t.user_id LEFT JOIN internal_user_state s ON s.user_id=u.id

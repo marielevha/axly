@@ -2,7 +2,7 @@ import { CommunityPage, communityMetadata, type CommunityPageProps } from '@/lib
 import { PublicProductPage } from '@/components/axly/PublicProductPage';
 import { PublicPricingPage } from '@/components/axly/PublicPricingPage';
 import { LegalPage, type LegalPageKind } from '@/components/axly/LegalPage';
-import { legalConfiguration } from '@/lib/legal-config';
+import { legalConfiguration, legalPageDetails } from '@/lib/legal-config';
 import { publicPricingPlans } from '@/lib/public-pricing';
 import { publicPageMetadata } from '@/lib/public-page-metadata';
 
@@ -23,5 +23,5 @@ export async function LocalizedPublicPage(props: CommunityPageProps) {
   if (!kind) return CommunityPage(props);
   if (kind === 'product') return <PublicProductPage />;
   if (kind === 'pricing') return <PublicPricingPage plans={await publicPricingPlans()} />;
-  return <LegalPage kind={kind} details={legalConfiguration()} />;
+  return <LegalPage kind={kind} details={legalPageDetails()} />;
 }

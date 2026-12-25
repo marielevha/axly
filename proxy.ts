@@ -43,6 +43,7 @@ async function route(req: NextRequest, headers: Headers): Promise<NextResponse> 
   if (path === '/api/billing/creem/webhook' && req.method === 'POST') return pass();
   if (['/paddle-checkout', '/api/billing/paddle/config'].includes(path) && ['GET','HEAD'].includes(req.method)) return pass();
   if ((path === '/api/mail/webhook' || path === '/api/mail/unsubscribe') && req.method === 'POST') return pass();
+  if (path === '/api/contact' && req.method === 'POST') return pass();
   if (path === '/mail/unsubscribe' && ['GET','HEAD'].includes(req.method)) return pass();
   // MCP is anonymous/read-only and validates Origin in its own transport handler.
   if (path === '/api/mcp' || path === '/api/mcp/personal' || path.startsWith('/api/oauth/') || path.startsWith('/.well-known/oauth-')) return pass();

@@ -10,6 +10,33 @@ Appliquer `npm run db:migrate` sur une nouvelle base, puis redémarrer le serveu
 local après un changement de connexion. Les comptes et contenus des deux bases
 sont indépendants.
 
+## Encadré éditeur des pages juridiques
+
+`LEGAL_SHOW_PUBLISHER=false` masque l'encart « Éditeur et contact » sur les pages
+Conditions, Confidentialité et Remboursements, en FR et EN. Le nom, l'adresse et
+l'identifiant d'activité de cet encart ne sont alors pas transmis au navigateur.
+Le formulaire de contact reste disponible. La valeur par défaut est
+`true` ; modifier le `.env` de l'instance ou l'onglet Environnement, puis
+redémarrer le serveur pour appliquer le changement.
+
+## Formulaire de contact
+
+Les pages juridiques proposent un formulaire public FR/EN, sans adresse e-mail
+destinataire exposée au navigateur. `CONTACT_RECIPIENT_EMAIL` définit le
+destinataire privé ; si cette variable est vide, `LEGAL_CONTACT_EMAIL` est utilisé.
+Le système d'e-mails doit être configuré et son worker actif. Les messages
+apparaissent dans l'administration des e-mails sous « Formulaire de contact ».
+Ils sont mis en file chiffrée avec Resend ; l'accusé du formulaire confirme la
+prise en charge, pas la livraison. Le destinataire peut répondre directement à
+l'adresse fournie par le visiteur grâce à `Reply-To`.
+
+Les protections comprennent la validation serveur, le contrôle d'origine,
+un champ piège, des limites persistantes (3 tentatives par e-mail/heure,
+5 par IP/heure, 20 par IP/jour et 100 globalement/heure), et la déduplication
+dans la file. Le worker ne transmet un message de contact qu'au destinataire
+configuré. Les demandes de remboursement et de confidentialité préremplissent
+le sujet du formulaire. Vérification sans envoi externe : `npm run test:contact`.
+
 ## Signalements Community
 
 Les utilisateurs connectés peuvent signaler un prompt public ou un commentaire

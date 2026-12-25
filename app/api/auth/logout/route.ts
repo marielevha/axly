@@ -4,12 +4,14 @@ import { getIdentityPool as getDatabasePool } from '@/lib/db';
 import { ensureInternalAuth, tokenHash } from '@/lib/auth/internal';
 import { SESSION_COOKIE } from '@/lib/auth/session';
 import { logger, requestFields } from '@/lib/logger';
+import {mcpLanguage} from '@/lib/mcp-localization';
+import {localizedPublicPath} from '@/lib/public-routes';
 async function logout(req: Request) {
   await ensureInternalAuth();
   const token = (req.headers.get('cookie') ?? '').match(/(?:^|;\s*)app_session=([^;]+)/)?.[1];
   if (token) await getDatabasePool().query('DELETE FROM internal_sessions WHERE token_hash=$1', [tokenHash(token)]);
   logger.info('auth.logout', { ...requestFields(req), hadSession: Boolean(token) });
-  const response = NextResponse.redirect(publicUrl('/login', req), 303);
+  const response = NextResponse.redirect(publicUrl(localizedPublicPath('/',mcpLanguage(req)), req), 303);
   response.cookies.delete(SESSION_COOKIE);
   return response;
 }
