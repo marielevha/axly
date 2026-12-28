@@ -536,6 +536,18 @@ Pour préparer Stripe, configurer côté serveur `STRIPE_SECRET_KEY`, `STRIPE_WE
 Après `check-local.cjs` sur un serveur de test fraîchement démarré, exécuter `node scripts/check-teams.cjs`, puis `node scripts/check-teams-sharing.cjs` et `node scripts/check-teams-metrics.cjs` avec `SQLITE_PATH=.tools/integration.sqlite`. Ces deux derniers utilisent les comptes temporaires du premier. Les métriques vérifient le minimum de trois avis, la pondération, les podiums distincts et l’attribution privée des badges. `node scripts/check-billing.cjs` vérifie les signatures et transitions avec un prestataire simulé, sans réseau ni paiement. Les tests Teams ne doivent jamais cibler la base normale.
 
 Les limites et les vérifications nécessaires avant un déploiement PostgreSQL/Stripe sont détaillées dans `TEAMS_ARCHITECTURE.md`. SQLite n’offre pas de Row Level Security native.
+## Google Analytics 4 (facultatif)
+
+Configurer le fichier `.env` centralisé avec `NEXT_PUBLIC_GA_ENABLED=true`, `NEXT_PUBLIC_GA_MEASUREMENT_ID=G-…` et `GA_ENHANCED_MEASUREMENT_DISABLED=true`. La dernière variable confirme une action effectuée dans Google Analytics : Administration → Flux de données → flux Web → **désactiver Mesures améliorées**. Les vues et événements sont envoyés explicitement par Axly ; ne pas installer en plus le conteneur GTM, sous peine de doublons ou de collecte automatique. Voir [la documentation Google](https://developers.google.com/analytics/devguides/collection/ga4/views).
+
+Ces variables sont lues côté serveur au démarrage ; redémarrer l’application après modification. Elles sont aussi modifiables dans l’administration des variables d’environnement. En développement, la collecte reste désactivée sauf si `AXLY_GA_DEVELOPMENT_ENABLED=true` est ajouté volontairement.
+
+Le visiteur choisit Accepter ou Refuser et peut changer d’avis dans les Préférences des cookies du footer. Aucune balise Analytics n’est téléchargée avant son accord. Son choix est mémorisé 180 jours ; les cookies statistiques propres à Axly sont configurés pour 60 jours sans renouvellement automatique et supprimés lors du retrait de l’accord. Un refus conserve toutes les fonctionnalités.
+
+Événements : `page_view` pour les pages publiques autorisées, `copy_prompt` après copie d’un prompt public, `sign_up` après création réussie du compte. Aucun contenu ou titre de prompt, texte de recherche, e-mail, identifiant de compte ou de workspace n’est envoyé. Les URL sont privées de paramètres et de fragments ; les catégories sont regroupées et les pages de prompts sont mesurées uniquement après confirmation publique, sous un chemin générique sans identifiant. Les espaces Teams, l’administration, les paramètres, le Labo, les pépites et les liens de récupération/vérification sont exclus. Le domaine de provenance externe peut être envoyé, sans son chemin ni ses paramètres. La publicité et Google Signals sont désactivés.
+
+`npm run test:analytics` contrôle les règles d’exclusion, le consentement et la configuration. Après déploiement explicite, accepter les statistiques puis consulter une page publique ou copier un prompt pour vérifier le rapport Temps réel de GA4. Les tests navigateur locaux utilisent un identifiant fictif et interceptent les requêtes Google pour ne pas polluer la propriété réelle. La durée de conservation des données côté Google doit être choisie dans les paramètres de la propriété.
+
 ## Enregistrement des prompts
 
 L’éditeur enregistre uniquement après un clic sur Brouillon, Publier ou Mettre à jour. Les changements non enregistrés restent protégés par une confirmation de sortie.

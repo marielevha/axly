@@ -10,6 +10,7 @@ import { useI18n, tDifficulty, tModel } from "@/lib/i18n";
 import { Card, StarRating, CopyButton, FavoriteButton, Avatar, timeAgo } from "@/components/axly/ui";
 import { PromptLink } from '@/components/axly/PromptLink';
 import { FittedTags } from "@/components/axly/FittedTags";
+import { isAnalyticsPublicPrompt } from '@/lib/analytics-policy';
 
 export function PromptCard({
   prompt,
@@ -91,6 +92,7 @@ export function PromptCard({
           </div>
           <div className="mt-2.5 flex items-center gap-2">
             <CopyButton
+              analyticsPublic={isAnalyticsPublicPrompt(prompt)}
               text={prompt.body}
               promptId={prompt.id}
               onCopied={(n) => n !== undefined && setCopies(n)}
@@ -142,7 +144,7 @@ export function PromptRow({
         <span className="hidden md:inline text-xs tabular-nums text-subtle">
           {copies} {t("AnalyticsView.copies")}
         </span>
-        <CopyButton text={prompt.body} promptId={prompt.id} size="sm" label={translate(lang, "components.axly.PromptCard.message")} onCopied={(n) => n !== undefined && setCopies(n)} />
+        <CopyButton analyticsPublic={isAnalyticsPublicPrompt(prompt)} text={prompt.body} promptId={prompt.id} size="sm" label={translate(lang, "components.axly.PromptCard.message")} onCopied={(n) => n !== undefined && setCopies(n)} />
       </div>
     </div>
   );

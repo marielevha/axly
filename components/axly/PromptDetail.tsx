@@ -1,5 +1,7 @@
 "use client";
 import { translate } from "@/lib/translations";
+import { approveAnalyticsPrompt } from '@/lib/analytics-client';
+import { isAnalyticsPublicPrompt } from '@/lib/analytics-policy';
 
 import { scopedFetch, scopedApiPath } from '@/lib/workspace-client';
 import { useDismissiblePopover } from '@/lib/use-dismissible-popover';
@@ -136,6 +138,8 @@ export function PromptDetailView({
   const [restoreError, setRestoreError] = useState<string | null>(null);
 
   const prompt = detail.errorStatus === 404 || detail.errorStatus === 403 ? undefined : detail.data?.prompt;
+  const analyticsPublic = !detail.loading && !detail.error && isAnalyticsPublicPrompt(prompt);
+  useEffect(() => approveAnalyticsPrompt(promptId, analyticsPublic), [promptId, analyticsPublic]);
   const { t, lang } = useI18n();
   const { communityOnly } = useAppFeatures();
   const transient = (status: number | null) => status === 0 || (status ?? 0) >= 500;
@@ -286,6 +290,7 @@ export function PromptDetailView({
                   : t("PromptDetail.already", { shownCopies: shownCopies })}
               </span>
               <CopyButton
+                analyticsPublic={analyticsPublic}
                 text={filledBody}
                 promptId={prompt.id}
                 size="md"

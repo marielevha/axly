@@ -13,7 +13,7 @@ export function legalConfiguration() {
     contact: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : '',
     contactAvailable: Boolean(email),
     guaranteeDays: Number.isInteger(days) && days >= 0 && days <= 90 ? days : 0,
-    updated:'2026-12-18',
+    updated:'2026-12-28',
   };
 }
 /** Hidden publisher identity/address must not be serialized into client props. */

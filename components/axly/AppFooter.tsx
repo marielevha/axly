@@ -5,10 +5,12 @@ import { ArrowUpRight, Coffee, Globe2, Sparkles } from 'lucide-react';
 import { AxlyLogo } from '@/components/axly/AxlyMascot';
 import { useAppFeatures } from '@/components/axly/AppFeatures';
 import { useI18n } from '@/lib/i18n';
+import { useAnalyticsPreferences } from './AnalyticsProvider';
 
 export function AppFooter({signedIn}: {signedIn?: boolean}) {
   const {t} = useI18n();
   const {communityOnly,supportEnabled} = useAppFeatures();
+  const analytics = useAnalyticsPreferences();
   const linkClass = 'w-fit rounded text-sm text-subtle transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4 focus-visible:ring-offset-panel';
   return <footer className="mt-8 border-t border-line bg-panel pb-24 lg:pb-0">
     <div className="mx-auto w-full max-w-[1280px] px-5 py-9 md:px-7 md:py-12">
@@ -39,7 +41,7 @@ export function AppFooter({signedIn}: {signedIn?: boolean}) {
         <p>{t('footer.copyright',{year:new Date().getUTCFullYear()})}</p>
         <p className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true" />{t('footer.signoff')}</p>
       </div>
-      <nav aria-label={t('public.legal.navigation')} className="mt-4 flex flex-wrap gap-x-5 gap-y-3 text-xs text-subtle"><Link href="/terms" className="hover:text-brand hover:underline">{t('public.terms.title')}</Link><Link href="/privacy" className="hover:text-brand hover:underline">{t('public.privacy.title')}</Link><Link href="/refunds" className="hover:text-brand hover:underline">{t('public.refunds.title')}</Link></nav>
+      <nav aria-label={t('public.legal.navigation')} className="mt-4 flex flex-wrap gap-x-5 gap-y-3 text-xs text-subtle"><Link href="/terms" className="hover:text-brand hover:underline">{t('public.terms.title')}</Link><Link href="/privacy" className="hover:text-brand hover:underline">{t('public.privacy.title')}</Link><Link href="/refunds" className="hover:text-brand hover:underline">{t('public.refunds.title')}</Link>{analytics.enabled && <button type="button" onClick={analytics.openPreferences} className="cursor-pointer hover:text-brand hover:underline">{t('analytics.preferences')}</button>}</nav>
     </div>
   </footer>;
 }

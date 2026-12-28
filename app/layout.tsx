@@ -10,6 +10,8 @@ import { LOCALE_HEADER } from '@/lib/public-routes';
 import { LANG_COOKIE, resolveLanguage } from '@/lib/language';
 import { SessionCacheProvider } from '@/components/axly/SessionCache';
 import { SessionActivity } from '@/components/auth/SessionActivity';
+import { AnalyticsProvider } from '@/components/axly/AnalyticsProvider';
+import { analyticsConfiguration } from '@/lib/analytics-config';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,7 +35,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         />
       </head>
       <body suppressHydrationWarning>
-        <LangProvider initialLang={lang}><SessionCacheProvider><SessionActivity /><AppFeatures communityOnly={communityOnlyEnabled()} supportEnabled={supportEnabled()}>{children}<ToastViewport /></AppFeatures></SessionCacheProvider></LangProvider>
+        <LangProvider initialLang={lang}><SessionCacheProvider><SessionActivity /><AnalyticsProvider configuration={analyticsConfiguration()}><AppFeatures communityOnly={communityOnlyEnabled()} supportEnabled={supportEnabled()}>{children}<ToastViewport /></AppFeatures></AnalyticsProvider></SessionCacheProvider></LangProvider>
       </body>
     </html>
   );

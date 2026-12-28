@@ -1,5 +1,6 @@
 "use client";
 import { scopedFetch } from '@/lib/workspace-client';
+import { trackPublicPromptCopy } from '@/lib/analytics-client';
 import { apiSend } from '@/lib/client';
 import { notifyToast } from '@/lib/toasts';
 
@@ -124,6 +125,7 @@ export function CopyButton({
   text,
   promptId,
   onCopied,
+  analyticsPublic = false,
   size = "sm",
   label,
   className,
@@ -131,6 +133,7 @@ export function CopyButton({
   text: string;
   promptId?: string;
   onCopied?: (newCount?: number) => void;
+  analyticsPublic?: boolean;
   size?: "sm" | "md";
   label?: string;
   className?: string;
@@ -159,6 +162,7 @@ export function CopyButton({
           if(!success){notifyToast('error',t("ui.unable.to.copy.select.the.text.and.copy"));return;}
         }
         setCopied(true);
+        if (analyticsPublic) trackPublicPromptCopy();
         notifyToast('success',t("ui.prompt.copied"));
         if (timer.current) clearTimeout(timer.current);
         timer.current = setTimeout(() => setCopied(false), 1600);

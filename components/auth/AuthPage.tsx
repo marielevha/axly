@@ -11,6 +11,7 @@ import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Eye, EyeOff, L
 import { AxlyLogo } from '@/components/axly/AxlyMascot';
 import styles from './auth.module.css';
 import { readApi } from '@/lib/api-request';
+import { trackSuccessfulRegistration } from '@/lib/analytics-client';
 
 const stories = (lang: Lang) => [
   { title: translate(lang, "components.auth.AuthPage.great.ideas.are.shared"), text: translate(lang, "components.auth.AuthPage.find.your.team.s.best.prompts.get.inspired") },
@@ -129,6 +130,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
       if (register && !accountCreated) {
         const created = await readApi<{ emailVerificationSent?: boolean }>(fetch,'/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         setAccountCreated(true);
+        trackSuccessfulRegistration();
         // Tell the member about the verification email before signing them in.
         setVerification({ email: String(body.email ?? ''), sent: created.emailVerificationSent === true, credentials: body });
         return;
