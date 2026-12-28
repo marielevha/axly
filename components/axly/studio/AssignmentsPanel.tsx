@@ -1,6 +1,9 @@
 "use client";
 import { translate } from "@/lib/translations";
 
+import { PaginationControls } from '../PaginationControls';
+import { useListPage } from '@/lib/use-list-page';
+import type { Pagination } from '@/lib/pagination';
 import { scopedFetch } from '@/lib/workspace-client';
 
 
@@ -63,8 +66,10 @@ export function AssignmentsPanel({ badges, initialBadgeId, onChanged }: { badges
     if (initialBadgeId) setBadgeId(initialBadgeId);
   }, [initialBadgeId]);
 
-  const url = `/api/studio/assignments?badgeId=${encodeURIComponent(badgeId)}&q=${encodeURIComponent(query)}`;
-  const { data, loading, reload } = useApi<{ assignments: Assignment[]; history: HistoryRow[] }>(url);
+  const [page, setPage] = useListPage('badge-assignments', `${badgeId}:${query}:${showRevoked}`);
+  const [historyPage, setHistoryPage] = useListPage('badge-history', badgeId);
+  const url = `/api/studio/assignments?badgeId=${encodeURIComponent(badgeId)}&q=${encodeURIComponent(query)}&includeRevoked=${showRevoked}&page=${page}&historyPage=${historyPage}`;
+  const { data, loading, reload } = useApi<{ assignments: Assignment[]; history: HistoryRow[]; pagination?: Pagination; historyPagination?: Pagination }>(url);
   const [awardOpen, setAwardOpen] = useState(false);
   const [revoking, setRevoking] = useState<Assignment | null>(null);
 
@@ -215,6 +220,7 @@ export function AssignmentsPanel({ badges, initialBadgeId, onChanged }: { badges
         )}
       </Card>
 
+      <PaginationControls pagination={data?.pagination} label={t("studio.StudioView.awards")} onPage={setPage} loading={loading} />
       <Card className="p-4">
         <h3 className="mb-2 font-display text-[15px] font-semibold text-ink">{t("studio.AssignmentsPanel.award.log")}</h3>
         {(data?.history ?? []).length === 0 ? (
@@ -237,6 +243,7 @@ export function AssignmentsPanel({ badges, initialBadgeId, onChanged }: { badges
         )}
       </Card>
 
+      <PaginationControls pagination={data?.historyPagination} label={t("studio.AssignmentsPanel.award.log")} onPage={setHistoryPage} loading={loading} />
       <AwardModal
         open={awardOpen}
         badges={badges}

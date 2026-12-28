@@ -1,3 +1,4 @@
+import { paginateQuery } from '@/lib/paginated-query';
 import { publicIdentityJson } from '@/lib/public-identity';
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
@@ -16,7 +17,7 @@ export async function GET(req: Request) {
   const user = await getCurrentUser(req);
   if (!user) return publicIdentityJson(req, { collections: [] }, { headers: { "cache-control": "no-store" } });
 
-  const rows = await db.execute<{
+  const rows = await paginateQuery<{
     id: string;
     name: string;
     description: string;
@@ -29,18 +30,16 @@ export async function GET(req: Request) {
   }>(sql`
     SELECT col.id, col.name, col.description, col.owner_email, col.owner_name, col.is_shared, col.created_at,
       (SELECT count(*)::int FROM (SELECT * FROM collection_prompts WHERE collection_id IN (SELECT id FROM collections WHERE deleted_at IS NULL) AND prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) cp JOIN (SELECT * FROM prompts WHERE deleted_at IS NULL) p ON p.id=cp.prompt_id WHERE cp.collection_id = col.id AND (p.author_email=${user.email} OR (p.status='published' AND p.visibility='team'))) AS prompt_count,
-      COALESCE((
-        SELECT json_agg(json_build_object('id', p.id, 'title', p.title) ORDER BY cp.added_at DESC)
-        FROM (SELECT * FROM collection_prompts WHERE collection_id IN (SELECT id FROM collections WHERE deleted_at IS NULL) AND prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) cp JOIN (SELECT * FROM prompts WHERE deleted_at IS NULL) p ON p.id = cp.prompt_id
-        WHERE cp.collection_id = col.id AND (p.author_email=${user.email} OR (p.status = 'published' AND p.visibility='team'))
-      ), '[]'::json) AS prompts
+      ${new URL(req.url).searchParams.has('page') ? sql`'[]'::json` : sql`COALESCE((SELECT json_agg(json_build_object('id',p.id,'title',p.title) ORDER BY cp.added_at DESC,p.id)
+        FROM collection_prompts cp JOIN prompts p ON p.id=cp.prompt_id WHERE cp.collection_id=col.id AND p.deleted_at IS NULL AND (p.author_email=${user.email} OR (p.status='published' AND p.visibility='team'))),'[]'::json)`} AS prompts
     FROM (SELECT * FROM collections WHERE deleted_at IS NULL) col
     WHERE col.owner_email = ${user.email} OR (col.is_shared = true AND col.owner_email <> ${user.email})
-    ORDER BY col.created_at DESC
-  `);
+    ORDER BY col.created_at DESC,col.id
+  `, req, 'collections');
 
   return publicIdentityJson(req,
     {
+      pagination: rows.pagination,
       collections: rows.rows.map((r) => ({
         id: r.id,
         canDelete: r.owner_email === user.email,

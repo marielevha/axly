@@ -32,6 +32,9 @@ import { useBadgeCatalog, invalidateBadges } from "@/lib/badge-client";
 import type { PublicBadge } from "@/lib/badge-rules";
 import { cn } from "@/lib/utils";
 import type { Category, Me, Notification, Prompt } from "@/lib/types";
+import { useListPage } from '@/lib/use-list-page';
+import { PaginationControls } from './PaginationControls';
+import type { Pagination } from '@/lib/pagination';
 import { useApi } from "@/lib/client";
 import { useI18n } from "@/lib/i18n";
 import { AxlyLogo, AxlyMascot } from "@/components/axly/AxlyMascot";
@@ -272,7 +275,8 @@ function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: Re
       meApi.setData(null);
     }
   }, [meApi.data, meApi.errorStatus, sessionCache, sessionKey]);
-  const notifApi = useApi<{ notifications: Notification[] }>("/api/notifications");
+  const [notificationPage, setNotificationPage] = useListPage('notifications');
+  const notifApi = useApi<{ notifications: Notification[]; pagination?: Pagination; unread?: number }>(`/api/notifications?page=${notificationPage}`);
   const me = meApi.data;
   const identityResolved = me !== null;
   const signedIn = Boolean(me?.authenticated);
@@ -367,7 +371,7 @@ function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: Re
   // live notifications: refresh the bell every 30s + system popups when opted in
   useNotificationPolling({
     signedIn,
-    onList: (list) => notifApi.setData({ notifications: list }),
+    onList: () => { void notifApi.refresh(); void meApi.refresh(); },
     onOpen: async (n) => {
       if (!n.isRead) {
         await scopedFetch("/api/notifications", {
@@ -432,9 +436,7 @@ function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: Re
     await Promise.all([meApi.reload(), notifApi.reload(), categoriesApi.reload()]);
   }
 
-  const unread = notifApi.data
-    ? notifApi.data.notifications.filter((n) => !n.isRead).length
-    : me?.unreadNotifications ?? 0;
+  const unread = notifApi.data?.unread ?? me?.unreadNotifications ?? 0;
   // admins get an extra "Analytique" pill; moderators and admins get the Badge Studio
   const navList = [
     ...NAV.slice(0, 5).filter(n => signedIn || !PERSONAL_VIEWS.has(n.key)),
@@ -586,6 +588,7 @@ function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: Re
                       ))
                     )}
                   </div>
+                  {signedIn && <PaginationControls pagination={notifApi.data?.pagination} label={t("AxlyApp.notifications")} onPage={setNotificationPage} loading={notifApi.loading} compact />}
                   {signedIn && <BrowserNotificationToggle className="border-t border-line bg-[var(--axly-elevated)]" />}
                 </Card>
               )}

@@ -1,5 +1,6 @@
 import { applyDisplayNames } from '@/lib/display-names';
 import { promptWriteRevision } from '@/lib/prompt-write';
+import { paginationFor } from '@/lib/pagination';
 import { db } from "@/lib/db";
 import { dateToIso } from '@/lib/dates';
 import { activeWorkspace } from '@/lib/workspace-context';
@@ -142,11 +143,12 @@ export interface ListOptions {
   mine?: boolean; // authored by viewer
   favoritedBy?: string; // only favorites of this user
   limit?: number;
+  offset?: number;
   viewerEmail: string | null;
 }
 
-export async function listPrompts(opts: ListOptions): Promise<Prompt[]> {
-  const conditions = [sql`p.status <> 'archived'`];
+function promptListConditions(opts: ListOptions) {
+  const conditions = opts.mine ? [] : [sql`p.status <> 'archived'`];
   // Visibility: team prompts visible to everyone, private prompts only to their author.
   if (opts.mine || opts.authorEmail) {
     // authored list: allow drafts
@@ -172,6 +174,22 @@ export async function listPrompts(opts: ListOptions): Promise<Prompt[]> {
     );
   }
 
+  return sql.join(conditions, sql` AND `);
+}
+
+export async function listPromptsPage(opts: ListOptions, page: number, pageSize: number) {
+  const count = await db.execute<{ total: number }>(sql`
+    SELECT count(*)::int AS total FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) p
+    LEFT JOIN categories c ON c.id=p.category_id
+    LEFT JOIN ai_models am ON am.name=p.ai_model
+    WHERE ${promptListConditions(opts)}
+  `);
+  const pagination = paginationFor(count.rows[0]?.total ?? 0, page, pageSize);
+  const prompts = await listPrompts({ ...opts, limit: pageSize, offset: (pagination.page - 1) * pageSize });
+  return { prompts, pagination };
+}
+
+export async function listPrompts(opts: ListOptions): Promise<Prompt[]> {
   // Note: ORDER BY runs on the outer subquery alias `q`, so it can only
   // reference output columns of the subquery (created_at, copy_count, ...),
   // never the inner alias `p`.
@@ -193,10 +211,11 @@ export async function listPrompts(opts: ListOptions): Promise<Prompt[]> {
   const res = await db.execute<PromptRow>(sql`
     SELECT * FROM (
       SELECT ${promptSelect(opts.viewerEmail)}
-      WHERE ${sql.join(conditions, sql` AND `)}
+      WHERE ${promptListConditions(opts)}
     ) q
-    ORDER BY ${orderBy}
+    ORDER BY ${orderBy}, q.id ASC
     LIMIT ${opts.limit ?? 200}
+    OFFSET ${opts.offset ?? 0}
   `);
   return (await applyDisplayNames(res.rows, 'author_email', 'author_name')).map(toPrompt);
 }

@@ -1,3 +1,4 @@
+import { pageSizeFor } from '@/lib/pagination-config';
 import { publicIdentityJson } from '@/lib/public-identity';
 import { createPromptAtomically } from '@/lib/prompt-write';
 import { NextResponse } from "next/server";
@@ -5,7 +6,8 @@ import { requireVerifiedEmail } from '@/lib/auth/verification';
 import { ensureSeeded } from "@/lib/seed";
 import { extractVariables, sanitizeVariableOptions, sanitizeVariableTypes } from "@/lib/seed";
 import { getCurrentUser, refreshBadges, getRequestLang, errText } from "@/lib/server-user";
-import { listPrompts } from "@/lib/queries";
+import { listPrompts, listPromptsPage, type ListOptions } from "@/lib/queries";
+import { positiveInteger } from '@/lib/pagination';
 import { resolveChallenge } from "@/lib/challenges";
 import { checkCategoryUsable } from "@/lib/category-access";
 import { checkModelUsable } from "@/lib/ai-models";
@@ -18,6 +20,21 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const scope = url.searchParams.get("scope") ?? "explore";
 
+  if (url.searchParams.has('page') && (scope === 'mine' || scope === 'favorites')) {
+    const status = url.searchParams.get('status');
+    const options: ListOptions = scope === 'mine'
+      ? { mine: true, authorEmail: user?.email, viewerEmail: user?.email ?? null, sort: 'newest', ...(['published','draft','archived'].includes(status ?? '') ? { status: status as ListOptions['status'] } : {}) }
+      : { favoritedBy: user?.email, viewerEmail: user?.email ?? null, sort: 'newest' };
+    if (!user) return publicIdentityJson(req, { prompts: [], pagination: { page: 1, pageSize: pageSizeFor(scope), total: 0, totalPages: 1 } }, { headers: { 'cache-control': 'no-store' } });
+    const result = await listPromptsPage(options, positiveInteger(url.searchParams.get('page'), 1), pageSizeFor(scope));
+    let counts: Record<string, number> | undefined;
+    if (scope === 'mine') {
+      const { db } = await import('@/lib/db'); const { sql } = await import('drizzle-orm');
+      const rows = await db.execute<{ status: string; total: number }>(sql`SELECT status,count(*)::int AS total FROM prompts WHERE deleted_at IS NULL AND author_email=${user.email} GROUP BY status`);
+      counts = Object.fromEntries(rows.rows.map(r => [r.status, Number(r.total)]));
+    }
+    return publicIdentityJson(req, { ...result, counts }, { headers: { 'cache-control': 'no-store' } });
+  }
   let list;
   if (scope === "mine") {
     if (!user) return publicIdentityJson(req, { prompts: [] }, { headers: { "cache-control": "no-store" } });
@@ -30,14 +47,19 @@ export async function GET(req: Request) {
     if (!user) return publicIdentityJson(req, { prompts: [] }, { headers: { "cache-control": "no-store" } });
     list = await listPrompts({ favoritedBy: user.email, viewerEmail: user.email, sort: "newest" });
   } else {
-    list = await listPrompts({
+    const options: ListOptions = {
       search: url.searchParams.get("search") ?? undefined,
       categorySlug: url.searchParams.get("category") ?? undefined,
       aiModel: url.searchParams.get("model") ?? undefined,
       authorEmail: url.searchParams.get("author") ?? undefined,
       sort: (url.searchParams.get("sort") as "popular") ?? "popular",
       viewerEmail: user?.email ?? null,
-    });
+    };
+    if (url.searchParams.has('page')) {
+      const result = await listPromptsPage(options, positiveInteger(url.searchParams.get('page'), 1), pageSizeFor('explore'));
+      return publicIdentityJson(req, result, { headers: { 'cache-control': 'no-store' } });
+    }
+    list = await listPrompts(options);
   }
   return publicIdentityJson(req, { prompts: list }, { headers: { "cache-control": "no-store" } });
 }

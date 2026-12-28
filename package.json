@@ -3,6 +3,8 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
+    "test:pagination": "node scripts/check-list-pagination.cjs",
+    "test:explore-pagination": "node scripts/check-explore-pagination.cjs",
     "test:analytics": "node scripts/check-analytics.cjs",
     "test:prompt-writes": "node scripts/check-prompt-writes.cjs",
     "test:prompt-writes:postgres": "node scripts/check-postgres.cjs --prompt-writes-only",

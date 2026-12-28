@@ -1,3 +1,5 @@
+import { paginateQuery } from '@/lib/paginated-query';
+import type { Pagination } from '@/lib/pagination';
 import { publicIdentityJson } from '@/lib/public-identity';
 import { applyDisplayNames } from '@/lib/display-names';
 
@@ -26,7 +28,23 @@ interface CommentRow {
   edited_at: Date | null;
 }
 
-async function loadThread(promptId: string, viewerEmail: string | null) {
+async function loadThread(promptId: string, viewerEmail: string | null, req: Request) {
+  let pagination: Pagination | undefined;
+  let selected = sql``;
+  let cte = sql``;
+  let totalComments: number | undefined;
+  if (new URL(req.url).searchParams.has('page')) {
+    const roots = await paginateQuery<{id:string}>(sql`SELECT id FROM comments WHERE prompt_id=${promptId} AND parent_id IS NULL ORDER BY created_at ASC,id`,req,'comments');
+    pagination = roots.pagination;
+    const count = await db.execute<{total:number}>(sql`SELECT count(*)::int AS total FROM comments WHERE prompt_id=${promptId}`);
+    totalComments = Number(count.rows[0]?.total ?? 0);
+    const ids = roots.rows.map(r=>r.id);
+    cte = sql`WITH RECURSIVE selected_thread(id) AS (
+      SELECT id FROM comments WHERE prompt_id=${promptId} AND ${ids.length ? sql`id IN (${sql.join(ids.map(id=>sql`${id}`),sql`,`)})` : sql`false`}
+      UNION ALL SELECT child.id FROM comments child JOIN selected_thread parent ON child.parent_id=parent.id WHERE child.prompt_id=${promptId}
+    )`;
+    selected = sql`AND c.id IN (SELECT id FROM selected_thread)`;
+  }
   const rows = await db.execute<{
     id: string;
     parent_id: string | null;
@@ -38,6 +56,7 @@ async function loadThread(promptId: string, viewerEmail: string | null) {
     edited_at: Date | null;
     reactions: { emoji: string; users: string[] }[];
   }>(sql`
+    ${cte}
     SELECT c.id, c.parent_id, c.body, c.mentions, c.author_email, c.author_name, c.created_at, c.edited_at,
       COALESCE(
         (SELECT json_agg(json_build_object('emoji', x.emoji, 'users', x.users))
@@ -48,8 +67,8 @@ async function loadThread(promptId: string, viewerEmail: string | null) {
         '[]'::json
       ) AS reactions
     FROM (SELECT * FROM comments WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) c
-    WHERE c.prompt_id = ${promptId}
-    ORDER BY c.created_at ASC
+    WHERE c.prompt_id = ${promptId} ${selected}
+    ORDER BY c.created_at ASC,c.id
   `);
 
   const map = new Map<
@@ -92,7 +111,7 @@ async function loadThread(promptId: string, viewerEmail: string | null) {
     if (c.parentId && map.has(c.parentId)) map.get(c.parentId)!.replies.push(c);
     else roots.push(c);
   }
-  return roots;
+  return { comments: roots, pagination, totalComments };
 }
 
 export async function GET(req: Request, { params }: Params) {
@@ -100,8 +119,8 @@ export async function GET(req: Request, { params }: Params) {
   const accessDenied = await promptAccessResponse(req, id);
   if (accessDenied) return accessDenied;
   const user = await getCurrentUser(req);
-  const roots = await loadThread(id, user?.email ?? null);
-  return publicIdentityJson(req, { comments: roots }, { headers: { "cache-control": "no-store" } });
+  const result = await loadThread(id, user?.email ?? null, req);
+  return publicIdentityJson(req, { ...result }, { headers: { "cache-control": "no-store" } });
 }
 
 interface CommentBody {
@@ -223,6 +242,6 @@ export async function POST(req: Request, { params }: Params) {
   // badge: comments count towards "Knowledge Builder"
   await refreshBadges(user.email, { lang });
 
-  const roots = await loadThread(id, user.email);
-  return publicIdentityJson(req, { ok: true, comments: roots }, { status: 201 });
+  const result = await loadThread(id, user.email, req);
+  return publicIdentityJson(req, { ok: true, ...result }, { status: 201 });
 }

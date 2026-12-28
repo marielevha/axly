@@ -1,11 +1,12 @@
 "use client";
 import { ApiErrorNotice } from "@/components/axly/ApiErrorNotice";
-import { scopedFetch, workspacePagePath } from '@/lib/workspace-client';
+import { workspacePagePath } from '@/lib/workspace-client';
 import { useSessionViewState } from '@/lib/use-session-view-state';
+import { paginationItems, positiveInteger, type Pagination } from '@/lib/pagination';
 
 
 import { useEffect, useState } from "react";
-import { Search, LayoutGrid, List, SlidersHorizontal, X } from "lucide-react";
+import { Search, LayoutGrid, List, SlidersHorizontal, X, ChevronLeft, ChevronRight } from "lucide-react";
 import type { Prompt, Category } from "@/lib/types";
 import { useApi } from "@/lib/client";
 import type { AiModelItem } from "@/components/axly/ModelPicker";
@@ -27,12 +28,12 @@ const ICONS: Record<string, React.ElementType> = {
   Sparkles: LucideIcons.Sparkles,
 };
 
-interface ExplorePreferences { search: string; model: string; sort: 'popular' | 'newest' | 'rating' | 'copies'; view: 'grid' | 'list'; showFilters: boolean }
-const DEFAULT_PREFERENCES: ExplorePreferences = { search: '', model: '', sort: 'popular', view: 'grid', showFilters: false };
+interface ExplorePreferences { search: string; model: string; sort: 'popular' | 'newest' | 'rating' | 'copies'; view: 'grid' | 'list'; showFilters: boolean; page: number; pageCategory: string | null }
+const DEFAULT_PREFERENCES: ExplorePreferences = { search: '', model: '', sort: 'popular', view: 'grid', showFilters: false, page: 1, pageCategory: null };
 function parsePreferences(value: unknown): ExplorePreferences | null {
   const p = value as Partial<ExplorePreferences> | null;
   if (!p || typeof p.search !== 'string' || p.search.length > 500 || typeof p.model !== 'string' || p.model.length > 200 || !['popular','newest','rating','copies'].includes(p.sort ?? '') || !['grid','list'].includes(p.view ?? '') || typeof p.showFilters !== 'boolean') return null;
-  return { search: p.search, model: p.model, sort: p.sort!, view: p.view!, showFilters: p.showFilters };
+  return { search: p.search, model: p.model, sort: p.sort!, view: p.view!, showFilters: p.showFilters, page: positiveInteger(p.page, 1), pageCategory: typeof p.pageCategory === 'string' ? p.pageCategory : null };
 }
 
 export function ExploreView({
@@ -55,12 +56,17 @@ export function ExploreView({
   const { t, lang } = useI18n();
   const [preferences, setPreferences] = useSessionViewState('explore', DEFAULT_PREFERENCES, parsePreferences);
   const { search, model, sort, view, showFilters } = preferences;
-  const setSearch = (search: string) => setPreferences(p => ({ ...p, search }));
-  const setModel = (model: string) => setPreferences(p => ({ ...p, model }));
-  const setSort = (sort: ExplorePreferences['sort']) => setPreferences(p => ({ ...p, sort }));
+  const setSearch = (search: string) => setPreferences(p => ({ ...p, search, page: 1 }));
+  const setModel = (model: string) => setPreferences(p => ({ ...p, model, page: 1 }));
+  const setSort = (sort: ExplorePreferences['sort']) => setPreferences(p => ({ ...p, sort, page: 1 }));
   const setView = (view: ExplorePreferences['view']) => setPreferences(p => ({ ...p, view }));
   const setShowFilters = (showFilters: boolean) => setPreferences(p => ({ ...p, showFilters }));
   const [category, setCategory] = useState<string | null>(initialCategory);
+  const page = preferences.pageCategory === category ? preferences.page : 1;
+  const selectCategory = (category: string | null) => {
+    setPreferences(p => ({ ...p, page: 1, pageCategory: category }));
+    setCategory(category); onCategoryChange?.(category);
+  };
   const modelsApi = useApi<{ models: AiModelItem[] }>("/api/ai-models");
 
   const [searchDebounce, setSearchDebounce] = useState("");
@@ -71,13 +77,18 @@ export function ExploreView({
     return () => clearTimeout(t);
   }, [search]);
 
-  const params = new URLSearchParams({ sort });
+  const params = new URLSearchParams({ sort, page: String(page) });
   if (searchDebounce) params.set('search',searchDebounce);
   if (category) params.set('category',category);
   if (model) params.set('model',model);
-  const promptsApi = useApi<{ prompts: Prompt[] }>(`/api/prompts?${params}`, [], initialPrompts && category === initialCategory && !search && !model && sort === 'popular' ? { prompts: initialPrompts } : null);
+  const promptsApi = useApi<{ prompts: Prompt[]; pagination?: Pagination }>(`/api/prompts?${params}`, [], initialPrompts && page === 1 && category === initialCategory && !search && !model && sort === 'popular' ? { prompts: initialPrompts } : null);
   const results = promptsApi.data?.prompts ?? [];
-  const loading = promptsApi.loading;
+  const loading = promptsApi.loading || search !== searchDebounce;
+  const pagination = promptsApi.data?.pagination;
+  const changePage = (page: number) => {
+    setPreferences(p => ({ ...p, page, pageCategory: category }));
+    document.getElementById('explore-results')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
 
   const hasFilters = Boolean(search || category || model);
 
@@ -185,7 +196,7 @@ export function ExploreView({
           icon={LucideIcons.Sparkles}
           count={categories.reduce((a, c) => a + c.promptCount, 0)}
           active={category === null}
-          onClick={() => { setCategory(null); onCategoryChange?.(null); }}
+          onClick={() => selectCategory(null)}
         />
         {categories.map((c) => {
           const Icon = ICONS[c.icon] ?? LucideIcons.Sparkles;
@@ -197,13 +208,16 @@ export function ExploreView({
               icon={Icon}
               count={c.promptCount}
               active={category === c.slug}
-              onClick={() => { setCategory(c.slug); onCategoryChange?.(c.slug); }}
+              onClick={() => selectCategory(c.slug)}
             />
           );
         })}
       </div>
 
       {/* results */}
+      <div id="explore-results" className="scroll-mt-28" aria-live="polite" role="status">
+        {!loading && pagination && <p className="text-sm text-subtle">{t('ExploreView.pagination.results', { start: pagination.total ? (pagination.page - 1) * pagination.pageSize + 1 : 0, end: Math.min(pagination.page * pagination.pageSize, pagination.total), total: pagination.total })}</p>}
+      </div>
       {loading ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {[1, 2, 3, 4, 5, 6].map((i) => (
@@ -225,8 +239,7 @@ export function ExploreView({
                 variant="outline"
                 onClick={() => {
                   setSearch("");
-                  setCategory(null);
-                  onCategoryChange?.(null);
+                  selectCategory(null);
                   setModel("");
                 }}
               >
@@ -247,6 +260,15 @@ export function ExploreView({
             <PromptRow key={p.id} prompt={p} onOpen={onOpenPrompt} />
           ))}
         </div>
+      )}
+      {!loading && pagination && pagination.totalPages > 1 && (
+        <nav aria-label={t('ExploreView.pagination.label')} className="flex flex-wrap items-center justify-center gap-2 pt-3">
+          <Button variant="outline" disabled={pagination.page === 1} onClick={() => changePage(pagination.page - 1)} aria-label={t('ExploreView.pagination.previous')}><ChevronLeft size={16} /><span className="hidden sm:inline">{t('ExploreView.pagination.previous')}</span></Button>
+          {paginationItems(pagination.page, pagination.totalPages).map((item, index) => item === 'gap' ? <span key={`gap-${index}`} className="px-1 text-subtle" aria-hidden>…</span> : (
+            <button key={item} type="button" aria-current={item === pagination.page ? 'page' : undefined} aria-label={t('ExploreView.pagination.page', { page: item })} onClick={() => changePage(item)} className={cn('h-10 min-w-10 rounded-lg border px-2 text-sm font-semibold transition-colors', item === pagination.page ? 'border-brand bg-brand text-white' : 'border-line bg-panel text-ink hover:border-brand')}>{item}</button>
+          ))}
+          <Button variant="outline" disabled={pagination.page === pagination.totalPages} onClick={() => changePage(pagination.page + 1)} aria-label={t('ExploreView.pagination.next')}><span className="hidden sm:inline">{t('ExploreView.pagination.next')}</span><ChevronRight size={16} /></Button>
+        </nav>
       )}
     </div>
   );

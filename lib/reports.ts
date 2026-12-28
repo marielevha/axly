@@ -1,3 +1,4 @@
+import { pageSizeFor } from './pagination-config';
 import { randomUUID } from 'node:crypto';
 import { getIdentityPool } from './db';
 import { getSessionFromRequest } from './auth/session';
@@ -49,15 +50,16 @@ export async function submitReport(req:Request,kind:ReportKind,targetId:string){
  return identityTransaction(write());
 }
 export async function listReports(req:Request):Promise<ReportsData>{
+ const pageSize=pageSizeFor('reports');
  await actor(req,true);await ensureReports();const q=new URL(req.url).searchParams,status=q.get('status')??'pending',page=Number(q.get('page')??0);
  if(!['pending','dismissed','removed','all'].includes(status)||!Number.isInteger(page)||page<0||page>10000)throw new ReportError(400,'reports.invalid');
  const pool=getIdentityPool(),rows=(await pool.query(`SELECT r.*,p.title,CASE WHEN p.id IS NULL THEN NULL WHEN r.target_kind='prompt' THEN p.body ELSE c.body END AS excerpt,
  CASE WHEN p.id IS NOT NULL AND p.deleted_at IS NULL AND (r.target_kind='prompt' OR c.id IS NOT NULL) THEN 1 ELSE 0 END AS available
  FROM moderation_reports r LEFT JOIN prompts p ON p.id::text=r.prompt_id AND p.status='published' AND p.visibility='team'
  LEFT JOIN comments c ON r.target_kind='comment' AND c.id::text=r.target_id AND c.prompt_id=p.id
- WHERE ($1='all' OR r.status=$1) ORDER BY r.created_at DESC,r.id LIMIT 26 OFFSET $2`,[status,page*25])).rows;
+ WHERE ($1='all' OR r.status=$1) ORDER BY r.created_at DESC,r.id LIMIT ${pageSize+1} OFFSET $2`,[status,page*pageSize])).rows;
  const counts={pending:0,dismissed:0,removed:0};for(const row of (await pool.query('SELECT status,count(*) AS n FROM moderation_reports GROUP BY status')).rows)counts[row.status as keyof typeof counts]=Number(row.n);
- return {counts,hasMore:rows.length>25,reports:rows.slice(0,25).map(r=>({id:r.id,kind:r.target_kind,targetId:r.target_id,promptId:r.prompt_id,reason:r.reason,details:r.details,status:r.status,createdAt:r.created_at,resolvedAt:r.resolved_at,note:r.decision_note,title:r.title??null,excerpt:r.excerpt?.slice(0,1200)??null,available:Number(r.available)===1}))};
+ return {counts,hasMore:rows.length>pageSize,reports:rows.slice(0,pageSize).map(r=>({id:r.id,kind:r.target_kind,targetId:r.target_id,promptId:r.prompt_id,reason:r.reason,details:r.details,status:r.status,createdAt:r.created_at,resolvedAt:r.resolved_at,note:r.decision_note,title:r.title??null,excerpt:r.excerpt?.slice(0,1200)??null,available:Number(r.available)===1}))};
 }
 export async function resolveReport(req:Request,id:string){
  const user=await actor(req,true);if(!validId(id))throw new ReportError(404,'reports.notFound');const body=await input(req);

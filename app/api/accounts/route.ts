@@ -1,3 +1,5 @@
+import { pageSizeFor } from '@/lib/pagination-config';
+import { paginationFor, positiveInteger } from '@/lib/pagination';
 ﻿import { NextResponse } from 'next/server';
 import { isSameOrigin } from '@/lib/request-origin';
 import { randomUUID } from 'node:crypto';
@@ -44,14 +46,28 @@ export async function GET(req: Request) {
   try {
     const me = await administrator(req);
     const pool = getDatabasePool();
-    const [users, events] = await Promise.all([
+    const params = new URL(req.url).searchParams;
+    const search = (params.get('search') ?? '').trim().toLowerCase().slice(0,200);
+    const role = params.get('role') ?? '', status = params.get('status') ?? '';
+    const filter = `FROM internal_users u LEFT JOIN internal_user_state s ON s.user_id=u.id LEFT JOIN profiles p ON p.email=u.email
+      WHERE ($1='' OR u.role=$1) AND ($2='' OR COALESCE(s.status,'active')=$2) AND ($3='' OR lower(u.name || ' ' || u.email || ' ' || COALESCE(p.team,'')) LIKE $4)`;
+    const values = [role,status,search,'%'+search+'%'];
+    const count = await pool.query(`SELECT count(*) AS total ${filter}`,values);
+    const pagination = paginationFor(Number(count.rows[0].total),positiveInteger(params.get('page'),1),pageSizeFor('accounts'));
+    const historyCount = await pool.query('SELECT count(*) AS total FROM internal_account_events');
+    const historyPagination = paginationFor(Number(historyCount.rows[0].total),positiveInteger(params.get('historyPage'),1),pageSizeFor('history'));
+    const [users,events,stats] = await Promise.all([
       pool.query(`SELECT u.id,u.email,u.name,u.role,u.created_at,COALESCE(s.status,'active') AS status,s.last_login_at,
-        p.team,p.title,(SELECT count(*) FROM internal_sessions sessions WHERE sessions.user_id=u.id AND sessions.expires_at > $1) AS session_count,
-        (SELECT count(*) FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) prompts WHERE author_email=u.email) AS prompt_count
-        FROM internal_users u LEFT JOIN internal_user_state s ON s.user_id=u.id LEFT JOIN profiles p ON p.email=u.email ORDER BY u.created_at DESC`, [new Date().toISOString()]),
-      pool.query('SELECT id,actor_email,target_email,action,detail,created_at FROM internal_account_events ORDER BY created_at DESC LIMIT 100'),
+        p.team,p.title,(SELECT count(*) FROM internal_sessions sessions WHERE sessions.user_id=u.id AND sessions.expires_at > $5) AS session_count,
+        (SELECT count(*) FROM prompts WHERE deleted_at IS NULL AND author_email=u.email) AS prompt_count
+        ${filter} ORDER BY u.created_at DESC,u.id LIMIT $6 OFFSET $7`, [...values,new Date().toISOString(),pagination.pageSize,(pagination.page-1)*pagination.pageSize]),
+      pool.query('SELECT id,actor_email,target_email,action,detail,created_at FROM internal_account_events ORDER BY created_at DESC,id LIMIT $1 OFFSET $2',[historyPagination.pageSize,(historyPagination.page-1)*historyPagination.pageSize]),
+      pool.query(`SELECT count(*) AS total,SUM(CASE WHEN COALESCE(s.status,'active')='active' THEN 1 ELSE 0 END) AS active,
+        SUM(CASE WHEN s.status='suspended' THEN 1 ELSE 0 END) AS suspended,
+        SUM(CASE WHEN u.role='Administrateur' AND COALESCE(s.status,'active')='active' THEN 1 ELSE 0 END) AS admins
+        FROM internal_users u LEFT JOIN internal_user_state s ON s.user_id=u.id`),
     ]);
-    return response({ users: users.rows, currentUserId: me.sub, events: events.rows });
+    return response({ users: users.rows, currentUserId: me.sub, events: events.rows, pagination, historyPagination, stats: stats.rows[0] });
   } catch (error) { return failure(error); }
 }
 export async function POST(req: Request) {

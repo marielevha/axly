@@ -1,9 +1,12 @@
 "use client";
+import { useListPage } from '@/lib/use-list-page';
+import { PaginationControls } from './PaginationControls';
+import type { Pagination } from '@/lib/pagination';
 import { translate } from "@/lib/translations";
 import { approveAnalyticsPrompt } from '@/lib/analytics-client';
 import { isAnalyticsPublicPrompt } from '@/lib/analytics-policy';
 
-import { scopedFetch, scopedApiPath } from '@/lib/workspace-client';
+import { scopedApiPath } from '@/lib/workspace-client';
 import { useDismissiblePopover } from '@/lib/use-dismissible-popover';
 import { ApiErrorNotice } from '@/components/axly/ApiErrorNotice';
 
@@ -26,9 +29,12 @@ import { ReportButton } from '@/components/axly/ReportButton';
 interface ReviewsPayload {
   reviews: Review[];
   distribution: number[];
+  pagination?: Pagination;
 }
 interface CommentsPayload {
   comments: PromptComment[];
+  pagination?: Pagination;
+  totalComments?: number;
 }
 interface VersionsPayload {
   prompt: Prompt;
@@ -68,8 +74,10 @@ export function PromptDetailView({
   onEdit?: (prompt: Prompt) => void;
 }) {
   const detail = useApi<VersionsPayload>(`/api/prompts/${promptId}`, [], initialPrompt ? { prompt: initialPrompt, versions: [] } : null);
-  const reviewsApi = useApi<ReviewsPayload>(`/api/prompts/${promptId}/reviews`);
-  const commentsApi = useApi<CommentsPayload>(`/api/prompts/${promptId}/comments`);
+  const [reviewsPage, setReviewsPage] = useListPage(`reviews:${promptId}`);
+  const [commentsPage, setCommentsPage] = useListPage(`comments:${promptId}`);
+  const reviewsApi = useApi<ReviewsPayload>(`/api/prompts/${promptId}/reviews?page=${reviewsPage}`);
+  const commentsApi = useApi<CommentsPayload>(`/api/prompts/${promptId}/comments?page=${commentsPage}`);
 
   // Live updates: new reviews, comments and reactions appear without reloading the page.
   const refreshDetail = detail.refresh;
@@ -469,12 +477,17 @@ export function PromptDetailView({
           <CommentsSection
             promptId={promptId}
             initial={commentsApi.data?.comments ?? []}
+            pagination={commentsApi.data?.pagination}
+            totalComments={commentsApi.data?.totalComments}
+            onPage={setCommentsPage}
             signedIn={signedIn}
             onSignIn={onSignIn}
             meEmail={meEmail}
             canModerate={canModerate}
             onRemoved={commentsApi.refresh}
           />
+          {commentsApi.error && <ApiErrorNotice message={commentsApi.error} onRetry={commentsApi.reload} />}
+          <PaginationControls pagination={commentsApi.data?.pagination} label={t("PromptDetail.discussion")} onPage={setCommentsPage} loading={commentsApi.loading} />
         </div>
 
         {/* Reviews */}
@@ -496,6 +509,8 @@ export function PromptDetailView({
               if (top3Reached) onTop3Celebration();
             }}
           />
+          {reviewsApi.error && <ApiErrorNotice message={reviewsApi.error} onRetry={reviewsApi.reload} />}
+          <PaginationControls pagination={reviewsApi.data?.pagination} label={t("PromptDetail.reviews")} onPage={setReviewsPage} loading={reviewsApi.loading} />
         </div>
       </div>
     </div>
@@ -637,7 +652,7 @@ function ReviewsSection({
 // ---------------------------------------------------------------------------
 function CommentsSection({
   promptId,
-  initial,
+  initial, pagination, totalComments, onPage,
   signedIn,
   onSignIn,
   meEmail,
@@ -646,6 +661,7 @@ function CommentsSection({
 }: {
   promptId: string;
   initial: PromptComment[];
+  pagination?: Pagination; totalComments?: number; onPage:(page:number)=>void;
   signedIn: boolean;
   onSignIn: () => void;
   meEmail: string | null;
@@ -667,12 +683,14 @@ function CommentsSection({
   async function post(body: string, parentId: string | null): Promise<string | null> {
     if (!body.trim()) return null;
     try {
-      const res = await apiSend<{ comments: PromptComment[] }>(
-        `/api/prompts/${promptId}/comments`,
+      const res = await apiSend<{ comments: PromptComment[]; pagination?: Pagination }>(
+        `/api/prompts/${promptId}/comments?page=${parentId ? pagination?.page ?? 1 : 1000000}`,
         "POST",
         { body, parentId },
       );
+      if (res.pagination) onPage(res.pagination.page);
       setComments(res.comments);
+      onRemoved();
       return null;
     } catch (err) {
       return err instanceof Error ? err.message : t("PromptDetail.could.not.post.the.comment");
@@ -692,7 +710,7 @@ function CommentsSection({
     <Card className="p-5">
       <h2 className="flex items-center gap-2 font-display text-base font-semibold text-ink">
         <MessageCircle size={16} className="text-brand" />
-        {t("PromptDetail.discussion")} <span className="text-sm font-normal text-subtle">({countAll(comments)})</span>
+        {t("PromptDetail.discussion")} <span className="text-sm font-normal text-subtle">({totalComments ?? countAll(comments)})</span>
       </h2>
 
       {signedIn ? (
@@ -803,11 +821,7 @@ function CommentNode({
   async function react(emoji: string) {
     try {
       await apiSend(`/api/comments/${comment.id}/react`, "POST", { emoji });
-      const res = await scopedFetch(`/api/prompts/${promptId}/comments`, { cache: "no-store" });
-      if (res.ok) {
-        const data = (await res.json()) as { comments: PromptComment[] };
-        onSet(data.comments);
-      }
+      onRemoved();
     } catch {
       /* ignore */
     }
@@ -818,11 +832,7 @@ function CommentNode({
     try {
     await apiSend(`/api/comments/${comment.id}`, "PATCH", { body: editBody });
     setEditing(false);
-    const res = await scopedFetch(`/api/prompts/${promptId}/comments`, { cache: "no-store" });
-    if (res.ok) {
-      const data = (await res.json()) as { comments: PromptComment[] };
-      onSet(data.comments);
-    }
+    onRemoved();
     } catch { /* Failed writes are announced by apiSend. */ }
   }
 

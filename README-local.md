@@ -561,3 +561,21 @@ La création du prompt et de sa première version, ainsi que les modifications d
 Le coin café est disponible à `/support`, avec les liens dans le menu du profil et le footer. La page de remerciement est `/support/thanks`. Les administrateurs globaux disposent de `/contributions` et d’un onglet Contributions dans `/accounts`.
 
 Le paiement est désactivé par défaut : aucun compte prestataire n’a été fourni ni validé. Les cartes de montants et les messages restent consultables sans paiement. La configuration des adaptateurs PayPal/Stripe, les conditions pour un particulier au Maroc, la migration et les tests sont décrits dans [SUPPORT.md](SUPPORT.md). Les abonnements Teams sont indépendants de ce module.
+
+
+### Tailles des listes et pagination
+
+Les tailles sont configurées uniquement côté serveur dans le fichier `.env` central :
+`AXLY_PAGE_SIZE_EXPLORE`, `AXLY_PAGE_SIZE_MY_PROMPTS`, `AXLY_PAGE_SIZE_FAVORITES`,
+`AXLY_PAGE_SIZE_COLLECTIONS`, `AXLY_PAGE_SIZE_COLLECTION_PROMPTS`, `AXLY_PAGE_SIZE_ACTIVITY`,
+`AXLY_PAGE_SIZE_MEMBERS`, `AXLY_PAGE_SIZE_NOTIFICATIONS`, `AXLY_PAGE_SIZE_COMMENTS`,
+`AXLY_PAGE_SIZE_REVIEWS`, `AXLY_PAGE_SIZE_ACCOUNTS`, `AXLY_PAGE_SIZE_BADGE_ASSIGNMENTS`,
+`AXLY_PAGE_SIZE_AUDIT_HISTORY`, `AXLY_PAGE_SIZE_TRASH`, `AXLY_PAGE_SIZE_MAIL`,
+`AXLY_PAGE_SIZE_CONTRIBUTIONS` et `AXLY_PAGE_SIZE_REPORTS`.
+
+Chaque valeur est un entier de 1 à 100. Une valeur absente ou invalide utilise la valeur
+par défaut définie dans `lib/pagination-config.ts`; une valeur supérieure à 100 est plafonnée.
+Les variables sont éditables dans l’administration des variables d’environnement (validation 1–100).
+Redémarrer le serveur après modification. Aucun secret ni fichier `.env` n’est envoyé au navigateur :
+les API communiquent la taille appliquée et les compteurs. Les commentaires sont paginés par
+conversation racine, avec leurs réponses, et les totaux d’avis restent calculés sur tous les avis.

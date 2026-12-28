@@ -1,4 +1,7 @@
 "use client";
+import { PaginationControls } from './PaginationControls';
+import { useListPage } from '@/lib/use-list-page';
+import type { Pagination } from '@/lib/pagination';
 import { ApiErrorNotice } from "@/components/axly/ApiErrorNotice";
 
 import { useApi } from "@/lib/client";
@@ -21,7 +24,8 @@ export function FavoritesView({
   embedded?: boolean;
 }) {
   const { t } = useI18n();
-  const { data, loading, error: loadError, reload: retryLoad } = useApi<{ prompts: Prompt[] }>("/api/prompts?scope=favorites");
+  const [page, setPage] = useListPage('favorites');
+  const { data, loading, error: loadError, reload: retryLoad } = useApi<{ prompts: Prompt[]; pagination?: Pagination }>(`/api/prompts?scope=favorites&page=${page}`);
 
   if (loadError) return <ApiErrorNotice message={loadError} onRetry={retryLoad} />;
 
@@ -61,6 +65,7 @@ export function FavoritesView({
           ))}
         </div>
       )}
+      {signedIn && <PaginationControls pagination={data?.pagination} label={t("FavoritesView.favorites")} onPage={setPage} loading={loading} />}
     </div>
   );
 }

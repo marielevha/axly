@@ -1,3 +1,4 @@
+import { paginateQuery } from '@/lib/paginated-query';
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { sql } from "drizzle-orm";
@@ -16,7 +17,7 @@ export async function GET(req: Request) {
   const badgeFilter = badgeId && /^[0-9a-f-]{36}$/i.test(badgeId) ? sql`AND a.badge_id = ${badgeId}::uuid` : sql``;
   const qFilter = q ? sql`AND (lower(a.user_email) LIKE ${"%" + q + "%"} OR lower(coalesce(pr.name, '')) LIKE ${"%" + q + "%"})` : sql``;
 
-  const list = await db.execute<{
+  const list = await paginateQuery<{
     id: string;
     badge_id: string;
     badge_name: string;
@@ -38,12 +39,11 @@ export async function GET(req: Request) {
     FROM badge_assignments a
     JOIN badge_definitions d ON d.id = a.badge_id
     LEFT JOIN profiles pr ON pr.email = a.user_email
-    WHERE true ${badgeFilter} ${qFilter}
-    ORDER BY a.awarded_at DESC
-    LIMIT 200
-  `);
+    WHERE true ${badgeFilter} ${qFilter} ${url.searchParams.get('includeRevoked') === 'true' ? sql`` : sql`AND a.status <> 'revoked'`}
+    ORDER BY a.awarded_at DESC,a.id
+  `, req, 'assignments');
 
-  const history = await db.execute<{
+  const history = await paginateQuery<{
     id: string;
     badge_name: string;
     user_email: string;
@@ -58,12 +58,13 @@ export async function GET(req: Request) {
     JOIN badge_definitions d ON d.id = h.badge_id
     LEFT JOIN profiles pr ON pr.email = h.user_email
     WHERE true ${badgeId && /^[0-9a-f-]{36}$/i.test(badgeId) ? sql`AND h.badge_id = ${badgeId}::uuid` : sql``}
-    ORDER BY h.created_at DESC
-    LIMIT 60
-  `);
+    ORDER BY h.created_at DESC,h.id
+  `, req, 'history', 'historyPage');
 
   return NextResponse.json(
     {
+      pagination: list.pagination,
+      historyPagination: history.pagination,
       assignments: list.rows.map((r) => ({
         id: r.id,
         badgeId: r.badge_id,

@@ -1,9 +1,13 @@
 "use client";
 import { translate } from "@/lib/translations";
 
+import { PaginationControls } from './PaginationControls';
+import { useSessionViewState } from '@/lib/use-session-view-state';
+import { useListPage } from '@/lib/use-list-page';
+import type { Pagination } from '@/lib/pagination';
 import { ApiErrorNotice } from "@/components/axly/ApiErrorNotice";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Rocket, FileEdit, Archive, Trash2, Copy as CopyIcon, Edit3, Loader2 } from "lucide-react";
 import { apiSend, useApi } from "@/lib/client";
 import { useI18n } from "@/lib/i18n";
@@ -25,18 +29,14 @@ export function MyPromptsView({
   onOpenPrompt: (id: string) => void;
   onChanged: () => void;
 }) {
-  const [tab, setTab] = useState<Tab>("published");
+  const [tab, setTab] = useSessionViewState<Tab>('mine-tab', 'published', value => ['published','draft','archived','trash'].includes(String(value)) ? value as Tab : null);
+  const [page, setPage] = useListPage('mine', tab);
   const { t, lang } = useI18n();
-  const { data, loading, reload, error: loadError } = useApi<{ prompts: Prompt[] }>(`/api/prompts?scope=mine`);
+  const { data, loading, reload, error: loadError } = useApi<{ prompts: Prompt[]; pagination?: Pagination; counts?: Record<string, number> }>(`/api/prompts?scope=mine&status=${tab}&page=${page}`);
   const [confirmDelete, setConfirmDelete] = useState<Prompt | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const prompts = useMemo(() => {
-    const all = data?.prompts ?? [];
-    if (tab === "published") return all.filter((p) => p.status === "published");
-    if (tab === "draft") return all.filter((p) => p.status === "draft");
-    return all.filter((p) => p.status === "archived");
-  }, [data, tab]);
+  const prompts = data?.prompts ?? [];
 
   async function setAction(p: Prompt, action: "publish" | "archive" | "restore") {
     setBusyId(p.id);
@@ -128,11 +128,7 @@ export function MyPromptsView({
           >
             <tb.icon size={14} /> {tb.label}
             {tb.key !== 'trash' && <span className="tabular-nums">
-              {tb.key === "published"
-                ? (data?.prompts ?? []).filter((p) => p.status === "published").length
-                : tb.key === "draft"
-                  ? (data?.prompts ?? []).filter((p) => p.status === "draft").length
-                  : (data?.prompts ?? []).filter((p) => p.status === "archived").length}
+              {data?.counts?.[tb.key] ?? 0}
             </span>}
           </button>
         ))}
@@ -199,6 +195,8 @@ export function MyPromptsView({
           ))}
         </div>
       )}
+
+      {tab !== 'trash' && <PaginationControls pagination={data?.pagination} label={t("AxlyApp.the.lab")} onPage={setPage} loading={loading} />}
 
       {/* delete confirm */}
       <Modal open={confirmDelete !== null} onClose={() => setConfirmDelete(null)}>

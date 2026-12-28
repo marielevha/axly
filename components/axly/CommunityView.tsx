@@ -4,6 +4,9 @@ import { translate } from "@/lib/translations";
 import { ApiErrorNotice } from "@/components/axly/ApiErrorNotice";
 
 import { Crown, Rocket, Star, MessageSquare, Copy, Sparkles, TrendingUp, Flame } from "lucide-react";
+import { useListPage } from '@/lib/use-list-page';
+import { PaginationControls } from './PaginationControls';
+import type { Pagination } from '@/lib/pagination';
 import { useApi } from "@/lib/client";
 import { useI18n, tActivity } from "@/lib/i18n";
 import { BadgeChip } from "@/components/axly/BadgeCollection";
@@ -25,7 +28,9 @@ const ACTIVITY_ICON: Record<string, { icon: React.ElementType; color: string }> 
 };
 
 export function CommunityView({ onOpenPrompt, meEmail }: { onOpenPrompt: (id: string) => void; meEmail: string | null }) {
-  const { data, loading, error: loadError, reload: retryLoad } = useApi<{ members: ContributorProfile[]; activity: ActivityItem[] }>("/api/community");
+  const [page, setPage] = useListPage('community-activity');
+  const [membersPage, setMembersPage] = useListPage('community-members');
+  const { data, loading, error: loadError, reload: retryLoad } = useApi<{ members: ContributorProfile[]; activity: ActivityItem[]; pagination?: Pagination; membersPagination?: Pagination }>(`/api/community?page=${page}&membersPage=${membersPage}`);
   const { t, lang } = useI18n();
 
   if (loadError) return <ApiErrorNotice message={loadError} onRetry={retryLoad} />;
@@ -85,6 +90,7 @@ export function CommunityView({ onOpenPrompt, meEmail }: { onOpenPrompt: (id: st
               ))}
             </div>
           )}
+          <PaginationControls pagination={data?.membersPagination} label={t("CommunityView.contributors")} onPage={setMembersPage} loading={loading} />
         </section>
 
         {/* Activity feed */}
@@ -125,6 +131,7 @@ export function CommunityView({ onOpenPrompt, meEmail }: { onOpenPrompt: (id: st
               )}
             </div>
           </Card>
+          <PaginationControls pagination={data?.pagination} label={t("CommunityView.live.activity")} onPage={setPage} loading={loading} compact />
         </section>
       </div>
     </div>

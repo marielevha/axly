@@ -1,3 +1,4 @@
+import { pageSizeFor } from './pagination-config';
 import { createHash, randomUUID } from 'node:crypto';
 import { isSameOrigin } from '@/lib/request-origin';
 import { getIdentityPool } from '@/lib/db';
@@ -139,6 +140,7 @@ export async function supportReceipt(token: string) {
   return { amount: row.amount, currency: row.currency, status: row.payment_status, refunded: row.refunded_amount, receiptUrl: row.confirmed_at ? row.receipt_url : null, confirmedAt: row.confirmed_at, successMessage: (await supportSettings()).successMessage };
 }
 export async function supportAdminOverview(req: Request) {
+  const pageSize = pageSizeFor('contributions');
   await requireSupportAdmin(req);
   const params = new URL(req.url).searchParams, filters: string[] = [], values: unknown[] = [];
   const add = (sql: string, value: unknown) => { values.push(value); filters.push(sql.replace('?', `$${values.length}`)); };
@@ -151,14 +153,14 @@ export async function supportAdminOverview(req: Request) {
   const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '', pool = getIdentityPool();
   const page = Math.max(0, Math.min(100000, Number.parseInt(params.get('page') ?? '0', 10) || 0));
   const [rows, total, totals, monthly, settings] = await Promise.all([
-    pool.query(`SELECT id,amount,currency,payment_provider,provider_transaction_id,payment_status,refunded_amount,is_anonymous,supporter_name,supporter_message,message_publication_consent,message_published,created_at,confirmed_at FROM support_contributions ${where} ORDER BY created_at DESC LIMIT 25 OFFSET ${page * 25}`, values),
+    pool.query(`SELECT id,amount,currency,payment_provider,provider_transaction_id,payment_status,refunded_amount,is_anonymous,supporter_name,supporter_message,message_publication_consent,message_published,created_at,confirmed_at FROM support_contributions ${where} ORDER BY created_at DESC LIMIT ${pageSize} OFFSET ${page * pageSize}`, values),
     pool.query(`SELECT count(*) AS n FROM support_contributions ${where}`, values),
     pool.query(`SELECT currency,COALESCE(sum(CASE WHEN confirmed_at IS NOT NULL THEN amount ELSE 0 END),0) AS gross,COALESCE(sum(refunded_amount),0) AS refunded,sum(CASE WHEN confirmed_at IS NOT NULL THEN 1 ELSE 0 END) AS count,sum(CASE WHEN confirmed_at IS NOT NULL AND is_anonymous=1 THEN 1 ELSE 0 END) AS anonymous FROM support_contributions ${where} GROUP BY currency`, values),
     pool.query(`SELECT substr(created_at,1,7) AS month,currency,sum(CASE WHEN confirmed_at IS NOT NULL THEN amount ELSE 0 END) AS gross,sum(refunded_amount) AS refunded,sum(CASE WHEN confirmed_at IS NOT NULL THEN 1 ELSE 0 END) AS count FROM support_contributions ${where} GROUP BY substr(created_at,1,7),currency ORDER BY month`, values), supportSettings(),
   ]);
   const numeric = (row: Record<string, unknown>) => ({ ...row, gross: Number(row.gross), refunded: Number(row.refunded), count: Number(row.count), anonymous: Number(row.anonymous ?? 0) });
   const issues = supportAdapter(settings.provider).configurationIssues();
-  return { settings, checkoutAvailable: settings.enabled && !issues.length, configurationIssues: issues, contributions: rows.rows, totalRows: Number(total.rows[0].n), page, totals: totals.rows.map(numeric), monthly: monthly.rows.map(numeric) };
+  return { settings, checkoutAvailable: settings.enabled && !issues.length, configurationIssues: issues, pageSize, contributions: rows.rows, totalRows: Number(total.rows[0].n), page, totals: totals.rows.map(numeric), monthly: monthly.rows.map(numeric) };
 }
 export async function mutateSupportAdmin(req: Request, body: Record<string, unknown>) {
   const user = await requireSupportAdmin(req);

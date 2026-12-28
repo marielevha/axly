@@ -1,3 +1,4 @@
+import { paginationSettings } from './pagination-config';
 /** Only known safe values are displayed; custom file variables expose metadata only. */
 export function canManageCustomEnvironmentName(name: string) {
   if (!/^[A-Z][A-Z0-9_]{0,127}$/.test(name)) return false;
@@ -6,6 +7,7 @@ export function canManageCustomEnvironmentName(name: string) {
 }
 export function environmentSummary(env: Record<string, string | undefined> = process.env, customNames: string[] = []) {
   const settings = [
+    ...Object.values(paginationSettings).map(([name, fallback]) => ['application', name, 'text', String(fallback)]),
     ['application', 'NODE_ENV', 'mode', 'development'],
     ['application', 'NEXT_PUBLIC_APP_URL', 'url', ''],
     ['application', 'AXLY_COMMUNITY_ONLY', 'boolean', 'false'],
@@ -116,6 +118,7 @@ export function validateEnvironmentChanges(input: unknown): Record<string, strin
     }
     if (definition.type === 'address' && value && !environmentSummary({ [name]: value }).find(row => row.name === name)?.value) throw new EnvironmentError('invalid');
     if (name === 'AXLY_MAIL_FROM' && !value) throw new EnvironmentError('invalid');
+    if (name.startsWith('AXLY_PAGE_SIZE_') && (!/^\d+$/.test(value) || Number(value)<1 || Number(value)>100)) throw new EnvironmentError('invalid');
     if (name === 'NEXT_PUBLIC_GA_MEASUREMENT_ID' && value && !/^G-[A-Z0-9]{5,20}$/.test(value)) throw new EnvironmentError('invalid');
     if (name === 'LEGAL_REFUND_GUARANTEE_DAYS' && (!/^\d{1,2}$/.test(value) || Number(value)>90)) throw new EnvironmentError('invalid');
     if (['AUTH_SESSION_IDLE_SECONDS','AUTH_SESSION_REMEMBER_IDLE_SECONDS','AUTH_SESSION_MAX_AGE_SECONDS'].includes(name) && (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value)<60 || Number(value)>365*86400)) throw new EnvironmentError('invalid');

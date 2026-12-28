@@ -1,10 +1,15 @@
+import { paginateQuery } from '@/lib/paginated-query';
+import { publicIdentityJson } from '@/lib/public-identity';
+import { listPromptsPage } from '@/lib/queries';
+import { pageSizeFor } from '@/lib/pagination-config';
+import { positiveInteger } from '@/lib/pagination';
 import { and as _liveAnd } from 'drizzle-orm';
 import { liveContent as _liveContent } from '@/lib/live-content';
 import { NextResponse } from "next/server";
 import { moveToTrash } from '@/lib/trash';
 import { db } from "@/lib/db";
 import { collections, collectionPrompts } from "@/db/schema";
-import { and, eq, or } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import { getCurrentUser, errText } from "@/lib/server-user";
 
 import { promptAccessResponse } from "@/lib/prompt-access";
@@ -13,6 +18,23 @@ import { requireVerifiedEmail } from "@/lib/auth/verification";
 export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
+
+export async function GET(req: Request, { params }: Params) {
+  const { id } = await params;
+  const user = await getCurrentUser(req);
+  if (!user) return NextResponse.json({ error: errText(req, 'ai.models.sign.in.required') }, { status: 401 });
+  const [col] = await db.select().from(collections).where(_liveAnd(_liveContent('collections'), eq(collections.id,id))).limit(1);
+  if (!col || (col.ownerEmail !== user.email && !col.isShared)) return NextResponse.json({ error: errText(req, 'collections.id.collection.not.found') }, { status: 404 });
+  const paramsQuery = new URL(req.url).searchParams;
+  if (paramsQuery.get('mode') === 'picker') {
+    const result = await listPromptsPage({ viewerEmail:user.email, search:paramsQuery.get('search') ?? undefined, sort:'newest' },positiveInteger(paramsQuery.get('page'),1),pageSizeFor('collectionPrompts'));
+    const ids = result.prompts.map(p=>p.id);
+    const membership = ids.length ? await db.execute<{prompt_id:string}>(sql`SELECT prompt_id FROM collection_prompts WHERE collection_id=${id} AND prompt_id IN (${sql.join(ids.map(id=>sql`${id}`),sql`,`)})`) : { rows: [] };
+    return publicIdentityJson(req, { ...result, includedIds:membership.rows.map(r=>r.prompt_id) }, { headers:{ 'cache-control':'no-store' } });
+  }
+  const result = await paginateQuery<{id:string;title:string}>(sql`SELECT p.id,p.title FROM collection_prompts cp JOIN prompts p ON p.id=cp.prompt_id WHERE cp.collection_id=${id} AND p.deleted_at IS NULL AND (p.author_email=${user.email} OR (p.status='published' AND p.visibility='team')) ORDER BY cp.added_at DESC,p.id`,req,'collectionPrompts');
+  return publicIdentityJson(req,{ prompts:result.rows,pagination:result.pagination },{ headers:{ 'cache-control':'no-store' } });
+}
 
 export async function PATCH(req: Request, { params }: Params) {
   const { id } = await params;

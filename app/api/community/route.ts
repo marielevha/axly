@@ -1,3 +1,4 @@
+import { paginateQuery } from '@/lib/paginated-query';
 import { publicIdentityJson } from '@/lib/public-identity';
 import { applyDisplayNames } from '@/lib/display-names';
 import { db } from "@/lib/db";
@@ -13,7 +14,7 @@ export async function GET(req: Request) {
   const user = await getCurrentUser(req);
 
   const [members, activityRows] = await Promise.all([
-    db.execute<{
+    paginateQuery<{
       email: string;
       name: string;
       team: string;
@@ -50,16 +51,18 @@ export async function GET(req: Request) {
         COALESCE((SELECT json_agg(DISTINCT d.key) FROM badge_assignments ba JOIN badge_definitions d ON d.id = ba.badge_id WHERE ba.user_email = pr.email AND ba.status = 'active' AND d.status <> 'draft' AND d.visible_on_profile = true), '[]'::json) AS badges,
         (SELECT count(*)::int FROM podium pd WHERE pd.author_email = pr.email) AS top3_count
       FROM profiles pr
-      ORDER BY prompt_count DESC, pr.name
-    `),
-    db.execute<{ id: string; type: string; actor_name: string; actor_email: string; prompt_id: string | null; prompt_title: string; detail: string; created_at: Date }>(sql`
+      ORDER BY prompt_count DESC, pr.name, pr.email
+    `, req, 'members', 'membersPage'),
+    paginateQuery<{ id: string; type: string; actor_name: string; actor_email: string; prompt_id: string | null; prompt_title: string; detail: string; created_at: Date }>(sql`
       SELECT id, type, actor_name, actor_email, prompt_id, prompt_title, detail, created_at
-      FROM (SELECT * FROM activities WHERE (prompt_id IS NULL OR prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) AND (type<>'collection' OR collection_id IN (SELECT id FROM collections WHERE deleted_at IS NULL))) activities WHERE (prompt_id IN (SELECT id FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) prompts WHERE status='published' AND visibility='team') OR (prompt_id IS NULL AND (type IN ('badge','top3') OR (type='collection' AND detail='created a shared collection')))) ORDER BY created_at DESC LIMIT 30
-    `),
+      FROM (SELECT * FROM activities WHERE (prompt_id IS NULL OR prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) AND (type<>'collection' OR collection_id IN (SELECT id FROM collections WHERE deleted_at IS NULL))) activities WHERE (prompt_id IN (SELECT id FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) prompts WHERE status='published' AND visibility='team') OR (prompt_id IS NULL AND (type IN ('badge','top3') OR (type='collection' AND detail='created a shared collection')))) ORDER BY created_at DESC,id
+    `, req, 'activity'),
   ]);
 
   return publicIdentityJson(req,
     {
+      membersPagination: members.pagination,
+      pagination: activityRows.pagination,
       members: (await applyDisplayNames(members.rows, 'email', 'name')).map((m) => ({
         email: m.email,
         name: m.name,

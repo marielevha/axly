@@ -1,3 +1,4 @@
+import { pageSizeFor } from './pagination-config';
 import { getIdentityPool, getDatabasePool } from '@/lib/db';
 import { getSessionFromRequest } from '@/lib/auth/session';
 import { getRole, roleAtLeast } from '@/lib/server-user';
@@ -55,13 +56,14 @@ export async function moveToTrash(req: Request, id: string, kind: 'prompt' | 'co
   });
 }
 export async function listTrash(req: Request) {
+  const pageSize = pageSizeFor('trash');
   const user = await actor(req), page = Number(new URL(req.url).searchParams.get('page') ?? 0);
   if (!Number.isInteger(page) || page < 0 || page > 10000) throw new TrashError(400);
   return transaction(async query => {
     const rows = await query(`SELECT id,title AS name,'prompt' AS kind,deleted_at FROM prompts WHERE deleted_at IS NOT NULL AND (author_email=$1 OR ($2::boolean AND status='published' AND visibility='team'))
       UNION ALL SELECT id,name,'collection' AS kind,deleted_at FROM collections WHERE deleted_at IS NOT NULL AND owner_email=$1
-      ORDER BY deleted_at DESC,id LIMIT 26 OFFSET $3`, [user.email, user.moderate, page * 25]);
-    return { items: rows.rows.slice(0, 25).map(row => ({ id: row.id, name: row.name, kind: row.kind, deletedAt: toIso(row.deleted_at) })), hasMore: rows.rows.length > 25 };
+      ORDER BY deleted_at DESC,id LIMIT ${pageSize + 1} OFFSET $3`, [user.email, user.moderate, page * pageSize]);
+    return { items: rows.rows.slice(0, pageSize).map(row => ({ id: row.id, name: row.name, kind: row.kind, deletedAt: toIso(row.deleted_at) })), hasMore: rows.rows.length > pageSize };
   });
 }
 export async function restoreTrash(req: Request, id: string, kind: 'prompt' | 'collection') {

@@ -1,3 +1,4 @@
+import { pageSizeFor } from './pagination-config';
 import { cache } from 'react';
 import { inCommunity } from '@/lib/workspace-context';
 import { getCategoriesWithCounts, getKpis, getPromptById, getTopPrompts, listPrompts } from '@/lib/queries';
@@ -38,7 +39,7 @@ export const publicPageData = cache(async (view: PublicPageData['view'], value: 
     }
     const [categories, items] = await Promise.all([
       getCategoriesWithCounts(),
-      listPrompts({ viewerEmail: null, categorySlug: view === 'explore' ? value || undefined : undefined, sort: view === 'dashboard' ? 'newest' : 'popular', limit: view === 'dashboard' ? 12 : 48 }),
+      listPrompts({ viewerEmail: null, categorySlug: view === 'explore' ? value || undefined : undefined, sort: view === 'dashboard' ? 'newest' : 'popular', limit: view === 'explore' ? pageSizeFor('explore') : 12 }),
     ]);
     const prompts = await safePrompts(items, lang);
     if (view === 'explore') return { ...empty, categories, prompts };

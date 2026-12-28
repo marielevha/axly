@@ -1,11 +1,13 @@
 "use client";
+import { useListPage } from '@/lib/use-list-page';
+import { PaginationControls } from './PaginationControls';
+import type { Pagination } from '@/lib/pagination';
 import { translate } from "@/lib/translations";
 
 import { ApiErrorNotice } from "@/components/axly/ApiErrorNotice";
-import { scopedFetch } from '@/lib/workspace-client';
 
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { FolderPlus, Plus, Users, Lock, Trash2, X, Search, Loader2 } from "lucide-react";
 import { apiSend, useApi } from "@/lib/client";
 import { useI18n } from "@/lib/i18n";
@@ -27,7 +29,9 @@ export function CollectionsView({
   onChanged: () => void;
   embedded?: boolean;
 }) {
-  const { data, loading, reload, error: loadError } = useApi<{ collections: Collection[] }>("/api/collections");
+  const [page, setPage] = useListPage('collections');
+  const { data, loading, reload, error: loadError } = useApi<{ collections: Collection[]; pagination?: Pagination }>(`/api/collections?page=${page}`);
+  const [revision, setRevision] = useState(0);
   const { t, lang } = useI18n();
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState("");
@@ -42,26 +46,10 @@ export function CollectionsView({
   // add-prompt modal state
   const [addTo, setAddTo] = useState<Collection | null>(null);
   const [search, setSearch] = useState("");
-  const [allPrompts, setAllPrompts] = useState<Prompt[]>([]);
-  const [searchLoading, setSearchLoading] = useState(false);
-
-  useEffect(() => {
-    if (!addTo) return;
-    let cancelled = false;
-    setSearchLoading(true);
-    const t = setTimeout(async () => {
-      const res = await scopedFetch(`/api/prompts?${new URLSearchParams(search ? { search } : {})}`, { cache: "no-store" });
-      if (res.ok && !cancelled) {
-        const d = (await res.json()) as { prompts: Prompt[] };
-        setAllPrompts(d.prompts);
-      }
-      if (!cancelled) setSearchLoading(false);
-    }, 200);
-    return () => {
-      cancelled = true;
-      clearTimeout(t);
-    };
-  }, [addTo, search]);
+  const [pickerPage, setPickerPage] = useListPage('collection-picker', `${addTo?.id}:${search}`);
+  const picker = useApi<{ prompts: Prompt[]; includedIds: string[]; pagination?: Pagination }>(addTo ? `/api/collections/${addTo.id}?${new URLSearchParams({ mode:'picker', search, page:String(pickerPage) })}` : null);
+  const allPrompts = picker.data?.prompts ?? [];
+  const searchLoading = picker.loading;
 
   async function create() {
     if (!name.trim()) {
@@ -91,6 +79,8 @@ export function CollectionsView({
       action: inCollection ? "remove" : "add",
     });
     await reload();
+    setRevision(v => v + 1);
+    await picker.refresh();
     } catch { /* Action feedback is displayed by apiSend. */ }
   }
 
@@ -152,7 +142,7 @@ export function CollectionsView({
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {mine.map((c) => {
-            const already = new Set(c.prompts.map((p) => p.id));
+
             return (
               <Card key={c.id} className="flex flex-col gap-3 p-4">
                 <div className="flex items-start justify-between gap-2">
@@ -171,23 +161,7 @@ export function CollectionsView({
                   </span>
                 </div>
 
-                <div className="flex flex-wrap gap-1.5">
-                  {c.prompts.length === 0 && <span className="text-xs text-subtle">{t("CollectionsView.empty.add.prompts")}</span>}
-                  {c.prompts.map((p) => (
-                    <span key={p.id} className="inline-flex items-center gap-1 rounded-md bg-[var(--axly-elevated)] px-2 py-1 text-[11px] text-subtle">
-                      <button className="cursor-pointer hover:text-brand" onClick={() => onOpenPrompt(p.id)}>
-                        {p.title}
-                      </button>
-                      <button
-                        className="cursor-pointer hover:text-bad"
-                        aria-label={t("CollectionsView.remove", { title: p.title })}
-                        onClick={() => togglePrompt(c, p.id, true)}
-                      >
-                        <X size={10} />
-                      </button>
-                    </span>
-                  ))}
-                </div>
+                <CollectionContents collection={c} revision={revision} onOpenPrompt={onOpenPrompt} onRemove={id => togglePrompt(c,id,true)} />
 
                 <div className="mt-auto flex items-center justify-between border-t border-line pt-3 text-[11px] text-subtle">
                   <span>{c.promptCount} {" "}{translate(lang, "DashboardView.prompt")}{c.promptCount !== 1 ? "s" : ""} · {timeAgo(c.createdAt)}</span>
@@ -204,14 +178,14 @@ export function CollectionsView({
                     </button>}
                   </span>
                 </div>
-                {/* keep already referenced to silence unused warning */}
-                <span className="hidden">{already.size}</span>
+
               </Card>
             );
           })}
         </div>
       )}
 
+      <PaginationControls pagination={data?.pagination} label={t("CollectionsView.collections")} onPage={setPage} loading={loading} />
       {/* create modal */}
       <Modal open={createOpen} onClose={() => setCreateOpen(false)}>
         <div className="p-6">
@@ -276,10 +250,11 @@ export function CollectionsView({
               autoFocus
             />
           </div>
+          {picker.error && <ApiErrorNotice message={picker.error} onRetry={picker.reload} />}
           <div className="mt-3 max-h-64 space-y-1 overflow-y-auto">
             {searchLoading && <p className="py-4 text-center text-sm text-subtle"><Loader2 size={16} className="mx-auto animate-spin" /></p>}
             {!searchLoading && allPrompts.map((p) => {
-              const inCol = (addTo?.prompts ?? []).some((x) => x.id === p.id);
+              const inCol = picker.data?.includedIds.includes(p.id) ?? false;
               return (
                 <button
                   key={p.id}
@@ -294,6 +269,7 @@ export function CollectionsView({
               );
             })}
           </div>
+          <PaginationControls pagination={picker.data?.pagination} onPage={setPickerPage} loading={searchLoading} compact />
         </div>
       </Modal>
 
@@ -301,4 +277,15 @@ export function CollectionsView({
       <Modal open={!!confirmDelete} onClose={() => { if (!deleting) setConfirmDelete(null); }}><div className="space-y-4 p-6"><h3 className="font-display text-lg font-semibold text-ink">{t("CollectionsView.move.this.collection.to.trash")}</h3><p className="break-words text-sm text-ink">{confirmDelete?.name}</p><p className="text-sm text-subtle">{t("CollectionsView.its.associations.will.be.preserved.for.restoration.the")}</p><div className="flex justify-end gap-2"><Button variant="ghost" disabled={deleting} onClick={() => setConfirmDelete(null)}>{t("common.cancel")}</Button><Button disabled={deleting} onClick={() => { if (confirmDelete) void removeCollection(confirmDelete); }}>{deleting && <Loader2 size={14} className="animate-spin" />}{t("CollectionsView.move.to.trash")}</Button></div></div></Modal>
     </div>
   );
+}
+
+function CollectionContents({ collection, revision, onOpenPrompt, onRemove }: { collection: Collection; revision: number; onOpenPrompt: (id:string)=>void; onRemove:(id:string)=>void }) {
+  const { t } = useI18n();
+  const [page, setPage] = useListPage(`collection:${collection.id}`);
+  const api = useApi<{prompts:{id:string;title:string}[];pagination?:Pagination}>(`/api/collections/${collection.id}?page=${page}`, [revision]);
+  return <div>{api.error ? <ApiErrorNotice message={api.error} onRetry={api.reload} /> : <>
+    <div className="flex flex-wrap gap-1.5">{!api.loading && !api.data?.prompts.length && <span className="text-xs text-subtle">{t('CollectionsView.empty.add.prompts')}</span>}
+    {api.data?.prompts.map(p=><span key={p.id} className="inline-flex max-w-full items-center gap-1 rounded-md bg-[var(--axly-elevated)] px-2 py-1 text-[11px] text-subtle"><button className="truncate text-left hover:text-brand" onClick={()=>onOpenPrompt(p.id)}>{p.title}</button><button aria-label={t('CollectionsView.remove',{title:p.title})} onClick={()=>onRemove(p.id)}><X size={10}/></button></span>)}</div>
+    <PaginationControls pagination={api.data?.pagination} label={collection.name} onPage={setPage} loading={api.loading} compact />
+  </>}</div>;
 }

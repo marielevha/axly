@@ -12,7 +12,7 @@ export interface SupportContribution {
 }
 export interface SupportAdminData {
   settings: SupportSettings; checkoutAvailable: boolean; configurationIssues: string[];
-  contributions: SupportContribution[]; totalRows: number; page: number;
+  contributions: SupportContribution[]; totalRows: number; pageSize: number; page: number;
   totals: { currency: string; gross: number; refunded: number; count: number; anonymous: number }[];
   monthly: { month: string; currency: string; gross: number; refunded: number; count: number }[];
 }

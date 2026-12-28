@@ -1,3 +1,4 @@
+import { paginateQuery } from '@/lib/paginated-query';
 import { publicIdentityJson } from '@/lib/public-identity';
 import { applyDisplayNames } from '@/lib/display-names';
 
@@ -24,7 +25,7 @@ export async function GET(req: Request, { params }: Params) {
   const accessDenied = await promptAccessResponse(req, id);
   if (accessDenied) return accessDenied;
   const user = await getCurrentUser(req);
-  const rows = await db.execute<{
+  const rows = await paginateQuery<{
     id: string;
     user_email: string;
     user_name: string;
@@ -34,11 +35,12 @@ export async function GET(req: Request, { params }: Params) {
     updated_at: Date;
   }>(sql`
     SELECT id, user_email, user_name, rating, comment, created_at, updated_at
-    FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) reviews WHERE prompt_id = ${id} ORDER BY created_at DESC
-  `);
+    FROM (SELECT * FROM reviews WHERE prompt_id IN (SELECT id FROM prompts WHERE deleted_at IS NULL)) reviews WHERE prompt_id = ${id} ORDER BY created_at DESC,id
+  `, req, 'reviews');
   const dist = await getRatingDistribution(id);
   return publicIdentityJson(req,
     {
+      pagination: rows.pagination,
       reviews: (await applyDisplayNames(rows.rows, 'user_email', 'user_name')).map((r) => ({
         id: r.id,
         promptId: id,

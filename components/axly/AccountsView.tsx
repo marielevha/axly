@@ -1,9 +1,11 @@
 "use client";
+import { PaginationControls } from './PaginationControls';
+import { useListPage } from '@/lib/use-list-page';
 import { translate } from "@/lib/translations";
 
 
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Activity, Ban, Check, ChevronLeft, ChevronRight, History, KeyRound, Loader2, LogOut, Pencil, Plus, RefreshCw, Search, ShieldCheck, Users, X } from 'lucide-react';
+import { Activity, Ban, Check, History, KeyRound, Loader2, LogOut, Pencil, Plus, RefreshCw, Search, ShieldCheck, Users, X } from 'lucide-react';
 import { useApi, apiSend } from '@/lib/client';
 import { useI18n } from '@/lib/i18n';
 import { useAppFeatures } from '@/components/axly/AppFeatures';
@@ -21,13 +23,13 @@ import { ModerationPanel } from '@/components/axly/ModerationPanel';
 type Tab = 'users' | 'roles' | 'history' | 'organizations' | 'contributions' | 'environment' | 'mail' | 'nicknames' | 'reports';
 type DialogState = { action: 'create' | 'update' | 'reset-password' | 'suspend' | 'revoke-sessions'; user?: ManagedAccount };
 const inputClass = 'input w-full !rounded-lg';
-const PAGE_SIZE = 12;
+
 
 export function AccountsView({reportsOnly=false}:{reportsOnly?:boolean}) {return reportsOnly?<ModerationPanel/>:<AccountsAdministration/>;}
 function AccountsAdministration() {
   const { communityOnly, supportEnabled } = useAppFeatures();
   const { t, lang } = useI18n();
-  const api = useApi<AccountsData>('/api/accounts');
+
   const [tab, setTab] = useState<Tab>('users');
   useEffect(() => {
     const reveal = () => document.getElementById(`admin-tab-${tab}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -55,7 +57,9 @@ function AccountsAdministration() {
   const [search, setSearch] = useState('');
   const [role, setRole] = useState('');
   const [status, setStatus] = useState('');
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useListPage('accounts', `${search}:${role}:${status}`);
+  const [historyPage, setHistoryPage] = useListPage('account-history');
+  const api = useApi<AccountsData>(`/api/accounts?${new URLSearchParams({ page:String(page),historyPage:String(historyPage),search,role,status })}`);
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -65,11 +69,8 @@ function AccountsAdministration() {
   const currentId = api.data?.currentUserId;
   const roleLabel = (value: AccountRole): string => lang === 'fr' ? value : ({ Administrateur: 'Administrator', Modérateur: 'Moderator', Contributeur: 'Contributor' })[value];
   const date = (value: string | null): string => value ? new Date(value).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : t("AccountsView.never");
-  const filtered = useMemo(() => users.filter(user => (!role || user.role === role) && (!status || user.status === status) && `${user.name} ${user.email} ${user.team ?? ''}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())), [users, role, status, search]);
-  const lastPage = Math.max(0, Math.ceil(filtered.length / PAGE_SIZE) - 1);
-  const currentPage = Math.min(page, lastPage);
-  const visibleUsers = filtered.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
-  useEffect(() => { setPage(0); }, [search, role, status]);
+  const filtered = users;
+  const visibleUsers = users;
   useEffect(() => {
     if (dialog && dialogRef.current && !dialogRef.current.open) {
       dialogRef.current.showModal();
@@ -142,7 +143,7 @@ function AccountsAdministration() {
       {tab === 'mail' && <MailAdminView />}
       {tab === 'nicknames' && <ReservedNicknamesPanel />}
     {tab === 'users' && <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-      {[{ label: t("AccountsView.users"), value: users.length, icon: Users }, { label: t("AccountsView.active.accounts"), value: users.filter(u => u.status === 'active').length, icon: Check }, { label: t("AccountsView.suspended.accounts"), value: users.filter(u => u.status === 'suspended').length, icon: Ban }, { label: t("AccountsView.active.administrators"), value: users.filter(u => u.role === 'Administrateur' && u.status === 'active').length, icon: ShieldCheck }].map(metric => <Card key={metric.label} className="p-4"><div className="flex items-center justify-between gap-2"><span className="text-xs text-subtle">{metric.label}</span><metric.icon size={17} className="text-brand" /></div><p className="mt-3 font-display text-2xl font-semibold text-ink tabular-nums">{api.loading ? '—' : metric.value}</p></Card>)}
+      {[{ label: t("AccountsView.users"), value: api.data?.stats?.total ?? 0, icon: Users }, { label: t("AccountsView.active.accounts"), value: api.data?.stats?.active ?? 0, icon: Check }, { label: t("AccountsView.suspended.accounts"), value: api.data?.stats?.suspended ?? 0, icon: Ban }, { label: t("AccountsView.active.administrators"), value: api.data?.stats?.admins ?? 0, icon: ShieldCheck }].map(metric => <Card key={metric.label} className="p-4"><div className="flex items-center justify-between gap-2"><span className="text-xs text-subtle">{metric.label}</span><metric.icon size={17} className="text-brand" /></div><p className="mt-3 font-display text-2xl font-semibold text-ink tabular-nums">{api.loading ? '—' : metric.value}</p></Card>)}
     </div>}
       {tab === 'users' && <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
@@ -163,13 +164,13 @@ function AccountsAdministration() {
             </tr>)}</tbody>
           </table>
         </div>}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3 text-xs text-subtle"><span>{filtered.length} {t("AccountsView.user.s")} · {t("AccountsView.page")} {currentPage + 1} / {lastPage + 1}</span><div className="flex gap-2"><Button size="sm" variant="ghost" aria-label={t("AccountsView.previous.page")} disabled={!currentPage} onClick={() => setPage(currentPage - 1)}><ChevronLeft size={16} /></Button><Button size="sm" variant="ghost" aria-label={t("AccountsView.next.page")} disabled={currentPage >= lastPage} onClick={() => setPage(currentPage + 1)}><ChevronRight size={16} /></Button></div></div>
+        <PaginationControls pagination={api.data?.pagination} label={t("AccountsView.user.list")} onPage={setPage} loading={api.loading} />
       </Card>}
       {tab === 'roles' && <div className="space-y-5"><div className="grid gap-4 lg:grid-cols-3">{ACCOUNT_ROLES.map(r => <Card className="p-5" key={r}><div className="mb-4 flex items-center gap-2 text-brand"><ShieldCheck size={20} /><h2 className="font-display font-semibold text-ink">{roleLabel(r)}</h2></div><p className="text-sm leading-relaxed text-subtle">{r === 'Administrateur' ? t("AccountsView.manages.the.platform.accounts.roles.and.analytics") : r === 'Modérateur' ? (communityOnly ? t("AccountsView.moderates.the.community.and.reviews.proposals") : t("AccountsView.moderates.the.community.reviews.proposals.and.manages.the")) : t("AccountsView.explores.shares.prompts.and.contributes.to.the.community")}</p><p className="mt-5 text-sm font-semibold text-ink tabular-nums">{users.filter(u => u.role === r).length} {t("AccountsView.member.s")}</p><Button variant="outline" size="sm" className="mt-4" onClick={() => { setRole(r); setStatus(''); setSearch(''); setTab('users'); }}>{t("AccountsView.manage.members")}</Button></Card>)}</div>
         <Card className="overflow-hidden"><div className="border-b border-line p-4"><h2 className="font-semibold text-ink">{t("AccountsView.permissions.by.role")}</h2><p className="mt-1 text-xs text-subtle">{t("AccountsView.the.three.application.roles.are.fixed.assign.them")}</p></div><div className="overflow-x-auto"><table className="w-full min-w-[580px] text-left text-sm"><thead><tr className="bg-raised text-xs text-subtle"><th scope="col" className="p-4">{t("AccountsView.capability")}</th>{ACCOUNT_ROLES.map(r => <th scope="col" key={r} className="p-4 text-center">{roleLabel(r)}</th>)}</tr></thead><tbody className="divide-y divide-line">{[
           [t("AccountsView.publish.and.manage.own.prompts"), 0], [t("AccountsView.review.and.comment"), 0], [t("AccountsView.moderate.prompts.and.proposals"), 1], ...(!communityOnly ? [[t("AccountsView.manage.badge.studio"), 1]] : []), [t("AccountsView.rename.or.delete.categories.and.models"), 2], [t("AccountsView.view.analytics"), 2], [t("AccountsView.manage.users.and.roles"), 2],
         ].map(([label, minimum]) => <tr key={String(label)}><th scope="row" className="p-4 text-xs font-normal text-ink">{label}</th>{ACCOUNT_ROLES.map((r, index) => <td key={r} className="p-4 text-center">{index >= Number(minimum) ? <Check size={16} className="mx-auto text-[#2B7750]" aria-label={t("AccountsView.allowed")} /> : <span className="text-subtle" aria-label={t("AccountsView.not.allowed")}>{translate(lang, "studio.StudioView.message")}</span>}</td>)}</tr>)}</tbody></table></div></Card></div>}
-      {tab === 'history' && <Card className="overflow-hidden"><div className="border-b border-line p-4"><h2 className="font-semibold text-ink">{t("AccountsView.latest.100.actions")}</h2><p className="mt-1 text-xs text-subtle">{t("AccountsView.account.changes.are.recorded.without.passwords.or.session")}</p></div>{!api.data?.events.length ? <p className="p-10 text-center text-sm text-subtle">{t("AccountsView.future.administration.actions.will.appear.here")}</p> : <ul className="divide-y divide-line">{api.data.events.map(event => <li key={event.id} className="flex items-start gap-3 p-4"><span className="rounded-lg bg-brand/10 p-2 text-brand"><Activity size={16} /></span><div className="min-w-0 flex-1"><p className="text-sm font-semibold text-ink">{eventLabel(event.action)}</p><p className="mt-1 break-all text-xs text-subtle">{event.target_email}</p><p className="mt-1 break-all text-xs text-subtle">{t("AccountsView.by")} {event.actor_email} · {date(event.created_at)}</p>{event.detail && <p className="mt-1 text-xs text-subtle">{event.detail}</p>}</div></li>)}</ul>}</Card>}
+      {tab === 'history' && <Card className="overflow-hidden"><div className="border-b border-line p-4"><h2 className="font-semibold text-ink">{t("pagination.auditHistory")}</h2><p className="mt-1 text-xs text-subtle">{t("AccountsView.account.changes.are.recorded.without.passwords.or.session")}</p></div>{!api.data?.events.length ? <p className="p-10 text-center text-sm text-subtle">{t("AccountsView.future.administration.actions.will.appear.here")}</p> : <ul className="divide-y divide-line">{api.data.events.map(event => <li key={event.id} className="flex items-start gap-3 p-4"><span className="rounded-lg bg-brand/10 p-2 text-brand"><Activity size={16} /></span><div className="min-w-0 flex-1"><p className="text-sm font-semibold text-ink">{eventLabel(event.action)}</p><p className="mt-1 break-all text-xs text-subtle">{event.target_email}</p><p className="mt-1 break-all text-xs text-subtle">{t("AccountsView.by")} {event.actor_email} · {date(event.created_at)}</p>{event.detail && <p className="mt-1 text-xs text-subtle">{event.detail}</p>}</div></li>)}</ul>}<PaginationControls pagination={api.data?.historyPagination} label={t("pagination.auditHistory")} onPage={setHistoryPage} loading={api.loading} /></Card>}
     </div>}
     <dialog ref={dialogRef} onCancel={event => { event.preventDefault(); if (!busy) setDialog(null); }} aria-labelledby="account-dialog-title" className="m-auto w-full rounded-2xl border border-line bg-panel p-0 text-ink shadow-xl backdrop:bg-[#001E30]/60" style={{ maxWidth: 'min(540px, calc(100vw - 32px))' }}>
       {dialog && <form key={`${dialog.action}-${dialog.user?.id ?? 'new'}`} onSubmit={submit} className="p-6">
