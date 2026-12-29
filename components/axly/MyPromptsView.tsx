@@ -1,6 +1,7 @@
 "use client";
 import { translate } from "@/lib/translations";
 
+import { PromptImport } from './PromptImport';
 import { PaginationControls } from './PaginationControls';
 import { useSessionViewState } from '@/lib/use-session-view-state';
 import { useListPage } from '@/lib/use-list-page';
@@ -115,6 +116,8 @@ export function MyPromptsView({
         <h1 className="font-display text-xl font-bold tracking-tight text-ink">{t("AxlyApp.the.lab")}</h1>
         <p className="text-sm text-subtle">{t("MyPromptsView.your.drafts.publications.and.archive.with.version.history")}</p>
       </div>
+
+      <PromptImport onImported={() => { setTab("draft"); setPage(1); void reload(); onChanged(); }} />
 
       <div className="flex max-w-full overflow-x-auto rounded-lg border border-line w-fit">
         {TABS.map((tb) => (

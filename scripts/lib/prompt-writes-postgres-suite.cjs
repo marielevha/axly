@@ -45,5 +45,21 @@ module.exports=async function({base,pool,database}) {
  expect(await request(second+'/prompts/'+internal,{cookie:owner.cookie}),404);expect(await request('/api/prompts/'+internal,{cookie:owner.cookie}),404);
  const role=(await pool.query('SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user')).rows[0];assert.equal(role.rolsuper,false);assert.equal(role.rolbypassrls,false);
  console.log('PASS PostgreSQL Teams: atomic edit/publication, stable returned revision, RLS runtime and cross-workspace isolation');
+ const preference='/api/auth/prompt-import-preferences';
+ assert.equal(expect(await request(preference,{cookie:owner.cookie}),200).enabled,false);
+ expect(await request('/api/prompts/import',{cookie:owner.cookie,body:{prompts:[{title:'Disabled',body:'No'}]}}),403);
+ expect(await request(preference,{cookie:owner.cookie,method:'PATCH',body:{enabled:true}}),200);
+ assert.equal(expect(await request(preference,{cookie:other.cookie}),200).enabled,false);
+ const imported=expect(await request(scope+'/prompts/import',{cookie:owner.cookie,body:{prompts:[{title:'Private import',body:'Imported {topic}',status:'published',authorEmail:other.email,visibility:'team'}]}}),201).ids[0];
+ const importedPrompt=expect(await request(scope+'/prompts/'+imported,{cookie:owner.cookie}),200);
+ assert.equal(importedPrompt.prompt.status,'draft');assert.equal(importedPrompt.prompt.visibility,'private');assert.equal(importedPrompt.prompt.authorEmail,owner.email.toLowerCase());assert.equal(importedPrompt.versions.length,1);
+ expect(await request(second+'/prompts/'+imported,{cookie:owner.cookie}),404);
+ expect(await request('/api/prompts/'+imported,{cookie:owner.cookie}),404);
+ await pool.query("CREATE FUNCTION import_failure() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.body='import rollback' THEN RAISE EXCEPTION 'Intentional import failure'; END IF; RETURN NEW; END $$; CREATE TRIGGER import_failure BEFORE INSERT ON prompt_versions FOR EACH ROW EXECUTE FUNCTION import_failure()");
+ try {
+   expect(await request('/api/prompts/import',{cookie:owner.cookie,body:{prompts:[{title:'Batch rollback first',body:'ok'},{title:'Batch rollback second',body:'import rollback'}]}}),503);
+   assert.equal((await pool.query("SELECT id FROM prompts WHERE title IN ('Batch rollback first','Batch rollback second')")).rowCount,0);
+ } finally { await pool.query('DROP TRIGGER import_failure ON prompt_versions; DROP FUNCTION import_failure()'); }
+ console.log('PASS PostgreSQL JSON import: default-off preference, user isolation, private drafts, versions, atomic batch rollback and cross-workspace RLS');
  console.log('PASS prompt writes PostgreSQL: '+checks+' HTTP checks; only temporary test data used');
 };

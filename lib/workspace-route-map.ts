@@ -20,6 +20,7 @@ export const scopedRoutes: Array<{ parts: string[]; load: () => Promise<Record<s
   { parts: ["notifications"], load: () => import("@/app/api/notifications/route") },
   { parts: ["notifications","stream"], load: () => import("@/app/api/notifications/stream/route") },
   { parts: ["profile"], load: () => import("@/app/api/profile/route") },
+  { parts: ["prompts","import"], load: () => import("@/app/api/prompts/import/route") },
   { parts: ["prompts","random"], load: () => import("@/app/api/prompts/random/route") },
   { parts: ["prompts"], load: () => import("@/app/api/prompts/route") },
   { parts: ["prompts",":id","comments"], load: () => import("@/app/api/prompts/[id]/comments/route") },

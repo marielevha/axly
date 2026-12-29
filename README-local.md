@@ -179,7 +179,7 @@ Les états sont distincts : **en attente**, **transmission**, **accepté par Res
 
 Tester ensuite la vérification d’adresse et le parcours « Mot de passe oublié » avec une vraie boîte mail. La réception réelle, l’authentification DNS et le classement en boîte de réception doivent être vérifiés après activation ; les tests automatisés ne prétendent pas les valider.
 
-Dans **Paramètres → E-mails et notifications**, chaque utilisateur peut activer les notifications facultatives Community et Teams, désactivées par défaut. Elles contiennent un lien de désinscription et les en-têtes de désinscription en un clic. Une ouverture de page ne change pas les préférences : la modification exige un POST. Les messages de sécurité et invitations ne sont pas désactivés par cette option. Les messages Teams respectent aussi `AXLY_COMMUNITY_ONLY`.
+Dans **Paramètres → E-mails et notifications**, les notifications facultatives Community et Teams sont activées par défaut en l’absence de choix enregistré. Les préférences déjà enregistrées, notamment les refus et désinscriptions, sont conservées. Elles contiennent un lien de désinscription et les en-têtes de désinscription en un clic. Une ouverture de page ne change pas les préférences : la modification exige un POST. Les messages de sécurité et invitations ne sont pas désactivés par cette option. Les messages Teams respectent aussi `AXLY_COMMUNITY_ONLY`.
 
 ### Compatibilité et tests
 
@@ -254,7 +254,7 @@ Le serveur fournit :
 
 Le consentement est lié au compte et à sa session, valable 10 minutes ; le code est à usage unique et expire après 2 minutes. Les jetons opaques sont conservés hachés : accès d'une heure, renouvellement rotatif, autorisation de 30 jours maximum. La réutilisation d'un code valide ou d'un ancien jeton de renouvellement révoque l'autorisation concernée. Aucun secret client n'est nécessaire. Les clients natifs ou avec backend n'ont pas besoin de CORS inter-sites, qui reste fermé.
 
-### Écritures avec confirmation humaine
+### Brouillons automatiques et publication avec confirmation
 
 Les permissions d'écriture et publication sont décochées par défaut. Les anciennes connexions restent en lecture seule : une nouvelle autorisation est nécessaire pour les nouveaux droits.
 
@@ -267,7 +267,10 @@ Les permissions d'écriture et publication sont décochées par défaut. Les anc
 
 `workspace` doit être explicitement `community` ou le slug de l'entreprise. La création produit toujours un **brouillon**. Les écritures ne peuvent viser que les prompts de l'auteur connecté, même si celui-ci est administrateur. Un prompt privé ou brouillon existant nécessite aussi `private:read`. Les outils `get_my_prompt` et `get_workspace_prompt` renvoient la `revision` à transmettre pour modifier ou publier.
 
-Les trois outils d'écriture retournent d'abord `status: pending`, un `actionId` et une `confirmationUrl`. Aucun prompt n'est encore modifié. L'utilisateur ouvre ce lien, se connecte sur Axly et examine le contenu, l'audience et le workspace avant de confirmer ou refuser. Une autorisation OAuth seule ou un argument `confirm: true` envoyé par l'assistant ne permet pas de contourner cette étape. La demande expire après dix minutes et ne peut être confirmée qu'une fois ; la révision est revérifiée au moment de l'écriture pour éviter un écrasement concurrent.
+`create_prompt` s’exécute immédiatement et renvoie `status: completed`, un `actionId`, `confirmationRequired: false` et `result.id`/`result.path`. `update_prompt` fait de même uniquement tant que le prompt est un brouillon. Le droit d’écriture OAuth doit déjà avoir été accordé ; les connexions en lecture seule ne reçoivent aucun nouveau droit. Aucun lien de validation Axly supplémentaire n’est nécessaire pour les écritures de brouillons terminées.
+
+`publish_prompt` et les modifications de prompts déjà publiés renvoient toujours `status: pending` et une `confirmationUrl`. L’utilisateur vérifie et confirme dans Axly le contenu exact, l’audience et l’espace cible. Ces demandes expirent après dix minutes et ne peuvent s’exécuter qu’une fois. La révision et le statut de brouillon sont contrôlés sous verrou de ligne en base : une publication concurrente ne peut pas transformer une modification automatique de brouillon en modification publique sans confirmation. La révocation OAuth, la propriété, les rôles et les périmètres restent contrôlés ; le suivi des actions et les journaux d’audit sont conservés. Les clients MCP peuvent imposer leurs propres validations d’outils.
+
 
 Le client doit consulter `get_mcp_action` avant d'annoncer un succès. `executing` indique une action en cours ou un résultat incertain après une coupure : vérifier le prompt dans Axly, sans relancer automatiquement l'écriture. Les mises à jour sont transactionnelles, avec une nouvelle version uniquement lorsque le corps change. Une vraie publication déclenche les règles normales de badges et d'activité ; aucune copie ou évaluation artificielle n'est créée.
 
@@ -285,7 +288,7 @@ Les outils Teams sont masqués et bloqués quand `AXLY_COMMUNITY_ONLY=true`. Pou
 
 Les limites d'enregistrement et d'échange sont persistées en base, avec des limites globales de 30 enregistrements/heure et 600 échanges/minute ; le consentement est limité à 60 demandes/minute par compte. Le MCP reste borné à 120 appels/minute par processus. Pour une exploitation publique à grande échelle, compléter les limites avec le proxy et définir la politique de conservation des anciennes autorisations.
 
-`npm run test:mcp:oauth` vérifie OAuth, les confirmations d'écriture et l'isolation Teams par HTTP dans une **nouvelle base PostgreSQL temporaire**, sur le serveur de test isolé (port 3102), puis supprime cette base. Le compte PostgreSQL doit pouvoir créer des bases et le tunnel doit être ouvert si nécessaire. Si le compte de maintenance a SUPERUSER/BYPASSRLS, le test crée un rôle d'exécution temporaire sans ces privilèges (nécessite CREATEROLE), puis le supprime également. Aucune écriture de test n'est effectuée dans la base normale.
+`npm run test:mcp:oauth` vérifie OAuth, les brouillons automatiques et les confirmations de publication et l'isolation Teams par HTTP dans une **nouvelle base PostgreSQL temporaire**, sur le serveur de test isolé (port 3102), puis supprime cette base. Le compte PostgreSQL doit pouvoir créer des bases et le tunnel doit être ouvert si nécessaire. Si le compte de maintenance a SUPERUSER/BYPASSRLS, le test crée un rôle d'exécution temporaire sans ces privilèges (nécessite CREATEROLE), puis le supprime également. Aucune écriture de test n'est effectuée dans la base normale.
 
 ## Déploiement sur le VPS de production (Node.js + systemd + Caddy)
 
@@ -579,3 +582,13 @@ Les variables sont éditables dans l’administration des variables d’environn
 Redémarrer le serveur après modification. Aucun secret ni fichier `.env` n’est envoyé au navigateur :
 les API communiquent la taille appliquée et les compteurs. Les commentaires sont paginés par
 conversation racine, avec leurs réponses, et les totaux d’avis restent calculés sur tous les avis.
+
+## JSON prompt import
+
+Enable **Prompt import** in personal preferences (disabled by default), then open **The Lab > Import prompts (JSON)**. Download the example from the dialog. Supported formats: an array, or `{ "prompts": [...] }`, containing 1 to 20 objects with `title` and `body`, optionally `description` and `tags`. Maximum file size: 256 KB. Limits: title 120 characters, body 20,000, description 2,000, eight tags of 50 characters each.
+
+The preview lists titles and the destination before confirmation. Import creates private drafts in the active Community/workspace context, with one initial version per prompt. Imported ownership, IDs, publication state, permissions, category and model metadata are ignored. Variables are extracted from the body using the usual syntax. No public publication occurs automatically. Review imported content and attribution before publishing; repeated imports create separate drafts.
+
+Preferences are stored per account in `internal_prompt_import_preferences`, apply across workspaces and are also enforced by the import API. Workspace membership, subscription, role and database isolation checks apply normally. A batch is transactional: failure rolls back every prompt and version in the batch. Migration `0025_prompt_import_preferences` is additive; recovery uses the verified deployment backup.
+
+Checks: `npm run test:prompt-import`; PostgreSQL coverage (isolated temporary database only) is included in `npm run test:prompt-writes:postgres`.

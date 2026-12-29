@@ -169,6 +169,20 @@
       "when": 1797000000015,
       "tag": "0023_community_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797000000016,
+      "tag": "0024_mail_preferences_enabled_defaults",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797000000017,
+      "tag": "0025_prompt_import_preferences",
+      "breakpoints": true
     }
   ]
 }

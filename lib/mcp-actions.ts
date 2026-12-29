@@ -1,3 +1,4 @@
+import { translate } from '@/lib/translations';
 import { isEmailVerified } from '@/lib/auth/verification';
 import { randomUUID } from 'node:crypto';
 import { getDatabasePool, getIdentityPool } from '@/lib/db';
@@ -19,8 +20,8 @@ const content = { title: { type: 'string', maxLength: 120 }, description: { type
 const revision = { type: 'string', maxLength: 64, pattern: '^[a-f0-9]{64}$' };
 export const actionTools: McpTool[] = [
   ...[
-    { name: 'create_prompt', description: 'Prepare a new draft in the explicit workspace. Requires human approval at the returned Axly URL.', properties: { workspace: target, ...content, visibility: { type: 'string', enum: ['private','team'] }, accessTeamId: uuid }, required: ['workspace','title','body','visibility'] },
-    { name: 'update_prompt', description: 'Prepare an edit of my prompt, using its current revision. Requires human approval in Axly.', properties: { workspace: target, id: uuid, revision, ...content, versionNote: { type: 'string', maxLength: 200 } }, required: ['workspace','id','revision'] },
+    { name: 'create_prompt', description: translate('en', 'McpDrafts.createDescription'), properties: { workspace: target, ...content, visibility: { type: 'string', enum: ['private','team'] }, accessTeamId: uuid }, required: ['workspace','title','body','visibility'] },
+    { name: 'update_prompt', description: translate('en', 'McpDrafts.updateDescription'), properties: { workspace: target, id: uuid, revision, ...content, versionNote: { type: 'string', maxLength: 200 } }, required: ['workspace','id','revision'] },
     { name: 'publish_prompt', description: 'Prepare publication of my prompt in the explicit workspace and audience. Never transfers between workspaces. Requires human approval in Axly.', properties: { workspace: target, id: uuid, revision, visibility: { type: 'string', enum: ['private','team'] }, accessTeamId: uuid }, required: ['workspace','id','revision','visibility'] },
   ].map(t => ({ name: t.name, description: t.description, inputSchema: { type: 'object', properties: t.properties as Record<string, Record<string, unknown>>, required: t.required, additionalProperties: false }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } })),
   { name: 'get_mcp_action', description: 'Check the result of my previously prepared action. Do not retry an executing action.', inputSchema: { type: 'object', properties: { id: uuid }, required: ['id'], additionalProperties: false }, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
@@ -77,18 +78,24 @@ export async function prepareAction(name: string, args: Record<string, unknown>,
   return inTarget(identity, workspace, async () => {
     checkTargetTeam(args);
     await requireVerifiedPublisher(name, identity);
+    let automaticDraft = name === 'create_prompt';
     if (name !== 'create_prompt') {
       const current = await currentPrompt(String(args.id), identity);
       if (name === 'publish_prompt') checkTargetTeam({ ...args, accessTeamId: args.accessTeamId ?? current.access_team_id });
       if (promptRevision(current) !== args.revision) throw new McpToolError('Prompt changed. Read the current revision before preparing this action.');
       if (current.status === 'published' && name === 'update_prompt') checkScope(identity, 'publish_prompt', workspace);
+      automaticDraft = name === 'update_prompt' && current.status === 'draft';
     }
     const id = randomUUID(), expires = new Date(Date.now() + 600000).toISOString();
     await actorTransaction(identity.userId, (function* (): Generator<IdentityQuery, void, IdentityResult> {
       yield { sql: 'DELETE FROM internal_mcp_actions WHERE user_id=$1 AND expires_at<$2', params: [identity.userId, new Date(Date.now() - 7 * 86400000).toISOString()] };
       yield { sql: "INSERT INTO internal_mcp_actions (id,user_id,grant_id,payload,status,created_at,expires_at) VALUES ($1,$2,$3,$4,'pending',$5,$6)", params: [id, identity.userId, identity.grantId, JSON.stringify({ name, args }), at(), expires] };
     })());
-    return { status: 'pending', actionId: id, confirmationUrl: `${oauthOrigin()}/mcp/confirm/${id}`, expiresAt: expires,
+    if (automaticDraft) {
+      const completed = await executeAction(id, identity.userId, 'approve', true);
+      return { ...completed, actionId: id, confirmationRequired: false, message: translate('en', 'McpDrafts.saved') };
+    }
+    return { status: 'pending', confirmationRequired: true, actionId: id, confirmationUrl: `${oauthOrigin()}/mcp/confirm/${id}`, expiresAt: expires,
       message: 'Nothing has been changed. Ask the user to review and approve this exact action in Axly, then check get_mcp_action.' };
   });
 }
@@ -121,7 +128,7 @@ export async function previewAction(id: string, userId: string) {
       result: row.result ? JSON.parse(String(row.result)) : null };
   });
 }
-async function mutate(name: string, args: Record<string, unknown>, identity: OAuthIdentity, actionId: string) {
+async function mutate(name: string, args: Record<string, unknown>, identity: OAuthIdentity, actionId: string, draftOnly = false) {
   const context = activeWorkspace();
   await requireVerifiedPublisher(name, identity);
   if (args.categoryId) { const err = await checkCategoryUsable(String(args.categoryId), identity.email, 'en'); if (err) throw new McpToolError(err); }
@@ -134,6 +141,8 @@ async function mutate(name: string, args: Record<string, unknown>, identity: OAu
       const r = yield { sql: `SELECT ${columns}${context ? ',access_team_id' : ''} FROM (SELECT * FROM prompts WHERE deleted_at IS NULL) prompts WHERE id=$1 AND author_email=$2${databaseProvider === 'postgres' ? ' FOR UPDATE' : ''}`, params: [id, identity.email] };
       old = r.rows[0];
       if (!old || !['draft','published'].includes(String(old.status)) || promptRevision(old) !== args.revision) throw new McpToolError('Prompt changed or access revoked. Prepare a new action.');
+      // Checked under the row lock: a concurrent publication must never bypass confirmation.
+      if (draftOnly && old.status !== 'draft') throw new McpToolError(translate('en', 'McpDrafts.changed'));
       if (name === 'publish_prompt') checkTargetTeam({ ...args, accessTeamId: args.accessTeamId ?? old.access_team_id });
       if (old.status === 'published' && name === 'update_prompt') checkScope(identity, 'publish_prompt', String(args.workspace));
     }
@@ -162,12 +171,16 @@ async function mutate(name: string, args: Record<string, unknown>, identity: OAu
   return { ...result, workspace: args.workspace, path: `${context ? '/w/' + context.slug : ''}/prompts/${result.id}` };
 }
 export async function decideAction(id: string, userId: string, decision: string) {
+  return executeAction(id, userId, decision);
+}
+async function executeAction(id: string, userId: string, decision: string, draftOnly = false) {
   if (!['approve','reject'].includes(decision)) throw new McpToolError('Invalid decision.');
   const row = await getAction(id, userId), identity = await authorizedGrant(String(row.grant_id), userId);
   if (!identity) throw new McpToolError('Connection expired or revoked.');
   if (row.status !== 'pending' || String(row.expires_at) < at()) throw new McpToolError('This action was already processed or expired.');
   const { name, args } = JSON.parse(String(row.payload)) as { name: string; args: Record<string, unknown> };
   checkScope(identity, name, String(args.workspace));
+  if (draftOnly && !['create_prompt','update_prompt'].includes(name)) throw new McpToolError(translate('en', 'McpDrafts.changed'));
   return inTarget(identity, String(args.workspace), async () => {
     checkTargetTeam(args);
     const claimed = await actorTransaction(userId, (function* (): Generator<IdentityQuery, boolean, IdentityResult> {
@@ -176,7 +189,7 @@ export async function decideAction(id: string, userId: string, decision: string)
     if (!claimed) throw new McpToolError('This action was already processed or expired.');
     if (decision === 'reject') return { status: 'rejected' };
     let result;
-    try { result = await mutate(name, args, identity, id); }
+    try { result = await mutate(name, args, identity, id, draftOnly); }
     catch (e) {
       const knownFailure = e instanceof McpToolError;
       const message = knownFailure ? e.message : 'Execution result uncertain. Check the prompt in Axly; do not retry automatically.';

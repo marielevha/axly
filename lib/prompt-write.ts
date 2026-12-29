@@ -53,12 +53,20 @@ export async function updatePromptAtomically(input: { id: string; revision: stri
 }
 
 export async function createPromptAtomically(values: Record<string, unknown>, authorEmail: string) {
-  return transaction((function* (): Generator<IdentityQuery, { id: string }, IdentityResult> {
-    const data = fields(values);
-    const row = (yield { sql: `INSERT INTO prompts (${data.map(field => `"${field.column}"`).join(',')}) VALUES (${data.map((_, i) => `$${i + 1}`).join(',')}) RETURNING id`, params: data.map(field => field.value) }).rows[0];
-    const id = String(row.id);
-    yield { sql: 'INSERT INTO prompt_versions (prompt_id,version_number,body,note,author_email) VALUES ($1,1,$2,$3,$4)', params: [id, values.body, 'Initial version', authorEmail] };
-    if (values.status === 'published') yield { sql: "INSERT INTO activities (type,actor_email,actor_name,prompt_id,prompt_title,detail) VALUES ('publish',$1,$2,$3,$4,'published a new prompt')", params: [authorEmail, values.authorName, id, values.title] };
-    return { id };
+  return (await createPromptsAtomically([values], authorEmail))[0];
+}
+
+export async function createPromptsAtomically(items: Record<string, unknown>[], authorEmail: string) {
+  return transaction((function* (): Generator<IdentityQuery, { id: string }[], IdentityResult> {
+    const result: { id: string }[] = [];
+    for (const values of items) {
+      const data = fields(values);
+      const row = (yield { sql: `INSERT INTO prompts (${data.map(field => `"${field.column}"`).join(',')}) VALUES (${data.map((_, i) => `$${i + 1}`).join(',')}) RETURNING id`, params: data.map(field => field.value) }).rows[0];
+      const id = String(row.id);
+      yield { sql: 'INSERT INTO prompt_versions (prompt_id,version_number,body,note,author_email) VALUES ($1,1,$2,$3,$4)', params: [id, values.body, 'Initial version', authorEmail] };
+      if (values.status === 'published') yield { sql: "INSERT INTO activities (type,actor_email,actor_name,prompt_id,prompt_title,detail) VALUES ('publish',$1,$2,$3,$4,'published a new prompt')", params: [authorEmail, values.authorName, id, values.title] };
+      result.push({ id });
+    }
+    return result;
   })());
 }

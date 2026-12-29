@@ -12,6 +12,7 @@ import { AxlyMascot } from "@/components/axly/AxlyMascot";
 import { cn } from "@/lib/utils";
 import { AccountSecurityPanel } from '@/components/axly/AccountSecurityPanel';
 import { ConnectedAssistants } from '@/components/axly/ConnectedAssistants';
+import { PromptImportPreferences } from './PromptImport';
 import { EmailPreferences } from '@/components/axly/EmailPreferences';
 import { ApiError, readApi } from '@/lib/api-request';
 import { validNickname } from '@/lib/nicknames';
@@ -107,6 +108,7 @@ export function SettingsView({
       {me?.authenticated && <AccountSecurityPanel />}
       {me?.authenticated && <ConnectedAssistants />}
       {me?.authenticated && <EmailPreferences />}
+      {me?.authenticated && <PromptImportPreferences />}
       {me?.role === 'Administrateur' && <Card className="p-5">
         <a href="/accounts" className="font-semibold text-brand underline focus-visible:outline">{t("SettingsView.manage.accounts.and.roles")}</a>
       </Card>}

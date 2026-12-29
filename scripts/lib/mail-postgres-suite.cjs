@@ -97,12 +97,12 @@ module.exports = async ({ base, pool, connectionString, configuration }) => {
     check((await pool.query('SELECT count(*)::int AS n FROM internal_mail_events WHERE id=$1',[eventId])).rows[0].n,1,'webhook deduplicated');
     check((await request('/api/mail/admin',{cookie:admin.cookie})).data.counts.delivered,1,'delivery confirmed by webhook');
     const forged=await fetch(base+'/api/mail/webhook',{method:'POST',headers:{'svix-id':eventId,'svix-timestamp':timestamp,'svix-signature':'v1,invalid'},body:raw});check(forged.status,400,'forged webhook blocked');
-    check((await request('/api/mail/preferences',{cookie:admin.cookie})).data,{community:false,teams:false},'optional notifications default off');
+    check((await request('/api/mail/preferences',{cookie:admin.cookie})).data,{community:true,teams:true},'optional notifications default on without saved choice');
     check((await request('/api/mail/preferences',{cookie:admin.cookie,method:'PATCH',body:{community:'yes',teams:false}})).status,400,'invalid preferences rejected');
     check((await request('/api/mail/preferences',{cookie:admin.cookie,method:'PATCH',body:{community:true,teams:true,padding:'x'.repeat(2000)}})).status,413,'oversized body rejected while reading');
     check((await request('/api/mail/preferences',{cookie:admin.cookie,method:'PATCH',headers:{origin:'https://evil.invalid'},body:{community:true,teams:true}})).status,403,'preferences CSRF blocked');
     check((await request('/api/mail/preferences',{cookie:admin.cookie,method:'PATCH',body:{community:true,teams:true}})).status,200,'user can opt in');
-    check((await request('/api/mail/preferences',{cookie:member.cookie})).data,{community:false,teams:false},'another user preferences untouched');
+    check((await request('/api/mail/preferences',{cookie:member.cookie})).data,{community:true,teams:true},'another user default preferences untouched');
     check(await sendMail({to:admin.email,subject:'Community badge',text:'Optional message',html:'<p>Optional message</p>',kind:'notification',lang:'en'}),true,'optional notification submitted');
     await processMailQueue(10,fetcher);
     const notification=sent.find(m=>m.payload.subject==='Community badge');

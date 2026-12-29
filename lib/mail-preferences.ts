@@ -6,7 +6,8 @@ export type MailChannel = 'community' | 'teams';
 export async function mailPreferences(userId: string) {
   await ensureMailSchema();
   const r = await getIdentityPool().query('SELECT community,teams FROM internal_mail_preferences WHERE user_id=$1', [userId]);
-  return { community: Boolean(r.rows[0]?.community), teams: Boolean(r.rows[0]?.teams) };
+  const row = r.rows[0];
+  return row ? { community: Boolean(row.community), teams: Boolean(row.teams) } : { community: true, teams: true };
 }
 export async function updateMailPreferences(userId: string, community: boolean, teams: boolean) {
   await ensureMailSchema();
@@ -23,7 +24,7 @@ export async function unsubscribeMail(value: unknown) {
   await ensureMailSchema();
   const r = await getIdentityPool().query('SELECT user_id,channel FROM internal_mail_unsubscribe WHERE token_hash=$1 AND expires_at>$2', [tokenHash(value), new Date().toISOString()]);
   if (!r.rows[0]) return false;
-  await getIdentityPool().query(`INSERT INTO internal_mail_preferences (user_id,community,teams,updated_at) VALUES ($1,0,0,$3)
+  await getIdentityPool().query(`INSERT INTO internal_mail_preferences (user_id,community,teams,updated_at) VALUES ($1,CASE WHEN $2='community' THEN 0 ELSE 1 END,CASE WHEN $2='teams' THEN 0 ELSE 1 END,$3)
     ON CONFLICT(user_id) DO UPDATE SET community=CASE WHEN $2='community' THEN 0 ELSE internal_mail_preferences.community END,
     teams=CASE WHEN $2='teams' THEN 0 ELSE internal_mail_preferences.teams END,updated_at=excluded.updated_at`, [r.rows[0].user_id, r.rows[0].channel, new Date().toISOString()]);
   return true;

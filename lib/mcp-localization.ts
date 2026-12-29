@@ -14,6 +14,8 @@ export function mcpLanguage(req: Request): McpLanguage {
   return languages[0]?.language === 'fr' ? 'fr' : DEFAULT_LANG;
 }
 const messages: Record<string, string> = {
+  [translate('en', 'McpDrafts.saved')]: translate('fr', 'McpDrafts.saved'),
+  [translate('en', 'McpDrafts.changed')]: translate('fr', 'McpDrafts.changed'),
   'Origin refused.': translate('fr', "lib.mailhttp.origin.refused"),
   'Service unavailable.': translate('fr', "lib.mcplocalization.service.unavailable"),
   'Service temporarily unavailable.': translate('fr', "lib.mcplocalization.service.temporarily.unavailable"),
@@ -74,8 +76,8 @@ export const toolDescriptionsFr: Record<string, string> = {
   get_workspace_prompt: 'Lire un prompt Teams accessible et sa révision actuelle.',
   list_workspace_teams: 'Lister mes équipes autorisées dans cet espace de travail.',
   list_workspace_categories: 'Lister les catégories approuvées dans cet espace de travail.',
-  create_prompt: 'Préparer un brouillon dans l’espace indiqué. Sa création exige une confirmation humaine sur le lien Axly fourni.',
-  update_prompt: 'Préparer la modification d’un de mes prompts à partir de sa révision actuelle. Une confirmation humaine dans Axly est nécessaire.',
+  create_prompt: translate('fr', 'McpDrafts.createDescription'),
+  update_prompt: translate('fr', 'McpDrafts.updateDescription'),
   publish_prompt: 'Préparer la publication d’un de mes prompts dans l’espace et pour l’audience indiqués. Aucun transfert entre espaces. Une confirmation humaine dans Axly est nécessaire.',
   get_mcp_action: 'Consulter le résultat d’une action préparée. Ne pas relancer une action en cours d’exécution.',
 };

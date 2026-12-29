@@ -84,6 +84,15 @@
     "0020_paddle_billing": {
       "strategy": "restore",
       "reason": "Financial records must be preserved. Recover from verified pre-deployment archive under deployment recovery protocol."
+    },
+    "0024_mail_preferences_enabled_defaults": {
+      "strategy": "down",
+      "lossless": true,
+      "sha256": "86b471c2d0dd64d4802f51a874eade90418f1c8b0f3e2c490d53d3063979ac36"
+    },
+    "0025_prompt_import_preferences": {
+      "strategy": "restore",
+      "reason": "Restore the verified baseline to preserve personal import preferences."
     }
   }
 }

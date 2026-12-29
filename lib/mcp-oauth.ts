@@ -1,3 +1,4 @@
+import { translate } from '@/lib/translations';
 import { randomBytes, createHash } from 'node:crypto';
 import { getIdentityPool } from '@/lib/db';
 import { ensureInternalAuth, tokenHash } from '@/lib/auth/internal';
@@ -11,10 +12,10 @@ export const oauthScopes = {
   'favorites:read': 'Lire mes favoris',
   'collections:read': 'Lire mes collections et leurs contenus accessibles',
   'private:read': 'Inclure mes prompts privés et brouillons (autorisation supplémentaire)',
-  'prompts:write': 'Créer et modifier mes prompts Community, après confirmation dans Axly',
+  'prompts:write': translate('fr', 'McpDrafts.communityScope'),
   'prompts:publish': 'Publier mes prompts Community, après confirmation dans Axly',
   'teams:read': 'Lire les espaces Teams sélectionnés',
-  'teams:write': 'Créer et modifier mes prompts Teams, après confirmation dans Axly',
+  'teams:write': translate('fr', 'McpDrafts.teamsScope'),
   'teams:publish': 'Publier mes prompts Teams, après confirmation dans Axly',
 } as const;
 export const availableOAuthScopes = () => Object.keys(oauthScopes).filter(s => !communityOnlyEnabled() || !s.startsWith('teams:'));
