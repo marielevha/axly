@@ -6,6 +6,7 @@ import { translate } from "@/lib/translations";
 
 
 import Link from 'next/link';
+import { PublicLink } from '@/components/axly/PublicLink';
 import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, LockKeyhole, Sparkles } from 'lucide-react';
 import { AxlyLogo } from '@/components/axly/AxlyMascot';
@@ -160,7 +161,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   return <main className={`${styles.page}${register ? ` ${styles.registration}` : ''}`}>
     <section className={styles.formPanel} aria-labelledby="auth-title">
       <div className={styles.formInner}>
-        <Link href="/login" className={styles.brand} aria-label={translate(lang, "components.auth.AuthPage.axly.sign.in")}><AxlyLogo compact /><span>Axly<span className={styles.brandPeriod}>.</span></span></Link>
+        <PublicLink href="/" className={styles.brand} aria-label={translate(lang, "AxlyApp.axly.home")}><AxlyLogo compact /><span>Axly<span className={styles.brandPeriod}>.</span></span></PublicLink>
         <div className={styles.formContent}>
           <span className={styles.eyebrow}>{register ? translate(lang, "components.auth.AuthPage.your.next.great.idea.starts.here") : translate(lang, "components.auth.AuthPage.your.space.your.ideas.your.team")}</span>
           <h1 id="auth-title">{verification ? translate(lang, "components.auth.AuthPage.check.your.email.inbox") : register ? translate(lang, "components.auth.AuthPage.let.s.get.to.know.each.other") : translate(lang, "components.auth.AuthPage.welcome.back")}</h1>

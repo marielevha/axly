@@ -17,6 +17,7 @@
   --axly-muted: #5C7080;
   --axly-border: #EDDFC5;
   --axly-brand: #EB6739;
+  --axly-brand-rgb: 235 103 57;
   --axly-brand-strong: #C24B22;
   --axly-btn-shadow: #D4552E;
   --axly-hero-a: rgba(235, 103, 57, 0.16);
@@ -39,6 +40,30 @@ html.dark {
   --axly-hero-a: rgba(235, 103, 57, 0.14);
   --axly-hero-b: rgba(254, 215, 170, 0.10);
   --axly-hero-c: rgba(56, 189, 248, 0.08);
+}
+
+/* Each professional space owns its accent; Community inherits only :root. */
+.workspace-theme {
+  --axly-brand: var(--workspace-readable-light);
+  --axly-brand-strong: var(--workspace-readable-light);
+  --axly-brand-rgb: var(--workspace-rgb-light);
+}
+html.dark .workspace-theme {
+  --axly-brand: var(--workspace-readable-dark);
+  --axly-brand-strong: var(--workspace-readable-dark);
+  --axly-brand-rgb: var(--workspace-rgb-dark);
+}
+.workspace-theme .bg-brand {
+  background-color: var(--workspace-accent);
+}
+.workspace-theme .bg-brand.text-white {
+  color: var(--workspace-on-accent);
+}
+.workspace-theme input[type="checkbox"], .workspace-theme input[type="radio"] {
+  accent-color: var(--workspace-accent);
+}
+.workspace-theme :focus-visible {
+  outline-color: var(--axly-brand);
 }
 
 body { margin: 0; min-height: 100vh; background: var(--axly-bg); }

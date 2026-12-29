@@ -1,0 +1,43 @@
+const assert=require('node:assert/strict'),path=require('node:path');
+Object.assign(process.env,{DB_PROVIDER:'sqlite',SQLITE_PATH:':memory:',AXLY_MAIL_ENABLED:'false',AXLY_MAIL_PROVIDER:'disabled',NEXT_PUBLIC_APP_URL:'https://axly.test'});
+const {load,root}=require('./lib/load-typescript.cjs'),source=file=>load(path.join(root,file));
+const {workspaceSlugFromName,workspaceSlugIssue,duplicateWorkspaceNames,workspaceNameKey}=source('lib/workspace-slugs.ts');
+assert.equal(workspaceSlugFromName('  Mon Entreprise Étoilée  '),'mon-entreprise-etoilee');
+assert.equal(workspaceSlugFromName('Cœur & Créativité'),'coeur-creativite');
+for(const name of ['a','admin','community','🦎','x'.repeat(100)+' ----'])assert.equal(workspaceSlugIssue(workspaceSlugFromName(name)),null);
+assert.equal(workspaceSlugFromName(''), '');
+for(const invalid of ['a','ab/../cd','UPPER',' hello','x'.repeat(64)])assert.equal(workspaceSlugIssue(invalid),'invalid');
+assert.equal(workspaceSlugIssue('admin'),'reserved');
+assert(duplicateWorkspaceNames([{name:'ACME'},{name:'  Acme  '},{name:'Other'}]).has(workspaceNameKey('acme')));
+const pool=source('lib/db.ts').getIdentityPool(),auth=source('lib/auth/internal.ts');
+const {createWorkspace}=source('lib/workspaces.ts'),{workspaceSlugAvailability,isWorkspaceSlugConflict}=source('lib/workspace-slug-availability.ts');
+const {GET}=source('app/api/workspaces/availability/route.ts');
+(async()=>{try{
+ await auth.createUser('slug-owner@example.invalid','Slug owner','FixturePassword123!');
+ const owner=(await pool.query("SELECT id FROM internal_users WHERE email='slug-owner@example.invalid'")).rows[0];
+ const user={id:owner.id,email:'slug-owner@example.invalid'},cookie='app_session='+await auth.issueSession(owner.id);
+ const request=(slug,signedIn=true)=>new Request('https://axly.test/api/workspaces/availability?slug='+encodeURIComponent(slug),{headers:{cookie:signedIn?cookie:''}});
+ assert.equal((await GET(request('acme',false))).status,401);
+ const first=await createWorkspace(user,{name:'Acme',slug:'acme',plan:'starter'});
+ const duplicateName=await createWorkspace(user,{name:'Acme',slug:'acme-2',plan:'starter'});
+ assert.notEqual(first.id,duplicateName.id);
+ const response=await GET(request('acme'));assert.equal(response.status,200);assert(response.headers.get('cache-control').includes('no-store'));
+ const taken=await response.json();assert.equal(taken.available,false);assert.equal(taken.reason,'taken');assert.deepEqual(taken.suggestions,['acme-3','acme-4','acme-5']);
+ assert.deepEqual(Object.keys(taken).sort(),['available','reason','slug','suggestions']);
+ for(const suggestion of taken.suggestions)assert((await workspaceSlugAvailability(suggestion)).available);
+ assert.equal((await workspaceSlugAvailability('admin')).reason,'reserved');
+ assert.equal((await workspaceSlugAvailability('bad/slug')).reason,'invalid');
+ const long='a'.repeat(63);await createWorkspace(user,{name:'Long address',slug:long,plan:'starter'});
+ for(const suggestion of (await workspaceSlugAvailability(long)).suggestions){assert(suggestion.length<=63);assert.equal(workspaceSlugIssue(suggestion),null);}
+ // Force fallback after all short numbered alternatives are occupied.
+ for(let i=0;i<32;i++)await pool.query("INSERT INTO organizations(id,name,slug,status,created_at) VALUES ($1,'Private company',$2,'active',$3)",['crowded-'+i,i?'crowded-'+(i+1):'crowded',new Date().toISOString()]);
+ const crowded=await workspaceSlugAvailability('crowded');assert.equal(crowded.suggestions.length,3);assert(crowded.suggestions.every(s=>/^crowded-\d{4,6}$/.test(s)));
+ const concurrent=await Promise.allSettled([createWorkspace(user,{name:'Race',slug:'same-address',plan:'starter'}),createWorkspace(user,{name:'Race',slug:'same-address',plan:'starter'})]);
+ assert.equal(concurrent.filter(r=>r.status==='fulfilled').length,1);assert(isWorkspaceSlugConflict(concurrent.find(r=>r.status==='rejected').reason));
+ assert.equal((await pool.query("SELECT id FROM organizations WHERE slug='same-address'")).rows.length,1);
+ assert(!isWorkspaceSlugConflict({code:'23505',constraint:'unrelated_unique_key'}));
+ const {POST}=source('app/api/workspaces/route.ts');
+ const collision=await POST(new Request('https://axly.test/api/workspaces',{method:'POST',headers:{cookie,origin:'https://axly.test','content-type':'application/json','accept-language':'fr'},body:JSON.stringify({name:'Acme',slug:'acme',plan:'starter'})}));
+ assert.equal(collision.status,409);assert.equal((await collision.json()).code,'workspace_slug_taken');
+ console.log('PASS workspace addresses: generation, reserved/invalid names, auth, metadata privacy, available alternatives, length bounds, crowded fallback, duplicate display names and concurrent creation uniqueness');
+}finally{await pool.end();}})().catch(error=>{console.error(error);process.exitCode=1;});

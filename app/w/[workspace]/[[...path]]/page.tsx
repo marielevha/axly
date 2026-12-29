@@ -7,7 +7,6 @@ export const dynamic = 'force-dynamic';
 export default async function WorkspacePage({ params }: { params: Promise<{ workspace: string; path?: string[] }> }) {
   const { workspace, path = [] } = await params;
   if (!isWorkspaceAppPath(path)) notFound();
-  try { const user = await identity(new Request('http://localhost', { headers: await headers() })); await workspaceFor(workspace, user.id); }
+  try { const user = await identity(new Request('http://localhost', { headers: await headers() })); const initialWorkspace = await workspaceFor(workspace,user.id); return <AxlyApp initialWorkspace={initialWorkspace} />; }
   catch { notFound(); }
-  return <AxlyApp />;
 }

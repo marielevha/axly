@@ -16,7 +16,7 @@ module.exports = {
         ink: 'var(--axly-text)',
         subtle: 'var(--axly-muted)',
         line: 'var(--axly-border)',
-        brand: 'var(--axly-brand)',
+        brand: 'rgb(var(--axly-brand-rgb) / <alpha-value>)',
         brandink: 'var(--axly-brand-strong)',
         peach: '#FED7AA',
         night: '#012D48',

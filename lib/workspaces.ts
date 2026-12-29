@@ -14,6 +14,7 @@ import { creemSelected } from '@/lib/billing-provider';
 import { creemConfiguration } from '@/lib/creem-config';
 import { notifyWorkspaceCreated } from '@/lib/workspace-created-mail';
 import { DEFAULT_LANG, type Lang } from '@/lib/language';
+import { workspaceSlugIssue } from '@/lib/workspace-slugs';
 
 export class WorkspaceError extends Error { constructor(message: string, readonly status = 400) { super(message); } }
 export { validPlan } from '@/lib/workspace-plans';
@@ -88,7 +89,7 @@ export function requireWorkspaceAdmin(workspace: WorkspaceSummary): void { if (!
 export async function createWorkspace(user: { id: string; email: string }, input: { name: string; slug: string; plan: PlanKey; logo?: string | null; accent?: string }, lang: Lang = DEFAULT_LANG): Promise<WorkspaceSummary> {
   await ensureWorkspaces();
   if (input.name.trim().length < 2 || input.name.trim().length > 80) throw new WorkspaceError('Nom de workspace : 2 à 80 caractères.');
-  if (!/^[a-z0-9][a-z0-9-]{1,62}$/.test(input.slug) || ['community', 'admin', 'api', 'new', 'create'].includes(input.slug)) throw new WorkspaceError('Adresse du workspace invalide ou réservée.');
+  if (workspaceSlugIssue(input.slug)) throw new WorkspaceError('Adresse du workspace invalide ou réservée.');
   if (!validPlan(input.plan)) throw new WorkspaceError('Offre invalide.');
   if (input.accent && !/^#[0-9a-f]{6}$/i.test(input.accent)) throw new WorkspaceError('Couleur invalide.');
   if (input.logo && (!/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(input.logo) || input.logo.length > 280000)) throw new WorkspaceError('Logo PNG, JPEG ou WebP, 200 Ko maximum.');

@@ -6,6 +6,7 @@ import { SESSION_COOKIE } from '@/lib/auth/session';
 import { logger, requestFields } from '@/lib/logger';
 import {mcpLanguage} from '@/lib/mcp-localization';
 import {localizedPublicPath} from '@/lib/public-routes';
+import {authErrorResponse} from '@/lib/auth/error-response';
 async function logout(req: Request) {
   await ensureInternalAuth();
   const token = (req.headers.get('cookie') ?? '').match(/(?:^|;\s*)app_session=([^;]+)/)?.[1];
@@ -16,11 +17,11 @@ async function logout(req: Request) {
   return response;
 }
 export async function GET(req: Request) {
-  if (req.headers.get('sec-fetch-site') === 'cross-site') return NextResponse.json({ error: 'Origine refusée.' }, { status: 403 });
+  if (req.headers.get('sec-fetch-site') === 'cross-site') return authErrorResponse(req, 'auth.errors.origin', 403);
   return logout(req);
 }
 export async function POST(req: Request) {
-  if (!isSameOrigin(req)) return NextResponse.json({ error: 'Origine refusée.' }, { status: 403 });
+  if (!isSameOrigin(req)) return authErrorResponse(req, 'auth.errors.origin', 403);
   return logout(req);
 }
 

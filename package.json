@@ -3,6 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
+    "test:auth-i18n": "node scripts/check-auth-error-i18n.cjs",
+    "test:workspace-theme": "node scripts/check-workspace-theme.cjs",
+    "test:workspace-slugs": "node scripts/check-workspace-slugs.cjs",
     "test:pagination": "node scripts/check-list-pagination.cjs",
     "test:explore-pagination": "node scripts/check-explore-pagination.cjs",
     "test:analytics": "node scripts/check-analytics.cjs",

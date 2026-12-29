@@ -1,6 +1,7 @@
 "use client";
 import { translate } from "@/lib/translations";
 
+import { workspaceThemeStyle } from '@/lib/workspace-theme';
 import { AdaptiveNavigation } from "@/components/axly/AdaptiveNavigation";
 import { AppFooter } from '@/components/axly/AppFooter';
 import { ProductIntro } from '@/components/axly/ProductIntro';
@@ -160,15 +161,15 @@ const NAV: { key: ViewKey; fr: string; en: string; icon: React.ElementType }[] =
   { key: "community", fr: translate('fr', "AxlyApp.the.club"), en: translate('en', "AxlyApp.the.club"), icon: Users },
 ];
 
-export function AxlyApp({ pageContent, homeIntro, initialPublic }: { pageContent?: ReactNode; homeIntro?: ReactNode; initialPublic?: PublicPageData } = {}) {
+export function AxlyApp({ pageContent, homeIntro, initialPublic, initialWorkspace }: { pageContent?: ReactNode; homeIntro?: ReactNode; initialPublic?: PublicPageData; initialWorkspace?: WorkspaceSummary } = {}) {
   return (
     <>
-      <HomeInner pageContent={pageContent} homeIntro={homeIntro} initialPublic={initialPublic} />
+      <HomeInner pageContent={pageContent} homeIntro={homeIntro} initialPublic={initialPublic} initialWorkspace={initialWorkspace} />
     </>
   );
 }
 
-function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: ReactNode; homeIntro?: ReactNode; initialPublic?: PublicPageData }) {
+function HomeInner({ pageContent, homeIntro, initialPublic, initialWorkspace }: { pageContent?: ReactNode; homeIntro?: ReactNode; initialPublic?: PublicPageData; initialWorkspace?: WorkspaceSummary }) {
   useNavigationGuard();
   const pathname = usePathname();
   const router = useRouter();
@@ -193,7 +194,7 @@ function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: Re
   const [top3Celebration, setTop3Celebration] = useState(false);
   // true once the address bar has been read, so a refresh keeps the current page
   const [routed, setRouted] = useState(Boolean(initialPublic));
-  const [workspaceSlug, setWorkspaceSlug] = useState<string | null>(null);
+  const [workspaceSlug, setWorkspaceSlug] = useState<string | null>(initialWorkspace?.slug ?? null);
   useEffect(() => setWorkspaceSlug(currentWorkspaceSlug()), []);
   const firstSync = useRef(true);
 
@@ -287,7 +288,12 @@ function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: Re
     }
   }, [routed, meApi.loading, meApi.error, signedIn, openPromptId, view]);
   const membershipsApi = useApi<{ workspaces: WorkspaceSummary[] }>(signedIn && !communityOnly ? '/api/workspaces' : null);
-  const workspace = membershipsApi.data?.workspaces.find(w => w.slug === workspaceSlug);
+  const workspace = membershipsApi.data ? membershipsApi.data.workspaces.find(w => w.slug === workspaceSlug) : initialWorkspace?.slug === workspaceSlug ? initialWorkspace : undefined;
+  useEffect(() => {
+    const refresh = (event: Event) => { if ((event as CustomEvent<{slug:string}>).detail?.slug === workspaceSlug) void membershipsApi.refresh(); };
+    window.addEventListener('axly:workspace-updated',refresh);
+    return () => window.removeEventListener('axly:workspace-updated',refresh);
+  }, [workspaceSlug,membershipsApi.refresh]);
   const isWorkspace = Boolean(workspaceSlug);
   const dashboardIntro = !isWorkspace ? (homeIntro ?? <ProductIntro />) : undefined;
   const meEmail = me?.email ?? null;
@@ -478,7 +484,7 @@ function HomeInner({ pageContent, homeIntro, initialPublic }: { pageContent?: Re
   }, [pendingBadgeId, badgeById]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-page font-body text-ink">
+    <div className={cn("flex min-h-screen flex-col bg-page font-body text-ink", workspace && "workspace-theme")} style={workspace ? workspaceThemeStyle(workspace.accent) : undefined} data-workspace-theme={workspace?.slug}>
       {/* ---------------- FLOATING HEADER ---------------- */}
       <header className="sticky top-0 z-30 border-b border-line bg-panel/95 backdrop-blur-sm">
         <div className="mx-auto flex h-14 max-w-[1280px] 2xl:max-w-[1600px] items-center gap-2 px-3 md:px-6 [&>*:not(.flex-1)]:shrink-0">
