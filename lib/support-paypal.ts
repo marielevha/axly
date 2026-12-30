@@ -1,14 +1,15 @@
+import { translate } from '@/lib/translations';
 import { SupportError, type SupportPaymentAdapter } from '@/lib/support-payment';
 import { parseSupportAmount } from '@/lib/support-types';
 function baseUrl() { return process.env.SUPPORT_PAYPAL_MODE === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com'; }
 async function paypal(path: string, body?: Record<string, unknown>, idempotency?: string): Promise<Record<string, any>> {
   const client = process.env.SUPPORT_PAYPAL_CLIENT_ID, secret = process.env.SUPPORT_PAYPAL_CLIENT_SECRET;
-  if (!client || !secret) throw new SupportError('Le paiement PayPal n’est pas encore configuré.', 503);
+  if (!client || !secret) throw new SupportError(translate('fr', 'server.messages.paypal.payments.are.not.configured.yet'), 503, "server.messages.paypal.payments.are.not.configured.yet");
   const auth = await fetch(`${baseUrl()}/v1/oauth2/token`, { method: 'POST', headers: { Authorization: `Basic ${Buffer.from(`${client}:${secret}`).toString('base64')}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=client_credentials', signal: AbortSignal.timeout(15000), cache: 'no-store' });
-  if (!auth.ok) throw new SupportError('Connexion au prestataire impossible.', 502);
+  if (!auth.ok) throw new SupportError(translate('fr', 'server.messages.unable.to.connect.to.the.payment.provider'), 502, "server.messages.unable.to.connect.to.the.payment.provider");
   const token = (await auth.json()).access_token;
   const response = await fetch(`${baseUrl()}${path}`, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Prefer: 'return=representation', ...(idempotency ? { 'PayPal-Request-Id': idempotency } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15000), cache: 'no-store' });
-  if (!response.ok) throw new SupportError('Le prestataire ne peut pas traiter cette demande.', 502);
+  if (!response.ok) throw new SupportError(translate('fr', 'server.messages.the.payment.provider.cannot.process.this.request'), 502, "server.messages.the.payment.provider.cannot.process.this.request");
   return response.json();
 }
 export const paypalSupportAdapter: SupportPaymentAdapter = {
@@ -23,27 +24,27 @@ export const paypalSupportAdapter: SupportPaymentAdapter = {
     return issues;
   },
   async checkout(input) {
-    if (this.configurationIssues().length) throw new SupportError('Le petit café est encore en préparation.', 503);
-    if (!['EUR', 'USD', 'GBP', 'CAD', 'CHF'].includes(input.currency)) throw new SupportError('Cette devise n’est pas disponible pour cet adaptateur.');
+    if (this.configurationIssues().length) throw new SupportError(translate('fr', 'server.messages.support.payments.are.not.ready.yet'), 503, "server.messages.support.payments.are.not.ready.yet");
+    if (!['EUR', 'USD', 'GBP', 'CAD', 'CHF'].includes(input.currency)) throw new SupportError(translate('fr', 'server.messages.this.currency.is.not.available.for.this.payment.adapter'), 400, "server.messages.this.currency.is.not.available.for.this.payment.adapter");
     const success = new URL('/support/thanks', process.env.NEXT_PUBLIC_APP_URL!); success.searchParams.set('ref', input.receiptToken); success.searchParams.set('provider', 'paypal');
     const cancel = new URL(success); cancel.searchParams.set('canceled', '1');
     if (input.existingSessionId) {
       const existing = await paypal(`/v2/checkout/orders/${encodeURIComponent(input.existingSessionId)}`);
-      if (existing.purchase_units?.[0]?.custom_id !== input.id) throw new SupportError('Session incohérente.', 409);
+      if (existing.purchase_units?.[0]?.custom_id !== input.id) throw new SupportError(translate('fr', 'server.messages.inconsistent.session'), 409, "server.messages.inconsistent.session");
       const url = existing.links?.find((link: Record<string, string>) => ['approve', 'payer-action'].includes(link.rel))?.href;
       if (typeof url === 'string' && /^https:\/\/(www\.)?(sandbox\.)?paypal\.com\//.test(url)) return { id: input.existingSessionId, url };
       return { id: input.existingSessionId, url: success.toString() };
     }
-    const order = await paypal('/v2/checkout/orders', { intent: 'CAPTURE', purchase_units: [{ reference_id: input.id, custom_id: input.id, description: 'Soutien ponctuel à Axly — sans abonnement ni avantage', amount: { currency_code: input.currency, value: (input.amount / 100).toFixed(2) } }], payment_source: { paypal: { experience_context: { brand_name: 'Axly', shipping_preference: 'NO_SHIPPING', user_action: 'PAY_NOW', return_url: success.toString(), cancel_url: cancel.toString() } } } }, input.id);
+    const order = await paypal('/v2/checkout/orders', { intent: 'CAPTURE', purchase_units: [{ reference_id: input.id, custom_id: input.id, description: translate('en', 'support.paymentDescription'), amount: { currency_code: input.currency, value: (input.amount / 100).toFixed(2) } }], payment_source: { paypal: { experience_context: { brand_name: 'Axly', shipping_preference: 'NO_SHIPPING', user_action: 'PAY_NOW', return_url: success.toString(), cancel_url: cancel.toString() } } } }, input.id);
     const link = order.links?.find((value: Record<string, string>) => ['payer-action', 'approve'].includes(value.rel))?.href;
-    if (typeof order.id !== 'string' || typeof link !== 'string' || !/^https:\/\/(www\.)?(sandbox\.)?paypal\.com\//.test(link)) throw new SupportError('Session PayPal invalide.', 502);
+    if (typeof order.id !== 'string' || typeof link !== 'string' || !/^https:\/\/(www\.)?(sandbox\.)?paypal\.com\//.test(link)) throw new SupportError(translate('fr', 'server.messages.invalid.paypal.session'), 502, "server.messages.invalid.paypal.session");
     return { id: order.id, url: link };
   },
   async capture(id, contributionId) {
     const order = await paypal(`/v2/checkout/orders/${encodeURIComponent(id)}`);
-    if (order.intent !== 'CAPTURE' || order.purchase_units?.length !== 1 || order.purchase_units[0].custom_id !== contributionId) throw new SupportError('Paiement incohérent.', 409);
+    if (order.intent !== 'CAPTURE' || order.purchase_units?.length !== 1 || order.purchase_units[0].custom_id !== contributionId) throw new SupportError(translate('fr', 'server.messages.inconsistent.payment'), 409, "server.messages.inconsistent.payment");
     if (order.status === 'COMPLETED') return;
-    if (order.status !== 'APPROVED') throw new SupportError('Le paiement doit être approuvé chez PayPal.', 409);
+    if (order.status !== 'APPROVED') throw new SupportError(translate('fr', 'server.messages.the.payment.must.be.approved.in.paypal'), 409, "server.messages.the.payment.must.be.approved.in.paypal");
     await paypal(`/v2/checkout/orders/${encodeURIComponent(id)}/capture`, {}, `cap-${contributionId.replaceAll('-', '')}`);
     // Only a subsequently verified webhook writes to the confirmed ledger.
   },
@@ -63,22 +64,22 @@ export const paypalSupportAdapter: SupportPaymentAdapter = {
     let refund: { id: string; amount: number } | undefined;
     let refundCurrency: string | undefined;
     if (type === 'PAYMENT.CAPTURE.REFUNDED') {
-      if (typeof resource?.id !== 'string') throw new SupportError('Remboursement invalide.');
+      if (typeof resource?.id !== 'string') throw new SupportError(translate('fr', 'server.messages.invalid.refund'), 400, "server.messages.invalid.refund");
       const confirmed = await paypal(`/v2/payments/refunds/${encodeURIComponent(resource.id)}`);
       if (confirmed.status !== 'COMPLETED') return null;
       const up = confirmed.links?.find((value: Record<string, string>) => value.rel === 'up')?.href;
       captureId = typeof up === 'string' ? up.match(/\/v2\/payments\/captures\/([a-z0-9]+)$/i)?.[1] : undefined;
       const amount = parseSupportAmount(String(confirmed.amount?.value));
-      if (!amount) throw new SupportError('Montant de remboursement invalide.');
+      if (!amount) throw new SupportError(translate('fr', 'server.messages.invalid.refund.amount'), 400, "server.messages.invalid.refund.amount");
       refund = { id: confirmed.id, amount };
       refundCurrency = confirmed.amount?.currency_code;
     }
-    if (typeof captureId !== 'string' || !/^[a-z0-9]+$/i.test(captureId)) throw new SupportError('Capture invalide.');
+    if (typeof captureId !== 'string' || !/^[a-z0-9]+$/i.test(captureId)) throw new SupportError(translate('fr', 'server.messages.invalid.capture'), 400, "server.messages.invalid.capture");
     const capture = await paypal(`/v2/payments/captures/${encodeURIComponent(captureId)}`);
-    if (refund && refundCurrency !== capture.amount?.currency_code) throw new SupportError('Devise de remboursement incohérente.', 409);
+    if (refund && refundCurrency !== capture.amount?.currency_code) throw new SupportError(translate('fr', 'server.messages.inconsistent.refund.currency'), 409, "server.messages.inconsistent.refund.currency");
     if (typeof capture.custom_id !== 'string') return null;
     const amount = parseSupportAmount(String(capture.amount?.value));
-    if (!amount) throw new SupportError('Montant de paiement invalide.');
+    if (!amount) throw new SupportError(translate('fr', 'server.messages.invalid.payment.amount'), 400, "server.messages.invalid.payment.amount");
     const paid = ['COMPLETED', 'PARTIALLY_REFUNDED', 'REFUNDED'].includes(capture.status);
     return { contributionId: capture.custom_id, transactionId: capture.id, sessionId: capture.supplementary_data?.related_ids?.order_id ?? null, amount, currency: String(capture.amount.currency_code), paid, status: type === 'PAYMENT.CAPTURE.REVERSED' ? 'disputed' : paid ? 'confirmed' : capture.status === 'DECLINED' || capture.status === 'DENIED' ? 'failed' : 'pending', refunded: capture.status === 'REFUNDED' ? amount : 0, receiptUrl: null, refund };
   },

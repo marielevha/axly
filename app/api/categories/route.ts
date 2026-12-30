@@ -1,23 +1,12 @@
+import { createCategoryProposal, CategoryProposalError } from '@/lib/category-proposals';
+import { translate } from '@/lib/translations';
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { categories } from "@/db/schema";
-import { and, eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { ensureSeeded } from "@/lib/seed";
-import { getCurrentUser, getRole, roleAtLeast, errText } from "@/lib/server-user";
+import { getCurrentUser, getRole, roleAtLeast, errText, getRequestLang } from "@/lib/server-user";
 
 export const dynamic = "force-dynamic";
-
-/** Max proposals a single member can have waiting at the same time. */
-const MAX_PENDING_PER_USER = 3;
-
-function slugify(name: string): string {
-  return name
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "") || "categorie";
-}
 
 /**
  * GET /api/categories
@@ -82,76 +71,14 @@ export async function POST(req: Request) {
   if (!user) return NextResponse.json({ error: errText(req, "ai.models.sign.in.required") }, { status: 401 });
   const isAdmin = roleAtLeast(await getRole(req), "Modérateur");
 
-  let body: { name?: string; description?: string };
+  let body: unknown;
+  try { body = await req.json(); } catch { return NextResponse.json({ error: errText(req, "ai.models.invalid.request") }, { status: 400 }); }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({ error: errText(req, "ai.models.invalid.request") }, { status: 400 });
   try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: errText(req, "ai.models.invalid.request") }, { status: 400 });
+    const category = await createCategoryProposal(body, user, isAdmin);
+    return NextResponse.json({ category: { ...category, promptCount: 0 } }, { status: 201 });
+  } catch (error) {
+    if (!(error instanceof CategoryProposalError)) throw error;
+    return NextResponse.json({ error: translate(getRequestLang(req), error.key, error.params) }, { status: error.status });
   }
-
-  const name = (body.name ?? "").trim().replace(/\s+/g, " ");
-  if (name.length < 2) {
-    return NextResponse.json({ error: errText(req, "ai.models.name.is.required.2.characters.minimum") }, { status: 400 });
-  }
-  if (name.length > 60) {
-    return NextResponse.json({ error: errText(req, "ai.models.name.is.too.long.60.characters.max") }, { status: 400 });
-  }
-  const slug = slugify(name);
-  const description = (body.description ?? "").trim().slice(0, 200);
-
-  const [existing] = await db
-    .select({ id: categories.id, status: categories.status, name: categories.name })
-    .from(categories)
-    .where(eq(categories.slug, slug))
-    .limit(1);
-  if (existing) {
-    const msg =
-      existing.status === "pending"
-        ? errText(req, "categories.has.already.been.proposed.and.is.awaiting.validation", { name: existing.name })
-        : errText(req, "categories.the.category.already.exists.pick.it.from.the", { name: existing.name });
-    return NextResponse.json({ error: msg }, { status: 409 });
-  }
-
-  if (!isAdmin) {
-    const [mine] = await db
-      .select({ n: sql<number>`count(*)::int` })
-      .from(categories)
-      .where(and(eq(categories.status, "pending"), eq(categories.proposedByEmail, user.email)));
-    if ((mine?.n ?? 0) >= MAX_PENDING_PER_USER) {
-      return NextResponse.json(
-        {
-          error: errText(req, "categories.you.already.have.proposals.waiting.hang.on.while", { MAX_PENDING_PER_USER: MAX_PENDING_PER_USER }),
-        },
-        { status: 429 },
-      );
-    }
-  }
-
-  const [created] = await db
-    .insert(categories)
-    .values({
-      name,
-      slug,
-      description,
-      icon: "Sparkles",
-      status: isAdmin ? "approved" : "pending",
-      proposedByEmail: isAdmin ? null : user.email,
-      proposedByName: isAdmin ? null : user.name,
-    })
-    .returning();
-
-  return NextResponse.json(
-    {
-      category: {
-        id: created.id,
-        name: created.name,
-        slug: created.slug,
-        description: created.description,
-        icon: created.icon,
-        status: created.status,
-        promptCount: 0,
-      },
-    },
-    { status: 201 },
-  );
 }

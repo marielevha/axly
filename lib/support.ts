@@ -1,3 +1,5 @@
+import { mcpLanguage } from '@/lib/mcp-localization';
+import { translate } from '@/lib/translations';
 import { pageSizeFor } from './pagination-config';
 import { createHash, randomUUID } from 'node:crypto';
 import { isSameOrigin } from '@/lib/request-origin';
@@ -21,7 +23,7 @@ export async function supportPublic() {
   return { ...settings, available: settings.enabled && !supportAdapter(settings.provider).configurationIssues().length, messages };
 }
 export async function readSupportBody(req: Request, maximum: number): Promise<Buffer> {
-  if (Number(req.headers.get('content-length') ?? 0) > maximum) throw new SupportError('Requête trop volumineuse.', 413);
+  if (Number(req.headers.get('content-length') ?? 0) > maximum) throw new SupportError(translate('fr', 'lib.mailhttp.request.too.large'), 413, "lib.mailhttp.request.too.large");
   const reader = req.body?.getReader();
   if (!reader) return Buffer.alloc(0);
   const chunks: Uint8Array[] = []; let length = 0;
@@ -29,58 +31,59 @@ export async function readSupportBody(req: Request, maximum: number): Promise<Bu
     while (true) {
       const { done, value } = await reader.read(); if (done) break;
       length += value.byteLength;
-      if (length > maximum) { await reader.cancel(); throw new SupportError('Requête trop volumineuse.', 413); }
+      if (length > maximum) { await reader.cancel(); throw new SupportError(translate('fr', 'lib.mailhttp.request.too.large'), 413, "lib.mailhttp.request.too.large"); }
       chunks.push(value);
     }
     return Buffer.concat(chunks, length);
   } finally { reader.releaseLock(); }
 }
 export async function supportInput(req: Request): Promise<Record<string, unknown>> {
-  if (!isSameOrigin(req)) throw new SupportError('Origine refusée.', 403);
+  if (!isSameOrigin(req)) throw new SupportError(translate('fr', 'lib.mailhttp.origin.refused'), 403, "lib.mailhttp.origin.refused");
   const text = (await readSupportBody(req, 16000)).toString('utf8');
   try { const body = JSON.parse(text); if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error(); return body; }
-  catch { throw new SupportError('Requête invalide.'); }
+  catch { throw new SupportError(translate('fr', 'ai.models.invalid.request'), 400, "ai.models.invalid.request"); }
 }
-export function supportFailure(error: unknown): Response {
-  if (error instanceof SupportError) return Response.json({ error: error.message }, { status: error.status, headers: { 'cache-control': 'no-store' } });
+export function supportFailure(error: unknown, req?: Request): Response {
+  const lang = req ? mcpLanguage(req) : 'en';
+  if (error instanceof SupportError) return Response.json({ error: error.messageKey ? translate(lang,error.messageKey) : error.message }, { status: error.status, headers: { 'cache-control': 'no-store' } });
   // Payment providers may echo customer data in messages: log the error type only.
   logger.error('support.failure', { errorName: error instanceof Error ? error.name : 'unknown', errorCode: (error as { code?: unknown })?.code });
-  return Response.json({ error: 'Le petit café a rencontré un souci. Réessayez dans un instant.' }, { status: 500 });
+  return Response.json({ error: translate(lang, 'support.failure') }, { status: 500 });
 }
 export async function requireSupportAdmin(req: Request) {
   const user = await getSessionFromRequest(req);
-  if (!user) throw new SupportError('Connexion requise.', 401);
+  if (!user) throw new SupportError(translate('fr', 'studio.sign.in.required'), 401, "studio.sign.in.required");
   const actor = (await getIdentityPool().query("SELECT u.id FROM internal_users u LEFT JOIN internal_user_state s ON s.user_id=u.id WHERE u.id=$1 AND u.role='Administrateur' AND COALESCE(s.status,'active')='active'", [user.sub])).rows[0];
-  if (!actor) throw new SupportError('Administration globale requise.', 403);
+  if (!actor) throw new SupportError(translate('fr', 'server.messages.global.administration.permission.required'), 403, "server.messages.global.administration.permission.required");
   await ensureSupport();
   return user;
 }
 function* adminGuard(actorId: string): Generator<IdentityQuery, void, IdentityResult> {
   const actor = (yield { sql: "SELECT u.id FROM internal_users u LEFT JOIN internal_user_state s ON s.user_id=u.id WHERE u.id=$1 AND u.role='Administrateur' AND COALESCE(s.status,'active')='active'", params: [actorId] }).rows[0];
-  if (!actor) throw new SupportError('Autorisation administrateur retirée.', 403);
+  if (!actor) throw new SupportError(translate('fr', 'server.messages.administrator.permission.withdrawn'), 403, "server.messages.administrator.permission.withdrawn");
 }
 export async function createSupportCheckout(req: Request, body: Record<string, unknown>) {
   const settings = await supportSettings(), provider = supportAdapter(settings.provider);
-  if (!settings.enabled || provider.configurationIssues().length) throw new SupportError('Le petit café est encore en préparation. Aucun paiement ne sera débité.', 503);
+  if (!settings.enabled || provider.configurationIssues().length) throw new SupportError(translate('fr', 'server.messages.support.payments.are.not.ready.yet.you.will.not.be.charged'), 503, "server.messages.support.payments.are.not.ready.yet.you.will.not.be.charged");
   const amount = Number(body.amount), currency = String(body.currency), receiptToken = String(body.receiptToken ?? '');
-  if (!Number.isSafeInteger(amount) || amount < settings.customAmountMin || amount > settings.customAmountMax || !settings.allowedCurrencies.includes(currency)) throw new SupportError('Choisissez un montant et une devise autorisés.');
-  if (!/^[a-f0-9]{64}$/.test(receiptToken)) throw new SupportError('Référence de paiement invalide.');
+  if (!Number.isSafeInteger(amount) || amount < settings.customAmountMin || amount > settings.customAmountMax || !settings.allowedCurrencies.includes(currency)) throw new SupportError(translate('fr', 'server.messages.choose.an.allowed.amount.and.currency'), 400, "server.messages.choose.an.allowed.amount.and.currency");
+  if (!/^[a-f0-9]{64}$/.test(receiptToken)) throw new SupportError(translate('fr', 'server.messages.invalid.payment.reference'), 400, "server.messages.invalid.payment.reference");
   const user = await getSessionFromRequest(req), anonymous = body.isAnonymous !== false;
   const message = typeof body.message === 'string' ? body.message.trim() : '';
-  if (message.length > 500) throw new SupportError('Le petit mot doit contenir 500 caractères maximum.');
+  if (message.length > 500) throw new SupportError(translate('fr', 'server.messages.your.message.must.not.exceed.500.characters'), 400, "server.messages.your.message.must.not.exceed.500.characters");
   const name = anonymous ? null : typeof body.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 80) : 'Un membre de la communauté';
   const consent = body.messagePublicationConsent === true ? 1 : 0, tokenHash = supportHash(receiptToken), at = new Date().toISOString();
   function* operation(): Generator<IdentityQuery, Record<string, unknown>, IdentityResult> {
     const existing = (yield { sql: 'SELECT * FROM support_contributions WHERE receipt_token_hash=$1', params: [tokenHash] }).rows[0];
     if (existing) {
-      if (existing.amount !== amount || existing.currency !== currency || existing.user_id !== (user?.sub ?? null) || Boolean(existing.is_anonymous) !== anonymous || existing.supporter_message !== message || existing.supporter_name !== name || Number(existing.message_publication_consent) !== consent) throw new SupportError('Cette tentative correspond à un autre formulaire. Actualisez la page.', 409);
-      if (Date.now() - new Date(String(existing.created_at)).getTime() > 23 * 3600000) throw new SupportError('Cette tentative a expiré. Commencez une nouvelle contribution.', 409);
-      if (existing.payment_provider === 'paypal' && !existing.provider_session_id && Date.now() - new Date(String(existing.created_at)).getTime() > 5 * 3600000) throw new SupportError('Cette tentative non confirmée nécessite une vérification auprès du prestataire avant de réessayer.', 409);
+      if (existing.amount !== amount || existing.currency !== currency || existing.user_id !== (user?.sub ?? null) || Boolean(existing.is_anonymous) !== anonymous || existing.supporter_message !== message || existing.supporter_name !== name || Number(existing.message_publication_consent) !== consent) throw new SupportError(translate('fr', 'server.messages.this.attempt.belongs.to.a.different.form.refresh.the.page'), 409, "server.messages.this.attempt.belongs.to.a.different.form.refresh.the.page");
+      if (Date.now() - new Date(String(existing.created_at)).getTime() > 23 * 3600000) throw new SupportError(translate('fr', 'server.messages.this.attempt.expired.start.a.new.contribution'), 409, "server.messages.this.attempt.expired.start.a.new.contribution");
+      if (existing.payment_provider === 'paypal' && !existing.provider_session_id && Date.now() - new Date(String(existing.created_at)).getTime() > 5 * 3600000) throw new SupportError(translate('fr', 'server.messages.this.unconfirmed.attempt.requires.provider.verification.before.retrying'), 409, "server.messages.this.unconfirmed.attempt.requires.provider.verification.before.retrying");
       return existing;
     }
     const rateKey = supportHash(`support:${user?.sub ?? 'guest'}`);
     const limit = (yield { sql: 'SELECT attempts,reset_at FROM support_rate_limits WHERE key_hash=$1', params: [rateKey] }).rows[0];
-    if (limit && String(limit.reset_at) > at && Number(limit.attempts) >= (user ? 15 : 90)) throw new SupportError('Trop de tentatives. Réessayez dans quelques minutes.', 429);
+    if (limit && String(limit.reset_at) > at && Number(limit.attempts) >= (user ? 15 : 90)) throw new SupportError(translate('fr', 'server.messages.too.many.attempts.please.retry.in.a.few.minutes'), 429, "server.messages.too.many.attempts.please.retry.in.a.few.minutes");
     yield { sql: 'DELETE FROM support_rate_limits WHERE reset_at<$1', params: [at] };
     yield { sql: 'INSERT INTO support_rate_limits (key_hash,attempts,reset_at) VALUES ($1,1,$2) ON CONFLICT(key_hash) DO UPDATE SET attempts=support_rate_limits.attempts+1', params: [rateKey, new Date(Date.now() + 600000).toISOString()] };
     const id = randomUUID();
@@ -90,7 +93,7 @@ export async function createSupportCheckout(req: Request, body: Record<string, u
   const contribution = await identityTransaction(operation());
   if (contribution.payment_status !== 'pending') return { url: `/support/thanks?ref=${receiptToken}` };
   const checkoutProvider = supportAdapter(String(contribution.payment_provider));
-  if (checkoutProvider.configurationIssues().length) throw new SupportError('Le prestataire associé à cette tentative est indisponible.', 503);
+  if (checkoutProvider.configurationIssues().length) throw new SupportError(translate('fr', 'server.messages.the.payment.provider.for.this.attempt.is.unavailable'), 503, "server.messages.the.payment.provider.for.this.attempt.is.unavailable");
   const checkout = await checkoutProvider.checkout({ id: String(contribution.id), amount, currency, receiptToken, existingSessionId: contribution.provider_session_id ? String(contribution.provider_session_id) : undefined });
   await getIdentityPool().query('UPDATE support_contributions SET provider_session_id=$1 WHERE id=$2', [checkout.id, contribution.id]);
   return { url: checkout.url };
@@ -102,17 +105,17 @@ export async function applySupportPayment(provider: string, event: { id: string;
   function* operation(): Generator<IdentityQuery, void, IdentityResult> {
     if ((yield { sql: 'SELECT id FROM support_payment_events WHERE provider=$1 AND provider_event_id=$2', params: [provider, event.id] }).rows.length) return;
     const row = (yield { sql: 'SELECT * FROM support_contributions WHERE id=$1', params: [payment.contributionId] }).rows[0];
-    if (!row || row.payment_provider !== provider || Number(row.amount) !== payment.amount || row.currency !== payment.currency || !Number.isSafeInteger(payment.refunded) || payment.refunded < 0 || payment.refunded > payment.amount || (row.provider_transaction_id && row.provider_transaction_id !== payment.transactionId) || (row.provider_session_id && payment.sessionId && row.provider_session_id !== payment.sessionId)) throw new SupportError('Transaction incohérente.', 409);
+    if (!row || row.payment_provider !== provider || Number(row.amount) !== payment.amount || row.currency !== payment.currency || !Number.isSafeInteger(payment.refunded) || payment.refunded < 0 || payment.refunded > payment.amount || (row.provider_transaction_id && row.provider_transaction_id !== payment.transactionId) || (row.provider_session_id && payment.sessionId && row.provider_session_id !== payment.sessionId)) throw new SupportError(translate('fr', 'server.messages.inconsistent.transaction'), 409, "server.messages.inconsistent.transaction");
     let refunded = Math.max(Number(row.refunded_amount), payment.refunded);
     if (payment.refund) {
-      if (!Number.isSafeInteger(payment.refund.amount) || payment.refund.amount <= 0 || payment.refund.amount > payment.amount) throw new SupportError('Remboursement incohérent.', 409);
+      if (!Number.isSafeInteger(payment.refund.amount) || payment.refund.amount <= 0 || payment.refund.amount > payment.amount) throw new SupportError(translate('fr', 'server.messages.inconsistent.refund'), 409, "server.messages.inconsistent.refund");
       const prior = (yield { sql: 'SELECT provider_refund_id FROM support_refunds WHERE provider=$1 AND provider_refund_id=$2', params: [provider, payment.refund.id] }).rows[0];
       if (!prior) {
         yield { sql: 'INSERT INTO support_refunds (provider,provider_refund_id,contribution_id,amount) VALUES ($1,$2,$3,$4)', params: [provider, payment.refund.id, payment.contributionId, payment.refund.amount] };
       }
       const sum = (yield { sql: 'SELECT COALESCE(sum(amount),0) AS n FROM support_refunds WHERE contribution_id=$1', params: [payment.contributionId] }).rows[0];
       refunded = Math.max(refunded, Number(sum.n));
-      if (refunded > payment.amount) throw new SupportError('Remboursement supérieur au paiement.', 409);
+      if (refunded > payment.amount) throw new SupportError(translate('fr', 'server.messages.the.refund.exceeds.the.payment'), 409, "server.messages.the.refund.exceeds.the.payment");
     }
     const confirmedAt = row.confirmed_at ?? (payment.paid ? new Date().toISOString() : null);
     let status = payment.status;
@@ -129,14 +132,14 @@ export async function captureSupport(token: string): Promise<void> {
   const row = (await getIdentityPool().query('SELECT id,payment_provider,provider_session_id,confirmed_at FROM support_contributions WHERE receipt_token_hash=$1', [supportHash(token)])).rows[0];
   if (row.confirmed_at) return;
   const adapter = supportAdapter(String(row.payment_provider));
-  if (!adapter.capture || !row.provider_session_id) throw new SupportError('Ce paiement ne nécessite pas cette confirmation.', 409);
+  if (!adapter.capture || !row.provider_session_id) throw new SupportError(translate('fr', 'server.messages.this.payment.does.not.require.this.confirmation'), 409, "server.messages.this.payment.does.not.require.this.confirmation");
   await adapter.capture(String(row.provider_session_id), String(row.id));
 }
 export async function supportReceipt(token: string) {
   await ensureSupport();
-  if (!/^[a-f0-9]{64}$/.test(token)) throw new SupportError('Justificatif introuvable.', 404);
+  if (!/^[a-f0-9]{64}$/.test(token)) throw new SupportError(translate('fr', 'server.messages.receipt.not.found'), 404, "server.messages.receipt.not.found");
   const row = (await getIdentityPool().query('SELECT amount,currency,payment_status,refunded_amount,receipt_url,confirmed_at FROM support_contributions WHERE receipt_token_hash=$1', [supportHash(token)])).rows[0];
-  if (!row) throw new SupportError('Justificatif introuvable.', 404);
+  if (!row) throw new SupportError(translate('fr', 'server.messages.receipt.not.found'), 404, "server.messages.receipt.not.found");
   return { amount: row.amount, currency: row.currency, status: row.payment_status, refunded: row.refunded_amount, receiptUrl: row.confirmed_at ? row.receipt_url : null, confirmedAt: row.confirmed_at, successMessage: (await supportSettings()).successMessage };
 }
 export async function supportAdminOverview(req: Request) {
@@ -146,10 +149,10 @@ export async function supportAdminOverview(req: Request) {
   const add = (sql: string, value: unknown) => { values.push(value); filters.push(sql.replace('?', `$${values.length}`)); };
   for (const key of ['from', 'to']) {
     const value = params.get(key);
-    if (value) { if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) throw new SupportError('Période invalide.'); add(`created_at${key === 'from' ? '>=' : '<'}?`, key === 'from' ? `${value}T00:00:00.000Z` : new Date(Date.parse(value) + 86400000).toISOString()); }
+    if (value) { if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) throw new SupportError(translate('fr', 'server.messages.invalid.period'), 400, "server.messages.invalid.period"); add(`created_at${key === 'from' ? '>=' : '<'}?`, key === 'from' ? `${value}T00:00:00.000Z` : new Date(Date.parse(value) + 86400000).toISOString()); }
   }
-  if (params.get('status')) { if (!SUPPORT_STATUSES.includes(params.get('status') as never)) throw new SupportError('Statut invalide.'); add('payment_status=?', params.get('status')); }
-  if (params.get('currency')) { if (!SUPPORT_CURRENCIES.includes(params.get('currency') as never)) throw new SupportError('Devise invalide.'); add('currency=?', params.get('currency')); }
+  if (params.get('status')) { if (!SUPPORT_STATUSES.includes(params.get('status') as never)) throw new SupportError(translate('fr', 'prompts.id.invalid.status'), 400, "prompts.id.invalid.status"); add('payment_status=?', params.get('status')); }
+  if (params.get('currency')) { if (!SUPPORT_CURRENCIES.includes(params.get('currency') as never)) throw new SupportError(translate('fr', 'server.messages.invalid.currency'), 400, "server.messages.invalid.currency"); add('currency=?', params.get('currency')); }
   const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '', pool = getIdentityPool();
   const page = Math.max(0, Math.min(100000, Number.parseInt(params.get('page') ?? '0', 10) || 0));
   const [rows, total, totals, monthly, settings] = await Promise.all([
@@ -166,18 +169,18 @@ export async function mutateSupportAdmin(req: Request, body: Record<string, unkn
   const user = await requireSupportAdmin(req);
   if (body.action === 'settings') {
     const amounts = body.suggestedAmounts, currencies = body.allowedCurrencies;
-    if (!Array.isArray(amounts) || amounts.length !== 3 || amounts.some(value => !Number.isSafeInteger(value) || Number(value) <= 0) || new Set(amounts).size !== 3 || !Array.isArray(currencies) || !currencies.length || currencies.some(value => !SUPPORT_CURRENCIES.includes(value as never)) || !Number.isSafeInteger(body.customAmountMin) || !Number.isSafeInteger(body.customAmountMax) || Number(body.customAmountMin) < 50 || Number(body.customAmountMax) > 100000000 || Number(body.customAmountMax) < Number(body.customAmountMin) || amounts.some(value => Number(value) < Number(body.customAmountMin) || Number(value) > Number(body.customAmountMax)) || typeof body.successMessage !== 'string' || body.successMessage.trim().length < 10 || body.successMessage.length > 600) throw new SupportError('Configuration des montants, devises ou message invalide.');
+    if (!Array.isArray(amounts) || amounts.length !== 3 || amounts.some(value => !Number.isSafeInteger(value) || Number(value) <= 0) || new Set(amounts).size !== 3 || !Array.isArray(currencies) || !currencies.length || currencies.some(value => !SUPPORT_CURRENCIES.includes(value as never)) || !Number.isSafeInteger(body.customAmountMin) || !Number.isSafeInteger(body.customAmountMax) || Number(body.customAmountMin) < 50 || Number(body.customAmountMax) > 100000000 || Number(body.customAmountMax) < Number(body.customAmountMin) || amounts.some(value => Number(value) < Number(body.customAmountMin) || Number(value) > Number(body.customAmountMax)) || typeof body.successMessage !== 'string' || body.successMessage.trim().length < 10 || body.successMessage.length > 600) throw new SupportError(translate('fr', 'server.messages.invalid.amount.currency.or.message.configuration'), 400, "server.messages.invalid.amount.currency.or.message.configuration");
     const adapter = supportAdapter(String(body.provider));
-    if (body.provider === 'paypal' && (body.allowedCurrencies as string[]).includes('MAD')) throw new SupportError('L’adaptateur PayPal ne prend pas en charge les paiements en MAD. Choisissez une devise prise en charge.');
-    if (body.enabled === true && adapter.configurationIssues().length) throw new SupportError('Validez d’abord le compte, le pays et les clés du prestataire. Le paiement reste désactivé.', 409);
-  } else if (body.action !== 'publish-message') throw new SupportError('Action invalide.');
+    if (body.provider === 'paypal' && (body.allowedCurrencies as string[]).includes('MAD')) throw new SupportError(translate('fr', 'server.messages.the.paypal.adapter.does.not.support.payments.in.mad.choose.a.supported.currency'), 400, "server.messages.the.paypal.adapter.does.not.support.payments.in.mad.choose.a.supported.currency");
+    if (body.enabled === true && adapter.configurationIssues().length) throw new SupportError(translate('fr', 'server.messages.validate.the.provider.account.country.and.keys.first.payments.remain.disabled'), 409, "server.messages.validate.the.provider.account.country.and.keys.first.payments.remain.disabled");
+  } else if (body.action !== 'publish-message') throw new SupportError(translate('fr', 'ai.models.id.review.invalid.action'), 400, "ai.models.id.review.invalid.action");
   function* operation(): Generator<IdentityQuery, void, IdentityResult> {
     yield* adminGuard(user.sub);
     if (body.action === 'settings') yield { sql: 'UPDATE support_settings SET provider=$1,enabled=$2,suggested_amounts=$3,allowed_currencies=$4,custom_amount_min=$5,custom_amount_max=$6,public_message_enabled=$7,success_message=$8 WHERE id=1', params: [body.provider, body.enabled === true ? 1 : 0, JSON.stringify(body.suggestedAmounts), JSON.stringify(body.allowedCurrencies), body.customAmountMin, body.customAmountMax, body.publicMessageEnabled === true ? 1 : 0, String(body.successMessage).trim()] };
     else {
       const contribution = (yield { sql: 'SELECT message_publication_consent,supporter_message,payment_status FROM support_contributions WHERE id=$1', params: [body.id] }).rows[0];
-      if (!contribution) throw new SupportError('Contribution introuvable.', 404);
-      if (body.published === true && (!contribution.message_publication_consent || !contribution.supporter_message || !['confirmed', 'partially_refunded'].includes(String(contribution.payment_status)))) throw new SupportError('Un paiement confirmé et le consentement explicite sont nécessaires.', 409);
+      if (!contribution) throw new SupportError(translate('fr', 'server.messages.contribution.not.found'), 404, "server.messages.contribution.not.found");
+      if (body.published === true && (!contribution.message_publication_consent || !contribution.supporter_message || !['confirmed', 'partially_refunded'].includes(String(contribution.payment_status)))) throw new SupportError(translate('fr', 'server.messages.a.confirmed.payment.and.explicit.consent.are.required'), 409, "server.messages.a.confirmed.payment.and.explicit.consent.are.required");
       yield { sql: 'UPDATE support_contributions SET message_published=$1 WHERE id=$2', params: [body.published === true ? 1 : 0, body.id] };
     }
     yield { sql: 'INSERT INTO support_admin_events (id,actor_id,action,contribution_id,created_at) VALUES ($1,$2,$3,$4,$5)', params: [randomUUID(), user.sub, body.action, body.action === 'publish-message' ? body.id : null, new Date().toISOString()] };

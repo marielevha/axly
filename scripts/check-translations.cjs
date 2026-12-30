@@ -3,6 +3,7 @@ const fs = require('node:fs'), path = require('node:path'), ts = require('typesc
 const { load, root } = require('./lib/load-typescript.cjs');
 const { catalogs, translate } = load(path.join(root, 'lib/translations/index.ts'));
 const { DEFAULT_LANG } = load(path.join(root, 'lib/language.ts'));
+const { sourcePolicyViolations } = require('./lib/i18n-source-policy.cjs');
 const placeholders = text => [...new Set([...text.matchAll(/\{\{[^{}]*\}\}|\{([a-zA-Z]\w*)\}/g)].flatMap(match => match[1] ? [match[1]] : []))].sort();
 assert.equal(DEFAULT_LANG, 'en');
 assert.deepEqual(Object.keys(catalogs.en).sort(), Object.keys(catalogs.fr).sort(), 'FR/EN keys must match');
@@ -41,12 +42,27 @@ assert.equal(tDifficulty('Beginner', 'fr'), 'Débutant');
 assert.equal(tVersionNote('Initial version', 'fr'), 'Version initiale');
 
 const allowedText = new Set(['AM', 'JL', 'SC', 'Axly', 'Axly Teams', 'Axly Community', 'ESC', '/api/mcp/personal', '/w/', 'v', '(n / (n + 5)) × R + (5 / (n + 5)) × C']);
+// Regression fixtures: indirect UI copy and exceptions cannot bypass the catalog check.
+for (const code of [
+  "const labels = { read: 'Read my prompts' };",
+  "const tab = { label: 'Billing' };",
+  "throw new WorkspaceError('Access refused.');",
+  "const view = <button aria-label={`Presentation ${index}`} />;",
+  "const view = ['Company', 'Subscription'].map(label => <th>{label}</th>);",
+]) assert(sourcePolicyViolations(ts.createSourceFile('fixture.tsx',code,ts.ScriptTarget.Latest,true),'components/fixture.tsx').length>0,code);
+assert.deepEqual(sourcePolicyViolations(ts.createSourceFile('fixture.ts','const schema = { enum: [translate(\'en\', \'status.pending\')] };',ts.ScriptTarget.Latest,true),'lib/mcp-fixture.ts').length,1);
+assert.equal(sourcePolicyViolations(ts.createSourceFile('fixture.ts',"const result = { status: translate('en','pending') };",ts.ScriptTarget.Latest,true),'lib/mcp-fixture.ts').length,1);
+assert.equal(sourcePolicyViolations(ts.createSourceFile('fixture.ts',"const requiredWriteScope = () => translate('en','prompts');",ts.ScriptTarget.Latest,true),'lib/mcp-fixture.ts').length,1);
+assert.equal(sourcePolicyViolations(ts.createSourceFile('fixture.ts',"const query = { params: [translate('en','model.any')] };",ts.ScriptTarget.Latest,true),'lib/mcp-fixture.ts').length,1);
+assert.deepEqual(sourcePolicyViolations(ts.createSourceFile('fixture.ts',"const result = { error: 'invalid_token', status: 'pending', role: 'owner' };",ts.ScriptTarget.Latest,true),'lib/mcp-fixture.ts'),[]);
 let calls = 0;
 function files(directory) {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap(item => item.isDirectory() ? files(path.join(directory, item.name)) : /\.tsx?$/.test(item.name) ? [path.join(directory, item.name)] : []);
 }
 for (const file of ['app', 'components', 'lib'].flatMap(directory => files(path.join(root, directory))).filter(file => !file.includes(path.join('lib', 'translations')))) {
   const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+  const policyErrors = sourcePolicyViolations(source, path.relative(root, file));
+  assert.deepEqual(policyErrors, [], policyErrors.join('\n'));
   const label = node => path.relative(root, file) + ':' + (source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1);
   function visit(node) {
     if (ts.isCallExpression(node)) {
@@ -96,4 +112,4 @@ for (const file of ['app', 'components', 'lib'].flatMap(directory => files(path.
   }
   visit(source);
 }
-console.log(`PASS catalogs: ${Object.keys(catalogs.en).length} FR/EN keys, ${calls} source references, interpolation, fallback, relative dates and no inline bilingual/JSX copy.`);
+console.log(`PASS catalogs: ${Object.keys(catalogs.en).length} FR/EN keys, ${calls} source references, interpolation, fallback, relative dates, display objects/maps/templates, user-facing exceptions and stable protocol enums.`);

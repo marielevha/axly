@@ -13,7 +13,7 @@ async function handle(req: Request) {
     if (req.method === 'PATCH') {
       if (!isSameOrigin(req)) return Response.json({}, { status: 403, headers });
       const body = await readMailJson(req, 1024);
-      if (typeof body.enabled !== 'boolean') throw new MailRequestError('Invalid preferences.');
+      if (typeof body.enabled !== 'boolean') throw new MailRequestError(translate('en', 'lib.mailhttp.invalid.preferences'));
       await setPromptImportEnabled(user.sub, body.enabled);
     }
     return Response.json({ enabled: await promptImportEnabled(user.sub) }, { headers });

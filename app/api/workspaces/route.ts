@@ -5,7 +5,7 @@ import { isWorkspaceSlugConflict } from '@/lib/workspace-slug-availability';
 import { translate } from '@/lib/translations';
 export async function GET(req: Request) {
   try { const user = await identity(req); return Response.json({ workspaces: await listWorkspaces(user.id), plans: await plans() }, { headers: { 'cache-control': 'no-store' } }); }
-  catch (error) { return workspaceFailure(error); }
+  catch (error) { return workspaceFailure(error, req); }
 }
 export async function POST(req: Request) {
   try {
@@ -14,6 +14,6 @@ export async function POST(req: Request) {
     return Response.json({ workspace }, { status: 201 });
   } catch (error) {
     if (isWorkspaceSlugConflict(error)) return Response.json({ error: translate(mcpLanguage(req), 'workspace.slug.taken'), code: 'workspace_slug_taken' }, { status: 409, headers: { 'cache-control': 'no-store' } });
-    return workspaceFailure(error);
+    return workspaceFailure(error, req);
   }
 }

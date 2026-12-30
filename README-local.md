@@ -230,7 +230,8 @@ Les droits sont indépendants :
 
 | Droit | Lectures autorisées |
 | --- | --- |
-| `prompts:read` | Mes prompts publiés et publics, via `list_my_prompts` et `get_my_prompt` |
+| `prompts:read` | Mes prompts publiés et publics, via `list_my_prompts` et `get_my_prompt` ; catégories utilisables via `list_categories` |
+| `categories:propose` | Proposer des catégories Community ou dans les workspaces Teams sélectionnés ; validation administrative obligatoire |
 | `favorites:read` | Mes favoris accessibles, via `list_my_favorites` |
 | `collections:read` | Mes propres collections et leurs prompts accessibles, via `list_my_collections` et `get_my_collection` |
 | `private:read` | Droit supplémentaire pour inclure mes prompts privés et brouillons dans les lectures ci-dessus |
@@ -254,16 +255,30 @@ Le serveur fournit :
 
 Le consentement est lié au compte et à sa session, valable 10 minutes ; le code est à usage unique et expire après 2 minutes. Les jetons opaques sont conservés hachés : accès d'une heure, renouvellement rotatif, autorisation de 30 jours maximum. La réutilisation d'un code valide ou d'un ancien jeton de renouvellement révoque l'autorisation concernée. Aucun secret client n'est nécessaire. Les clients natifs ou avec backend n'ont pas besoin de CORS inter-sites, qui reste fermé.
 
+### Catégories sur le MCP personnel authentifié
+
+Sur `/api/mcp/personal`, `list_categories` renvoie les catégories Community validées et les propositions en attente de l’utilisateur connecté, sans les coordonnées des proposants. Il est disponible avec `prompts:read`, `prompts:write` ou `categories:propose`. Dans Teams, utiliser `list_workspace_categories` avec le slug `workspace` autorisé. Les deux outils acceptent `limit` (1 à 20, défaut 20) et `cursor` ; transmettre le `nextCursor` retourné à l’appel suivant. Les identifiants ne sont utilisables que dans leur espace d’origine.
+
+`propose_category` demande `workspace` (`community` ou un slug Teams), `name` (2 à 60 caractères) et éventuellement `description` (200 caractères maximum). Le droit OAuth distinct `categories:propose` est nécessaire et **décoché par défaut** : une connexion existante doit être réautorisée avec ce droit pour proposer des catégories. Dans Teams, `teams:read`, la sélection explicite du workspace, une adhésion active, un rôle permettant l’écriture et un abonnement actif sont aussi requis.
+
+Une proposition MCP reste toujours `pending`, même si le compte est administrateur. Sa validation passe par la modération habituelle d’Axly. Le retour contient `category.id`, immédiatement utilisable par son auteur comme `categoryId` dans `create_prompt` ou `update_prompt`. Les règles habituelles de brouillon et de confirmation de publication continuent de s’appliquer. Les doublons normalisés réutilisent une catégorie validée ou la proposition de cet auteur ; une proposition privée d’un autre utilisateur ne révèle pas son identifiant. Le quota existant de trois propositions en attente par auteur et par espace est vérifié dans une transaction, y compris entre appels concurrents. Les appels de proposition MCP sont limités à dix par minute et par compte.
+
+L’interface Web conserve son fonctionnement : les modérateurs et administrateurs peuvent créer directement une catégorie validée, tandis que les autres membres soumettent une proposition. La validation et les contrôles de doublon/quota sont partagés avec le MCP. Aucun nouvel outil ne permet de valider automatiquement une catégorie.
+
+Tests isolés : `npm run test:mcp:categories` (SQLite) et `npm run test:mcp:oauth` (base PostgreSQL temporaire avec OAuth et contrôles Teams). Aucun déploiement ni modification de la base habituelle n’est nécessaire pour ces tests.
+
 ### Brouillons automatiques et publication avec confirmation
 
 Les permissions d'écriture et publication sont décochées par défaut. Les anciennes connexions restent en lecture seule : une nouvelle autorisation est nécessaire pour les nouveaux droits.
 
 | Outil | Arguments principaux |
 | --- | --- |
-| `create_prompt` | `workspace`, `title`, `body`, `visibility` (`private` ou `team`) ; `description`, `categoryId`, `aiModel`, `accessTeamId` facultatifs |
+| `create_prompt` | `workspace`, `title`, `body` ; `visibility` facultative (`team` par défaut, ou `private`), `description`, `categoryId`, `aiModel`, `accessTeamId` facultatifs |
 | `update_prompt` | `workspace`, `id`, `revision` et au moins un champ de contenu à modifier ; `versionNote` facultatif |
-| `publish_prompt` | `workspace`, `id`, `revision`, `visibility` ; `accessTeamId` facultatif dans Teams |
+| `publish_prompt` | `workspace`, `id`, `revision` ; `visibility` facultative (`team` par défaut), `accessTeamId` facultatif dans Teams |
 | `get_mcp_action` | `id` égal à l'`actionId` retourné par l'outil de préparation |
+
+La visibilité MCP omise vaut `team` : publique dans Community après publication confirmée, ou limitée à l’organisation/l’équipe sélectionnée dans Teams. `private` reste disponible explicitement. Les brouillons ne sont jamais exposés automatiquement et les modifications de contenu ne changent pas leur visibilité.
 
 `workspace` doit être explicitement `community` ou le slug de l'entreprise. La création produit toujours un **brouillon**. Les écritures ne peuvent viser que les prompts de l'auteur connecté, même si celui-ci est administrateur. Un prompt privé ou brouillon existant nécessite aussi `private:read`. Les outils `get_my_prompt` et `get_workspace_prompt` renvoient la `revision` à transmettre pour modifier ou publier.
 

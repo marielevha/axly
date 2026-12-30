@@ -1,3 +1,4 @@
+import { translate } from '@/lib/translations';
 import { randomUUID } from 'node:crypto';
 import { getIdentityPool } from '@/lib/db';
 import { identityTransaction, type IdentityQuery, type IdentityResult } from '@/lib/identity-transaction';
@@ -10,38 +11,38 @@ import { creemSelected } from '@/lib/billing-provider';
 import { openCreemBilling } from '@/lib/creem-billing';
 
 function assertMode(row: Record<string, any>) {
-  if (row.provider_customer_id && !String(row.provider_customer_id).startsWith('cus_')) throw new WorkspaceError('This workspace uses another payment provider.',409);
-  if (row.provider_mode && row.provider_mode !== stripeBillingConfiguration().mode) throw new WorkspaceError('Ce workspace possède un paiement dans un autre mode Stripe. Utilisez un environnement distinct pour les tests et la production.', 409);
+  if (row.provider_customer_id && !String(row.provider_customer_id).startsWith('cus_')) throw new WorkspaceError(translate('en', "server.messages.this.workspace.uses.another.payment.provider"), 409, "server.messages.this.workspace.uses.another.payment.provider");
+  if (row.provider_mode && row.provider_mode !== stripeBillingConfiguration().mode) throw new WorkspaceError(translate('fr', "server.messages.this.workspace.has.a.payment.in.another.stripe.environment.use.separate.environments.for.testing.and"), 409, "server.messages.this.workspace.has.a.payment.in.another.stripe.environment.use.separate.environments.for.testing.and");
 }
 function* ownerGuard(organizationId: string, userId: string): Generator<IdentityQuery, void, IdentityResult> {
   const member = (yield { sql: "SELECT m.role FROM organization_memberships m JOIN organizations o ON o.id=m.organization_id LEFT JOIN internal_user_state state ON state.user_id=m.user_id WHERE m.organization_id=$1 AND m.user_id=$2 AND m.status='active' AND o.status='active' AND COALESCE(state.status,'active')='active'", params: [organizationId, userId] }).rows[0];
-  if (member?.role !== 'owner') throw new WorkspaceError('Accès facturation réservé aux propriétaires actifs du workspace.', 403);
+  if (member?.role !== 'owner') throw new WorkspaceError(translate('fr', "server.messages.billing.access.is.restricted.to.active.workspace.owners"), 403, "server.messages.billing.access.is.restricted.to.active.workspace.owners");
 }
 export async function openBilling(_req: Request, workspace: WorkspaceSummary, user: { id: string; email: string; name?: string }, body: Record<string, unknown>) {
   if (creemSelected()) return openCreemBilling(_req, workspace, user, body);
   if (paddleSelected()) return openPaddleBilling(_req, workspace, user, body);
   await ensureWorkspaces();
-  if (workspace.role !== 'owner') throw new WorkspaceError('La facturation est réservée aux propriétaires.', 403);
+  if (workspace.role !== 'owner') throw new WorkspaceError(translate('fr', "server.messages.billing.is.restricted.to.owners"), 403, "server.messages.billing.is.restricted.to.owners");
   const configuration = stripeBillingConfiguration();
-  if (!configuration.ready) throw new WorkspaceError('Configurez Stripe, le webhook et l’adresse publique de l’application avant de poursuivre.', 503);
+  if (!configuration.ready) throw new WorkspaceError(translate('fr', "server.messages.configure.stripe.the.webhook.and.the.public.application.url.before.continuing"), 503, "server.messages.configure.stripe.the.webhook.and.the.public.application.url.before.continuing");
   const pool = getIdentityPool();
   const subscription = (await pool.query('SELECT * FROM subscriptions WHERE organization_id=$1', [workspace.id])).rows[0];
-  if (!subscription) throw new WorkspaceError('Abonnement introuvable.', 404);
+  if (!subscription) throw new WorkspaceError(translate('fr', "server.messages.subscription.not.found"), 404, "server.messages.subscription.not.found");
   assertMode(subscription);
   await identityTransaction(ownerGuard(workspace.id, user.id));
   const returnUrl = new URL(`/w/${workspace.slug}/billing`, configuration.appUrl!).toString();
   if (body.action === 'portal') {
-    if (!subscription.provider_customer_id) throw new WorkspaceError('Le portail sera disponible après votre première souscription.', 409);
+    if (!subscription.provider_customer_id) throw new WorkspaceError(translate('fr', "server.messages.the.portal.will.be.available.after.your.first.subscription"), 409, "server.messages.the.portal.will.be.available.after.your.first.subscription");
     const portal = await stripe('billing_portal/sessions', new URLSearchParams({ customer: subscription.provider_customer_id, return_url: returnUrl }));
     return { url: stripeHostedUrl(portal.url, true) };
   }
   const previous = (await pool.query('SELECT * FROM billing_checkout_intents WHERE organization_id=$1', [workspace.id])).rows[0];
   if (previous) assertMode(previous);
   if (body.action === 'cancel-checkout') {
-    if (!previous?.session_id) throw new WorkspaceError('Aucun paiement en cours à fermer.', 409);
+    if (!previous?.session_id) throw new WorkspaceError(translate('fr', "server.messages.no.pending.checkout.to.close"), 409, "server.messages.no.pending.checkout.to.close");
     const session = await stripe(`checkout/sessions/${encodeURIComponent(previous.session_id)}`);
     assertStripeObjectMode(session);
-    if (session.metadata?.organization_id !== workspace.id || session.status === 'complete') throw new WorkspaceError('Ce paiement ne peut pas être fermé. Sa confirmation est peut-être en cours.', 409);
+    if (session.metadata?.organization_id !== workspace.id || session.status === 'complete') throw new WorkspaceError(translate('fr', "server.messages.this.checkout.cannot.be.closed.its.confirmation.may.be.processing"), 409, "server.messages.this.checkout.cannot.be.closed.its.confirmation.may.be.processing");
     if (session.status === 'open') await stripe(`checkout/sessions/${encodeURIComponent(previous.session_id)}/expire`, new URLSearchParams(), `expire-${previous.idempotency_key}`);
     function* clear(): Generator<IdentityQuery, void, IdentityResult> {
       yield* ownerGuard(workspace.id, user.id);
@@ -50,22 +51,22 @@ export async function openBilling(_req: Request, workspace: WorkspaceSummary, us
     }
     await identityTransaction(clear()); return { closed: true };
   }
-  if (body.action !== 'checkout' || (body.interval !== undefined && !['month', 'year'].includes(String(body.interval)))) throw new WorkspaceError('Action ou périodicité de facturation invalide.');
+  if (body.action !== 'checkout' || (body.interval !== undefined && !['month', 'year'].includes(String(body.interval)))) throw new WorkspaceError(translate('fr', "server.messages.invalid.billing.action.or.interval"), 400, "server.messages.invalid.billing.action.or.interval");
   const interval = body.interval === 'year' ? 'year' : 'month';
   const plan = (await plans()).find(plan => plan.key === body.plan);
-  if (!plan) throw new WorkspaceError('Offre inconnue.');
+  if (!plan) throw new WorkspaceError(translate('fr', "server.messages.unknown.plan"), 400, "server.messages.unknown.plan");
   const price = await validateStripePlanPrice(plan, interval);
-  if (subscription.provider_subscription_id && !['canceled', 'incomplete_expired'].includes(subscription.status)) throw new WorkspaceError('Gérez votre abonnement existant depuis le portail de facturation.', 409);
+  if (subscription.provider_subscription_id && !['canceled', 'incomplete_expired'].includes(subscription.status)) throw new WorkspaceError(translate('fr', "server.messages.manage.your.existing.subscription.through.the.billing.portal"), 409, "server.messages.manage.your.existing.subscription.through.the.billing.portal");
   if (previous?.session_id) {
     const session = await stripe(`checkout/sessions/${encodeURIComponent(previous.session_id)}`);
     assertStripeObjectMode(session);
-    if (session.mode !== 'subscription' || session.metadata?.organization_id !== workspace.id) throw new WorkspaceError('Session Stripe incohérente.', 409);
+    if (session.mode !== 'subscription' || session.metadata?.organization_id !== workspace.id) throw new WorkspaceError(translate('fr', "server.messages.inconsistent.stripe.session"), 409, "server.messages.inconsistent.stripe.session");
     if (session.status === 'open') {
       const originalPrice = previous.request_body ? new URLSearchParams(previous.request_body).get('line_items[0][price]') : price.id;
-      if (previous.plan_key !== plan.key || previous.billing_interval !== interval || originalPrice !== price.id) throw new WorkspaceError('Fermez le paiement en cours avant de choisir un autre tarif.', 409);
+      if (previous.plan_key !== plan.key || previous.billing_interval !== interval || originalPrice !== price.id) throw new WorkspaceError(translate('fr', "server.messages.close.the.current.checkout.before.choosing.another.price"), 409, "server.messages.close.the.current.checkout.before.choosing.another.price");
       return { url: stripeHostedUrl(session.url) };
     }
-    if (session.status === 'complete') throw new WorkspaceError('Paiement transmis. La confirmation sécurisée de Stripe est en cours.', 409);
+    if (session.status === 'complete') throw new WorkspaceError(translate('fr', "server.messages.payment.submitted.secure.confirmation.from.stripe.is.in.progress"), 409, "server.messages.payment.submitted.secure.confirmation.from.stripe.is.in.progress");
     await pool.query('DELETE FROM billing_checkout_intents WHERE organization_id=$1 AND session_id=$2', [workspace.id, previous.session_id]);
   }
   const values = new URLSearchParams({ mode: 'subscription', 'line_items[0][price]': price.id, 'line_items[0][quantity]': '1', client_reference_id: workspace.id, 'metadata[organization_id]': workspace.id, 'metadata[axly_billing_mode]': configuration.mode, 'subscription_data[metadata][organization_id]': workspace.id, 'subscription_data[metadata][axly_billing_mode]': configuration.mode, success_url: `${returnUrl}?checkout=complete`, cancel_url: `${returnUrl}?checkout=canceled` });
@@ -76,12 +77,12 @@ export async function openBilling(_req: Request, workspace: WorkspaceSummary, us
     yield* ownerGuard(workspace.id, user.id);
     const current = (yield { sql: 'SELECT * FROM subscriptions WHERE organization_id=$1', params: [workspace.id] }).rows[0];
     assertMode(current);
-    if (current.provider_subscription_id && !['canceled', 'incomplete_expired'].includes(String(current.status))) throw new WorkspaceError('Un abonnement existe déjà. Ouvrez le portail de facturation.', 409);
+    if (current.provider_subscription_id && !['canceled', 'incomplete_expired'].includes(String(current.status))) throw new WorkspaceError(translate('fr', "server.messages.a.subscription.already.exists.open.the.billing.portal"), 409, "server.messages.a.subscription.already.exists.open.the.billing.portal");
     const pending = (yield { sql: 'SELECT * FROM billing_checkout_intents WHERE organization_id=$1', params: [workspace.id] }).rows[0];
     if (pending) {
       assertMode(pending);
-      if (pending.plan_key !== plan!.key || pending.billing_interval !== interval || !pending.request_body || new URLSearchParams(String(pending.request_body)).get('line_items[0][price]') !== price.id) throw new WorkspaceError('Une autre souscription est déjà en cours. Fermez-la avant de réessayer.', 409);
-      if (Date.now() - new Date(String(pending.created_at)).getTime() > 23 * 3600000) throw new WorkspaceError('Cette tentative non confirmée doit être vérifiée chez Stripe avant de réessayer.', 409);
+      if (pending.plan_key !== plan!.key || pending.billing_interval !== interval || !pending.request_body || new URLSearchParams(String(pending.request_body)).get('line_items[0][price]') !== price.id) throw new WorkspaceError(translate('fr', "server.messages.another.subscription.is.already.being.created.close.it.before.retrying"), 409, "server.messages.another.subscription.is.already.being.created.close.it.before.retrying");
+      if (Date.now() - new Date(String(pending.created_at)).getTime() > 23 * 3600000) throw new WorkspaceError(translate('fr', "server.messages.this.unconfirmed.attempt.must.be.checked.with.stripe.before.retrying"), 409, "server.messages.this.unconfirmed.attempt.must.be.checked.with.stripe.before.retrying");
       key = String(pending.idempotency_key); requestBody = String(pending.request_body);
     } else {
       if (current.provider_subscription_id) {
@@ -95,7 +96,7 @@ export async function openBilling(_req: Request, workspace: WorkspaceSummary, us
   await identityTransaction(reserve());
   const checkout = await stripe('checkout/sessions', new URLSearchParams(requestBody), key);
   assertStripeObjectMode(checkout);
-  if (checkout.mode !== 'subscription' || checkout.metadata?.organization_id !== workspace.id) throw new WorkspaceError('Session Stripe incohérente.', 409);
+  if (checkout.mode !== 'subscription' || checkout.metadata?.organization_id !== workspace.id) throw new WorkspaceError(translate('fr', "server.messages.inconsistent.stripe.session"), 409, "server.messages.inconsistent.stripe.session");
   const url = stripeHostedUrl(checkout.url);
   await pool.query('UPDATE billing_checkout_intents SET session_id=$1,url=$2 WHERE organization_id=$3 AND idempotency_key=$4', [checkout.id, url, workspace.id, key]);
   const audit = auditQuery(workspace.id, user.email, 'billing.checkout_requested', `${plan.key}/${interval}/${configuration.mode}`);
@@ -109,7 +110,7 @@ const CHECKOUT_EVENTS = new Set(['checkout.session.completed', 'checkout.session
 
 export async function consumeStripeEvent(event: Record<string, any>): Promise<void> {
   await ensureWorkspaces();
-  if (typeof event.id !== 'string' || !/^evt_[A-Za-z0-9]+$/.test(event.id) || typeof event.type !== 'string' || !Number.isSafeInteger(event.created)) throw new WorkspaceError('Événement Stripe invalide.');
+  if (typeof event.id !== 'string' || !/^evt_[A-Za-z0-9]+$/.test(event.id) || typeof event.type !== 'string' || !Number.isSafeInteger(event.created)) throw new WorkspaceError(translate('fr', "server.messages.invalid.stripe.event"), 400, "server.messages.invalid.stripe.event");
   assertStripeObjectMode(event);
   const pool = getIdentityPool(), mode = stripeBillingConfiguration().mode;
   if ((await pool.query('SELECT id FROM billing_events WHERE id=$1', [event.id])).rows.length) return;
@@ -117,7 +118,7 @@ export async function consumeStripeEvent(event: Record<string, any>): Promise<vo
   let subscriptionId: unknown;
   let checkout: Record<string, any> | undefined;
   if (CHECKOUT_EVENTS.has(event.type) || event.type === 'checkout.session.expired') {
-    if (typeof object?.id !== 'string' || !/^cs_[A-Za-z0-9_]+$/.test(object.id)) throw new WorkspaceError('Session invalide.');
+    if (typeof object?.id !== 'string' || !/^cs_[A-Za-z0-9_]+$/.test(object.id)) throw new WorkspaceError(translate('fr', "server.messages.invalid.session"), 400, "server.messages.invalid.session");
     checkout = await stripe(`checkout/sessions/${encodeURIComponent(object.id)}`);
     assertStripeObjectMode(checkout);
     if (checkout.mode !== 'subscription' || !checkout.metadata?.organization_id) return;
@@ -148,12 +149,12 @@ export async function consumeStripeEvent(event: Record<string, any>): Promise<vo
   const local = (await pool.query('SELECT * FROM subscriptions WHERE organization_id=$1', [organizationId])).rows[0];
   if (!local) return;
   assertMode(local);
-  if (typeof subscription.customer !== 'string' || (local.provider_customer_id && local.provider_customer_id !== subscription.customer)) throw new WorkspaceError('Compte Stripe incohérent.', 409);
+  if (typeof subscription.customer !== 'string' || (local.provider_customer_id && local.provider_customer_id !== subscription.customer)) throw new WorkspaceError(translate('fr', "server.messages.inconsistent.stripe.account"), 409, "server.messages.inconsistent.stripe.account");
   if ((await pool.query('SELECT subscription_id FROM billing_retired_subscriptions WHERE provider_mode=$1 AND subscription_id=$2', [mode, subscription.id])).rows.length) return;
   if (local.provider_subscription_id && local.provider_subscription_id !== subscription.id) return;
   const item = subscription.items?.data?.[0];
   const offer = (await plans(true)).find(plan => plan.monthly_price_id === item?.price?.id || plan.yearly_price_id === item?.price?.id);
-  if (!offer || subscription.items.data.length !== 1 || item.quantity !== 1 || !['month', 'year'].includes(item.price.recurring?.interval) || item.price.recurring.interval_count !== 1 || item.price.recurring.usage_type !== 'licensed' || item.price.billing_scheme !== 'per_unit' || item.price.transform_quantity || item.price.id !== (item.price.recurring.interval === 'month' ? offer.monthly_price_id : offer.yearly_price_id) || String(item.price.currency).toUpperCase() !== offer.currency || (item.price.recurring.interval === 'month' && item.price.unit_amount !== offer.monthly_amount)) throw new WorkspaceError('L’abonnement Stripe ne correspond pas à une offre autorisée.', 409);
+  if (!offer || subscription.items.data.length !== 1 || item.quantity !== 1 || !['month', 'year'].includes(item.price.recurring?.interval) || item.price.recurring.interval_count !== 1 || item.price.recurring.usage_type !== 'licensed' || item.price.billing_scheme !== 'per_unit' || item.price.transform_quantity || item.price.id !== (item.price.recurring.interval === 'month' ? offer.monthly_price_id : offer.yearly_price_id) || String(item.price.currency).toUpperCase() !== offer.currency || (item.price.recurring.interval === 'month' && item.price.unit_amount !== offer.monthly_amount)) throw new WorkspaceError(translate('fr', "server.messages.the.stripe.subscription.does.not.match.an.authorized.plan"), 409, "server.messages.the.stripe.subscription.does.not.match.an.authorized.plan");
   if (!local.provider_subscription_id) {
     const intent = (await pool.query('SELECT * FROM billing_checkout_intents WHERE organization_id=$1', [organizationId])).rows[0];
     if (!intent?.session_id) return;
@@ -163,7 +164,7 @@ export async function consumeStripeEvent(event: Record<string, any>): Promise<vo
     if (checkout.id !== intent.session_id || checkout.mode !== 'subscription' || checkout.metadata?.organization_id !== organizationId || checkout.subscription !== subscription.id || checkout.customer !== subscription.customer || checkout.status !== 'complete') return;
   }
   let status = String(subscription.status);
-  if (!['incomplete', 'incomplete_expired', 'trialing', 'active', 'past_due', 'canceled', 'unpaid', 'paused'].includes(status)) throw new WorkspaceError('Statut Stripe inconnu.', 409);
+  if (!['incomplete', 'incomplete_expired', 'trialing', 'active', 'past_due', 'canceled', 'unpaid', 'paused'].includes(status)) throw new WorkspaceError(translate('fr', "server.messages.unknown.stripe.status"), 409, "server.messages.unknown.stripe.status");
   const invoice = subscription.latest_invoice;
   if (status === 'active' && (!invoice || typeof invoice !== 'object' || invoice.status !== 'paid')) status = 'incomplete';
   if (subscription.pause_collection && status === 'active') status = 'paused';

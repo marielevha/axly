@@ -1,3 +1,5 @@
+import { translate } from '@/lib/translations';
+import { mcpLanguage } from '@/lib/mcp-localization';
 import { randomUUID } from 'node:crypto';
 import { isSameOrigin } from '@/lib/request-origin';
 import { getIdentityPool } from '@/lib/db';
@@ -16,7 +18,9 @@ import { notifyWorkspaceCreated } from '@/lib/workspace-created-mail';
 import { DEFAULT_LANG, type Lang } from '@/lib/language';
 import { workspaceSlugIssue } from '@/lib/workspace-slugs';
 
-export class WorkspaceError extends Error { constructor(message: string, readonly status = 400) { super(message); } }
+export class WorkspaceError extends Error {
+  constructor(message: string, readonly status = 400, readonly messageKey?: import('@/lib/translations').MessageKey) { super(message); }
+}
 export { validPlan } from '@/lib/workspace-plans';
 let ready: Promise<void> | undefined;
 export async function ensureWorkspaces(): Promise<void> {
@@ -53,7 +57,7 @@ export async function ensureWorkspaces(): Promise<void> {
 }
 export async function identity(req: Request) {
   const user = await getSessionFromRequest(req);
-  if (!user?.email) throw new WorkspaceError('Connectez-vous avec votre compte personnel.', 401);
+  if (!user?.email) throw new WorkspaceError(translate('fr', "server.messages.sign.in.with.your.personal.account"), 401, "server.messages.sign.in.with.your.personal.account");
   return { id: user.sub, email: user.email.toLowerCase(), name: user.name ?? user.email };
 }
 export async function listWorkspaces(userId: string): Promise<WorkspaceSummary[]> {
@@ -63,10 +67,10 @@ export async function listWorkspaces(userId: string): Promise<WorkspaceSummary[]
   return result.rows.map(({provider_mode,current_period_end,...row}) => ({...row,subscription_status: String(provider_mode??'').startsWith('creem:') && ['active','trialing'].includes(row.subscription_status) && (!current_period_end || !Number.isFinite(Date.parse(current_period_end)) || Date.parse(current_period_end)<=Date.now()) ? 'unpaid' : row.subscription_status}));
 }
 export async function workspaceFor(slug: string, userId: string): Promise<WorkspaceSummary> {
-  if (!/^[a-z0-9][a-z0-9-]{1,62}$/.test(slug)) throw new WorkspaceError('Workspace introuvable.', 404);
+  if (!/^[a-z0-9][a-z0-9-]{1,62}$/.test(slug)) throw new WorkspaceError(translate('fr', "server.messages.workspace.not.found"), 404, "server.messages.workspace.not.found");
   const workspace = (await listWorkspaces(userId)).find(w => w.slug === slug);
-  if (!workspace) throw new WorkspaceError('Workspace introuvable ou accès révoqué.', 404);
-  if (workspace.status !== 'active') throw new WorkspaceError('Ce workspace est suspendu.', 403);
+  if (!workspace) throw new WorkspaceError(translate('fr', "server.messages.workspace.not.found.or.access.revoked"), 404, "server.messages.workspace.not.found.or.access.revoked");
+  if (workspace.status !== 'active') throw new WorkspaceError(translate('fr', "server.messages.this.workspace.is.suspended"), 403, "server.messages.this.workspace.is.suspended");
   return workspace;
 }
 type HistoricalWorkspacePlan = Omit<WorkspacePlan, 'key'> & { key: StoredPlanKey };
@@ -85,18 +89,18 @@ export async function plans(includeRetired = false): Promise<HistoricalWorkspace
   }
   return rows;
 }
-export function requireWorkspaceAdmin(workspace: WorkspaceSummary): void { if (!['owner', 'admin'].includes(workspace.role)) throw new WorkspaceError('Administration du workspace requise.', 403); }
+export function requireWorkspaceAdmin(workspace: WorkspaceSummary): void { if (!['owner', 'admin'].includes(workspace.role)) throw new WorkspaceError(translate('fr', "server.messages.workspace.administration.permission.required"), 403, "server.messages.workspace.administration.permission.required"); }
 export async function createWorkspace(user: { id: string; email: string }, input: { name: string; slug: string; plan: PlanKey; logo?: string | null; accent?: string }, lang: Lang = DEFAULT_LANG): Promise<WorkspaceSummary> {
   await ensureWorkspaces();
-  if (input.name.trim().length < 2 || input.name.trim().length > 80) throw new WorkspaceError('Nom de workspace : 2 à 80 caractères.');
-  if (workspaceSlugIssue(input.slug)) throw new WorkspaceError('Adresse du workspace invalide ou réservée.');
-  if (!validPlan(input.plan)) throw new WorkspaceError('Offre invalide.');
-  if (input.accent && !/^#[0-9a-f]{6}$/i.test(input.accent)) throw new WorkspaceError('Couleur invalide.');
-  if (input.logo && (!/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(input.logo) || input.logo.length > 280000)) throw new WorkspaceError('Logo PNG, JPEG ou WebP, 200 Ko maximum.');
+  if (input.name.trim().length < 2 || input.name.trim().length > 80) throw new WorkspaceError(translate('fr', "server.messages.workspace.name.2.to.80.characters"), 400, "server.messages.workspace.name.2.to.80.characters");
+  if (workspaceSlugIssue(input.slug)) throw new WorkspaceError(translate('fr', "server.messages.workspace.address.invalid.or.reserved"), 400, "server.messages.workspace.address.invalid.or.reserved");
+  if (!validPlan(input.plan)) throw new WorkspaceError(translate('fr', "server.messages.invalid.plan"), 400, "server.messages.invalid.plan");
+  if (input.accent && !/^#[0-9a-f]{6}$/i.test(input.accent)) throw new WorkspaceError(translate('fr', "server.messages.invalid.color"), 400, "server.messages.invalid.color");
+  if (input.logo && (!/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(input.logo) || input.logo.length > 280000)) throw new WorkspaceError(translate('fr', "server.messages.png.jpeg.or.webp.logo.200.kb.maximum"), 400, "server.messages.png.jpeg.or.webp.logo.200.kb.maximum");
   const id = randomUUID(), at = new Date().toISOString();
   function* operation(): Generator<IdentityQuery, void, IdentityResult> {
     const recent = (yield { sql: "SELECT count(*) AS n FROM workspace_audit_logs WHERE actor_email=$1 AND action='workspace.created' AND created_at>$2", params: [user.email, new Date(Date.now()-3600000).toISOString()] }).rows[0];
-    if (Number(recent.n) >= 20) throw new WorkspaceError('Trop de créations de workspaces. Réessayez plus tard.', 429);
+    if (Number(recent.n) >= 20) throw new WorkspaceError(translate('fr', "server.messages.too.many.workspace.creations.please.retry.later"), 429, "server.messages.too.many.workspace.creations.please.retry.later");
     yield { sql: 'INSERT INTO organizations (id,name,slug,logo,accent,status,created_at) VALUES ($1,$2,$3,$4,$5,$6,$7)', params: [id, input.name.trim(), input.slug, input.logo ?? null, input.accent ?? '#EB6739', 'active', at] };
     yield { sql: "INSERT INTO organization_memberships (organization_id,user_id,role,status,joined_at) VALUES ($1,$2,'owner','active',$3)", params: [id, user.id, at] };
     yield { sql: "INSERT INTO subscriptions (organization_id,plan_key,status,updated_at) VALUES ($1,$2,'configuration_pending',$3)", params: [id, input.plan, at] };
@@ -111,21 +115,23 @@ export function auditQuery(organizationId: string, actor: string, action: string
   return { sql: 'INSERT INTO workspace_audit_logs (id,organization_id,actor_email,action,detail,created_at) VALUES ($1,$2,$3,$4,$5,$6)', params: [randomUUID(), organizationId, actor, action, detail, new Date().toISOString()] };
 }
 export async function readWorkspaceInput(req: Request): Promise<Record<string, unknown>> {
-  if (!isSameOrigin(req)) throw new WorkspaceError('Origine refusée.', 403);
-  if (Number(req.headers.get('content-length') ?? 0) > 300000) throw new WorkspaceError('Requête trop volumineuse.', 413);
+  if (!isSameOrigin(req)) throw new WorkspaceError(translate('fr', "auth.errors.origin"), 403, "auth.errors.origin");
+  if (Number(req.headers.get('content-length') ?? 0) > 300000) throw new WorkspaceError(translate('fr', "auth.errors.payload"), 413, "auth.errors.payload");
   try { const body: unknown = await req.json(); if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error(); return body as Record<string, unknown>; }
-  catch { throw new WorkspaceError('Requête invalide.'); }
+  catch { throw new WorkspaceError(translate('fr', "auth.errors.request"), 400, "auth.errors.request"); }
 }
-export function workspaceFailure(error: unknown): Response {
-  if (error instanceof WorkspaceError) return Response.json({ error: error.message }, { status: error.status });
+export function workspaceFailure(error: unknown, req?: Request): Response {
+  const lang = req ? mcpLanguage(req) : DEFAULT_LANG;
+  const headers = { 'cache-control': 'no-store', 'content-language': lang };
+  if (error instanceof WorkspaceError) return Response.json({ error: error.messageKey ? translate(lang, error.messageKey) : error.message }, { status: error.status, headers });
   const duplicate = error as { code?: string; errcode?: number };
-  if (duplicate.code === '23505' || duplicate.errcode === 2067) return Response.json({ error: 'Cette adresse, invitation ou équipe existe déjà.' }, { status: 409 });
+  if (duplicate.code === '23505' || duplicate.errcode === 2067) return Response.json({ error: translate(lang, 'server.messages.duplicateResource') }, { status: 409, headers });
   logger.error('workspaces.failure', { error });
-  return Response.json({ error: 'Opération impossible. Réessayez.' }, { status: 500 });
+  return Response.json({ error: translate(lang, 'server.messages.operationFailed') }, { status: 500, headers });
 }
 
 /** Downgrades preserve members and content; publishing pauses until seat usage fits. */
 export async function requireAvailableSeats(organizationId: string): Promise<void> {
   const result = (await getIdentityPool().query(`SELECT p.seat_limit,(SELECT count(*) FROM organization_memberships WHERE organization_id=$1 AND status='active') AS members FROM subscriptions s JOIN subscription_plans p ON p.key=s.plan_key WHERE s.organization_id=$1`, [organizationId])).rows[0];
-  if (!result || (result.seat_limit !== null && Number(result.members) > Number(result.seat_limit))) throw new WorkspaceError('Le nombre de membres dépasse le quota. Ajustez les sièges pour reprendre la publication.', 402);
+  if (!result || (result.seat_limit !== null && Number(result.members) > Number(result.seat_limit))) throw new WorkspaceError(translate('fr', "server.messages.the.number.of.members.exceeds.the.quota.adjust.seats.to.resume.publishing"), 402, "server.messages.the.number.of.members.exceeds.the.quota.adjust.seats.to.resume.publishing");
 }

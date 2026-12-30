@@ -1,3 +1,5 @@
+import { listUsableCategories } from '@/lib/category-proposals';
+import { translate } from '@/lib/translations';
 import { getIdentityPool } from '@/lib/db';
 import { inCommunity } from '@/lib/workspace-context';
 import type { OAuthIdentity } from '@/lib/mcp-oauth';
@@ -8,24 +10,27 @@ const bounded = { type: 'integer', minimum: 1, maximum: 20 };
 const id = { type: 'string', format: 'uuid' };
 const paging = { limit: bounded, cursor: id };
 export const personalTools = [
-  { name: 'list_my_prompts', description: 'Read my Community prompts. Private and unpublished content requires private:read.', scope: 'prompts:read', properties: paging },
-  { name: 'get_my_prompt', description: 'Read one of my Community prompts. Private and unpublished content requires private:read.', scope: 'prompts:read', properties: { id }, required: ['id'] },
-  { name: 'list_my_favorites', description: 'Read my favorites; inaccessible prompts are excluded.', scope: 'favorites:read', properties: paging },
-  { name: 'list_my_collections', description: 'Read my own collections.', scope: 'collections:read', properties: paging },
-  { name: 'get_my_collection', description: 'Read accessible prompts in one of my own collections.', scope: 'collections:read', properties: { id, ...paging }, required: ['id'] },
+  { name: 'list_categories', description: translate('en', 'McpCategories.listDescription'), scope: 'prompts:read', properties: paging },
+  { name: 'list_my_prompts', description: translate('en', "mcp.tools.list_my_prompts.description"), scope: 'prompts:read', properties: paging },
+  { name: 'get_my_prompt', description: translate('en', "mcp.tools.get_my_prompt.description"), scope: 'prompts:read', properties: { id }, required: ['id'] },
+  { name: 'list_my_favorites', description: translate('en', "mcp.tools.list_my_favorites.description"), scope: 'favorites:read', properties: paging },
+  { name: 'list_my_collections', description: translate('en', "mcp.tools.list_my_collections.description"), scope: 'collections:read', properties: paging },
+  { name: 'get_my_collection', description: translate('en', "mcp.tools.get_my_collection.description"), scope: 'collections:read', properties: { id, ...paging }, required: ['id'] },
 ];
 export const personalToolDefinitions = personalTools.map(t => ({ name: t.name, description: t.description,
   inputSchema: { type: 'object', properties: t.properties, required: t.required ?? [], additionalProperties: false },
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
 })) as typeof communityTools;
 export function personalToolAllowed(name: string, identity: OAuthIdentity): boolean {
+  if (name === 'list_categories') return identity.scopes.some(scope => ['prompts:read','prompts:write','categories:propose'].includes(scope));
   const tool = personalTools.find(t => t.name === name);
   return !!tool && identity.scopes.includes(tool.scope);
 }
 export async function callPersonalTool(name: string, args: Record<string, unknown>, identity: OAuthIdentity) {
-  if (!personalToolAllowed(name, identity)) throw new Error('Insufficient scope');
+  if (!personalToolAllowed(name, identity)) throw new Error(translate('en', "lib.mcplocalization.insufficient.scope"));
   return inCommunity(async () => {
     const pool = getIdentityPool();
+    if (name === 'list_categories') return listUsableCategories(identity.email, Number(args.limit ?? 20), typeof args.cursor === 'string' ? args.cursor.toLowerCase() : null);
     const email = identity.email, privateAllowed = identity.scopes.includes('private:read');
     const limit = Number(args.limit ?? 10);
     const cursor = typeof args.cursor === 'string' ? args.cursor.toLowerCase() : null;

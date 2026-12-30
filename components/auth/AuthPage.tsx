@@ -65,7 +65,7 @@ function Showcase({ slide, onSlide }: { slide: number; onSlide: (index: number) 
       <p>{stories(lang)[slide].text}</p>
       <div className={styles.carousel}>
         <button type="button" aria-label={translate(lang, "components.auth.AuthPage.previous.slide")} onClick={() => onSlide((slide + stories(lang).length - 1) % stories(lang).length)}><ChevronLeft size={20} /></button>
-        <div className={styles.dots}>{stories(lang).map((story, index) => <button key={story.title} type="button" aria-label={`Présentation ${index + 1}`} aria-pressed={index === slide} onClick={() => onSlide(index)} className={index === slide ? styles.activeDot : ''} />)}</div>
+        <div className={styles.dots}>{stories(lang).map((story, index) => <button key={story.title} type="button" aria-label={translate(lang, 'ui.auth.slide', { number: index + 1 })} aria-pressed={index === slide} onClick={() => onSlide(index)} className={index === slide ? styles.activeDot : ''} />)}</div>
         <button type="button" aria-label={translate(lang, "components.auth.AuthPage.next.slide")} onClick={() => onSlide((slide + 1) % stories(lang).length)}><ChevronRight size={20} /></button>
       </div>
     </div>

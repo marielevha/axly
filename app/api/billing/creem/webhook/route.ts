@@ -1,3 +1,5 @@
+import { mcpLanguage } from '@/lib/mcp-localization';
+import { translate } from '@/lib/translations';
 import { after } from 'next/server';
 import { verifyCreemSignature, minimalCreemEvent, processCreemInbox } from '@/lib/creem-billing';
 import { creemConfiguration } from '@/lib/creem-config';
@@ -6,7 +8,7 @@ import { getIdentityPool } from '@/lib/db';
 export const runtime = 'nodejs';
 export async function POST(req: Request) {
   const secret = process.env.CREEM_WEBHOOK_SECRET;
-  if (!secret) return Response.json({error:'Creem webhook is not configured.'},{status:503});
+  if (!secret) return Response.json({error:translate(mcpLanguage(req), "api.creem.webhookMissing")},{status:503});
   const reader = req.body?.getReader(); if (!reader) return new Response(null,{status:400});
   const chunks: Uint8Array[] = []; let size = 0;
   while (true) {
@@ -16,15 +18,15 @@ export async function POST(req: Request) {
     chunks.push(part.value);
   }
   const body = Buffer.concat(chunks);
-  if (!verifyCreemSignature(body,req.headers.get('creem-signature'),secret)) return Response.json({error:'Invalid signature.'},{status:400});
+  if (!verifyCreemSignature(body,req.headers.get('creem-signature'),secret)) return Response.json({error:translate(mcpLanguage(req), "api.signatureInvalid")},{status:400});
   let event;
   try { event = minimalCreemEvent(JSON.parse(body.toString('utf8'))); }
-  catch { return Response.json({error:'Invalid event.'},{status:400}); }
+  catch { return Response.json({error:translate(mcpLanguage(req), "api.eventInvalid")},{status:400}); }
   if (!event) return Response.json({received:true});
   try {
     await ensureWorkspaces(); const c = creemConfiguration(), at = new Date().toISOString();
     await getIdentityPool().query("INSERT INTO creem_webhook_inbox(id,environment,payload,next_attempt_at,created_at,updated_at) VALUES ($1,$2,$3,$4,$4,$4) ON CONFLICT(environment,id) DO NOTHING",[event.id,c.environment,JSON.stringify(event),at]);
     after(async()=>{await processCreemInbox();});
     return Response.json({received:true});
-  } catch (error) { return workspaceFailure(error); }
+  } catch (error) { return workspaceFailure(error, req); }
 }

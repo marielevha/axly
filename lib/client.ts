@@ -1,4 +1,6 @@
 ﻿"use client";
+import { translate } from '@/lib/translations';
+import { getBrowserLanguage } from '@/lib/language';
 import { scopedFetch } from '@/lib/workspace-client';
 import { useCallback,useEffect,useRef,useState } from 'react';
 import { readApi,ApiError } from '@/lib/api-request';
@@ -12,7 +14,7 @@ export function useApi<T>(url:string|null,deps:unknown[]=[],initialData:T|null=n
    if(!urlRef.current){setData(null);setLoading(false);setError(null);setErrorStatus(null);return;}
    if(silent!==true)setLoading(true);
    try{const result=await readApi<T>(scopedFetch,urlRef.current,{cache:'no-store',signal:controller.current.signal});if(id!==sequence.current)return;setData(result);setError(null);setErrorStatus(null);}
-   catch(e){if(id!==sequence.current)return;setError(e instanceof Error?e.message:'Service indisponible.');setErrorStatus(e instanceof ApiError?e.status:0);}
+   catch(e){if(id!==sequence.current)return;setError(e instanceof Error?e.message:translate(getBrowserLanguage(), 'ui.client.unavailable'));setErrorStatus(e instanceof ApiError?e.status:0);}
    finally{if(id===sequence.current)setLoading(false);}
  },[url]);
  useEffect(()=>{setData(initialData);setError(null);setErrorStatus(null);void load(initialData!==null);return()=>{sequence.current++;controller.current?.abort();};},[url,...deps]);
@@ -26,7 +28,7 @@ export async function apiSend<T=unknown>(url:string,method:'POST'|'PATCH'|'DELET
    if(options.feedback!==false&&message)notifyToast('success',message);
    return result;
  }catch(error){
-   if(options.feedback!==false)notifyToast('error',error instanceof Error?error.message:'Action impossible. Réessayez.');
+   if(options.feedback!==false)notifyToast('error',error instanceof Error?error.message:translate(getBrowserLanguage(), 'ui.client.actionFailed'));
    throw error;
  }
 }

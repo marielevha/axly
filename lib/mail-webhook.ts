@@ -1,3 +1,5 @@
+import { translate } from '@/lib/translations';
+import { mcpLanguage } from '@/lib/mcp-localization';
 import { logger } from '@/lib/logger';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { ensureMailSchema } from '@/lib/mail-schema';
@@ -11,7 +13,7 @@ export function verifyMailWebhook(payload: string, headers: Headers, secret = pr
   return signatures.split(' ').some(value => { if (!value.startsWith('v1,')) return false; const signature = Buffer.from(value.slice(3), 'base64'); return signature.length === expected.length && timingSafeEqual(signature, expected); });
 }
 export async function mailWebhook(req: Request) {
-  if (!process.env.RESEND_WEBHOOK_SECRET) return Response.json({ error: 'Webhook unavailable.' }, { status: 503 });
+  if (!process.env.RESEND_WEBHOOK_SECRET) return Response.json({ error: translate(mcpLanguage(req), 'mail.webhookUnavailable') }, { status: 503 });
   try {
     const reader = req.body?.getReader(); if (!reader) return new Response(null, { status: 400 });
     const parts: Uint8Array[] = []; let size = 0;
@@ -27,5 +29,5 @@ export async function mailWebhook(req: Request) {
     await getIdentityPool().query('INSERT INTO internal_mail_events (id,provider_id,event_type,event_at,created_at) VALUES ($1,$2,$3,$4,$5) ON CONFLICT(id) DO NOTHING', [req.headers.get('svix-id'), providerId, event.type, time.toISOString(), new Date().toISOString()]);
     await applyMailEvents(providerId);
     return Response.json({ received: true });
-  } catch (error) { logger.error('mail.webhook_failed', { error }); return Response.json({ error: 'Webhook temporarily unavailable.' }, { status: 503 }); }
+  } catch (error) { logger.error('mail.webhook_failed', { error }); return Response.json({ error: translate(mcpLanguage(req), 'mail.webhookTemporarilyUnavailable') }, { status: 503 }); }
 }

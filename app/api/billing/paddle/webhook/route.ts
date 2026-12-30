@@ -1,3 +1,5 @@
+import { mcpLanguage } from '@/lib/mcp-localization';
+import { translate } from '@/lib/translations';
 import { paddleClient, processPaddleInbox } from '@/lib/paddle-billing';
 import { workspaceFailure, ensureWorkspaces } from '@/lib/workspaces';
 import { paddleConfiguration } from '@/lib/paddle-config';
@@ -6,14 +8,14 @@ import { after } from 'next/server';
 export const runtime = 'nodejs';
 export async function POST(req: Request) {
   const secret = process.env.PADDLE_WEBHOOK_SECRET;
-  if (!secret) return Response.json({error:'Paddle webhook is not configured.'},{status:503});
+  if (!secret) return Response.json({error:translate(mcpLanguage(req), "api.paddle.webhookMissing")},{status:503});
   const reader = req.body?.getReader();
   if (!reader) return new Response(null,{status:400});
   const chunks: Uint8Array[] = []; let size = 0;
   while (true) { const part = await reader.read(); if (part.done) break; size += part.value.byteLength; if (size > 1000000) { await reader.cancel(); return new Response(null,{status:413}); } chunks.push(part.value); }
   let event;
   try { event = await paddleClient().webhooks.unmarshal(Buffer.concat(chunks).toString('utf8'),secret,req.headers.get('paddle-signature') ?? ''); }
-  catch { return Response.json({error:'Invalid Paddle signature.'},{status:400}); }
+  catch { return Response.json({error:translate(mcpLanguage(req), "api.paddle.signatureInvalid")},{status:400}); }
   // SDK verifies the raw body. Keep Paddle's snake_case payload for the REST-based handlers.
   try {
     const payload = Buffer.concat(chunks).toString('utf8'), raw = JSON.parse(payload);
@@ -25,5 +27,5 @@ export async function POST(req: Request) {
     after(async () => { await processPaddleInbox(); });
     return Response.json({received:true});
   }
-  catch (error) { return workspaceFailure(error); }
+  catch (error) { return workspaceFailure(error, req); }
 }

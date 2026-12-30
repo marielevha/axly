@@ -9,10 +9,10 @@ import { mailReady } from '@/lib/mail-config';
 import { transactionalTemplate } from '@/lib/mail-templates';
 import { DEFAULT_LANG, type Lang } from '@/lib/language';
 
-export class SecurityError extends Error { constructor(message: string, readonly status = 400) { super(message); } }
+export class SecurityError extends Error { constructor(message: string, readonly status = 400, readonly messageKey?: import('@/lib/translations').MessageKey) { super(message); } }
 type Operation<T = void> = Generator<IdentityQuery, T, IdentityResult>;
 type Purpose = 'reset' | 'verify';
-const invalid = () => new SecurityError('Lien invalide ou expiré. Demandez un nouveau lien.');
+const invalid = () => new SecurityError(translate('fr', 'security.invalidLink'), 400, 'security.invalidLink');
 const activeUserSql = "SELECT u.*,COALESCE(s.status,'active') AS status FROM internal_users u LEFT JOIN internal_user_state s ON s.user_id=u.id";
 function appOrigin(): string | null {
   try { const url = new URL(process.env.NEXT_PUBLIC_APP_URL ?? ''); if (url.username || url.password || url.protocol !== 'https:' && !(process.env.NODE_ENV !== 'production' && ['localhost','127.0.0.1','[::1]'].includes(url.hostname) && url.protocol === 'http:')) return null; return url.origin; } catch { return null; }
@@ -22,14 +22,14 @@ function* limit(key: string, maximum = 5, duration = 15 * 60000): Operation {
   const now = new Date().toISOString(), hash = tokenHash(key);
   yield { sql:'DELETE FROM internal_auth_limits WHERE window_end<$1',params:[now] };
   const row = (yield { sql:'SELECT attempts FROM internal_auth_limits WHERE key_hash=$1',params:[hash] }).rows[0];
-  if (Number(row?.attempts ?? 0) >= maximum) throw new SecurityError('Trop de tentatives. Réessayez plus tard.',429);
+  if (Number(row?.attempts ?? 0) >= maximum) throw new SecurityError(translate('fr', 'security.tooManyAttempts'), 429, 'security.tooManyAttempts');
   yield { sql:'INSERT INTO internal_auth_limits (key_hash,attempts,window_end) VALUES ($1,1,$2) ON CONFLICT(key_hash) DO UPDATE SET attempts=internal_auth_limits.attempts+1',params:[hash,new Date(Date.now()+duration).toISOString()] };
 }
 function audit(email: string, action: string): IdentityQuery { return { sql:'INSERT INTO internal_account_events (id,actor_email,target_email,action,detail,created_at) VALUES ($1,$2,$3,$4,$5,$6)',params:[randomUUID(),email,email,action,'',new Date().toISOString()] }; }
 export async function accountSecurity(userId: string) {
   await ensureInternalAuth();
   const row = (await getIdentityPool().query('SELECT u.email,s.email_verified_at FROM internal_users u LEFT JOIN internal_user_security s ON s.user_id=u.id WHERE u.id=$1',[userId])).rows[0];
-  if (!row) throw new SecurityError('Connexion requise.',401);
+  if (!row) throw new SecurityError(translate('fr', 'studio.sign.in.required'), 401, 'studio.sign.in.required');
   return { email:row.email, emailVerifiedAt:row.email_verified_at ?? null, mailReady:securityMailReady() };
 }
 export async function limitAccountLinkRequests(purpose: Purpose,email:string) {
@@ -62,7 +62,7 @@ export async function requestAccountLink(purpose: Purpose, email: string, alread
   return sent;
 }
 export function checkedPassword(value: unknown): string {
-  if (typeof value !== 'string' || value.length<12 || value.length>128) throw new SecurityError('Le mot de passe doit contenir entre 12 et 128 caractères.'); return value;
+  if (typeof value !== 'string' || value.length<12 || value.length>128) throw new SecurityError(translate('fr', 'security.passwordLength'), 400, 'security.passwordLength'); return value;
 }
 export async function consumeAccountLink(purpose: Purpose, token: unknown, password?: unknown) {
   await ensureInternalAuth();
@@ -89,16 +89,16 @@ export async function consumeAccountLink(purpose: Purpose, token: unknown, passw
 }
 export async function changeAccountPassword(userId: string,current: unknown,next: unknown) {
   await ensureInternalAuth(); const password=checkedPassword(next);
-  if(typeof current!=='string'||current.length>128||!current)throw new SecurityError('Mot de passe actuel requis.');
+  if(typeof current!=='string'||current.length>128||!current)throw new SecurityError(translate('fr', 'security.currentPasswordRequired'), 400, 'security.currentPasswordRequired');
   function* throttle(): Operation { yield* limit('change:'+userId,6); }
   await identityTransaction(throttle());
   const user=(await getIdentityPool().query(activeUserSql+' WHERE u.id=$1',[userId])).rows[0];
-  if(!user||user.status!=='active'||!await verifyPassword(current,String(user.password_hash)))throw new SecurityError('Mot de passe actuel incorrect.',403);
-  if(current===password)throw new SecurityError('Choisissez un mot de passe différent du mot de passe actuel.');
+  if(!user||user.status!=='active'||!await verifyPassword(current,String(user.password_hash)))throw new SecurityError(translate('fr', 'security.currentPasswordIncorrect'), 403, 'security.currentPasswordIncorrect');
+  if(current===password)throw new SecurityError(translate('fr', 'security.passwordMustDiffer'), 400, 'security.passwordMustDiffer');
   const hash=await passwordHash(password);
   function* update(): Operation {
     const latest=(yield{sql:activeUserSql+' WHERE u.id=$1',params:[userId]}).rows[0];
-    if(!latest||latest.status!=='active'||latest.password_hash!==user.password_hash)throw new SecurityError('Le compte a changé. Reconnectez-vous.',409);
+    if(!latest||latest.status!=='active'||latest.password_hash!==user.password_hash)throw new SecurityError(translate('fr', 'security.accountChanged'), 409, 'security.accountChanged');
     yield{sql:'UPDATE internal_users SET password_hash=$1 WHERE id=$2',params:[hash,userId]};
     yield{sql:'DELETE FROM internal_sessions WHERE user_id=$1',params:[userId]};
     yield{sql:'DELETE FROM internal_auth_tokens WHERE user_id=$1',params:[userId]};

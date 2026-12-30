@@ -12,18 +12,18 @@ async function handle(req: Request, context: Context) {
   const headers = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' };
   try {
     const user = await oauthUser(req), { id } = await context.params;
-    if (!/^[0-9a-f-]{36}$/i.test(id)) return Response.json({ error: 'Action introuvable.' }, { status: 404, headers });
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return Response.json({ error: translate(mcpLanguage(req), "api.mcp.actionMissing") }, { status: 404, headers });
     if (req.method === 'GET') return Response.json(localizeMcpFeedback(await previewAction(id, user.sub), lang), { headers });
-    if (req.headers.get('origin') !== oauthOrigin()) return Response.json({ error: 'Origine refusée.' }, { status: 403, headers });
-    const reader = req.body?.getReader(); if (!reader) return Response.json({ error: 'Requête invalide.' }, { status: 400, headers });
+    if (req.headers.get('origin') !== oauthOrigin()) return Response.json({ error: translate(mcpLanguage(req), "auth.errors.origin") }, { status: 403, headers });
+    const reader = req.body?.getReader(); if (!reader) return Response.json({ error: translate(mcpLanguage(req), "auth.errors.request") }, { status: 400, headers });
     const parts: Uint8Array[] = []; let size = 0;
     while (true) {
       const { done, value } = await reader.read(); if (done) break;
-      size += value.byteLength; if (size > 1000) { await reader.cancel(); return Response.json({ error: 'Requête invalide.' }, { status: 413, headers }); }
+      size += value.byteLength; if (size > 1000) { await reader.cancel(); return Response.json({ error: translate(mcpLanguage(req), "auth.errors.request") }, { status: 413, headers }); }
       parts.push(value);
     }
     const text = Buffer.concat(parts).toString('utf8');
-    let body; try { body = JSON.parse(text); } catch { return Response.json({ error: 'Requête invalide.' }, { status: 400, headers }); }
+    let body; try { body = JSON.parse(text); } catch { return Response.json({ error: translate(mcpLanguage(req), "auth.errors.request") }, { status: 400, headers }); }
     return Response.json(await decideAction(id, user.sub, String(body?.decision)), { headers });
   } catch (e) { return Response.json({ error: e instanceof McpToolError ? mcpText(e.message, lang) : e instanceof OAuthError ? oauthDescription(e.code, lang) : translate(lang, "mcp.actions.id.operation.unavailable.check.the.result.in.axly.before") }, { status: e instanceof OAuthError ? e.status : e instanceof McpToolError ? 409 : 503, headers }); }
 }

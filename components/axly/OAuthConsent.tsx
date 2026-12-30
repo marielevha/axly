@@ -1,4 +1,5 @@
 "use client";
+import { defaultMcpConsentScopes } from '@/lib/mcp-consent-scopes';
 import { translate } from "@/lib/translations";
 
 import { useEffect, useState } from 'react';
@@ -11,8 +12,8 @@ import { mcpUiError } from '@/lib/mcp-localization';
 interface Consent { requestId: string; clientName: string; redirectUri: string; scopes: string[]; userName: string; workspaces: { id: string; name: string; slug: string; role: string }[] }
 export function OAuthConsent() {
   const { lang } = useI18n();
-  const labels: Record<string, string> = {
-  'prompts:read': 'Mes prompts publics', 'favorites:read': 'Mes favoris', 'collections:read': 'Mes collections',
+  const labels: Record<string, string> = { 'categories:propose': translate(lang, 'McpCategories.scope'),
+  'prompts:read': translate(lang, 'ui.oauth.publicPrompts'), 'favorites:read': translate(lang, 'ui.oauth.favorites'), 'collections:read': translate(lang, 'ui.oauth.collections'),
   'private:read': translate(lang, "components.axly.OAuthConsent.include.my.private.prompts.and.drafts"),
   'prompts:write': translate(lang, "components.axly.OAuthConsent.create.and.edit.my.community.prompts.after.confirmation"),
   'prompts:publish': translate(lang, "components.axly.OAuthConsent.publish.my.community.prompts.after.confirmation.in.axly"),
@@ -30,7 +31,7 @@ export function OAuthConsent() {
       const res = await fetch('/api/oauth/authorize' + window.location.search, { cache: 'no-store', signal: AbortSignal.timeout(20000) });
       if (res.status === 401) { window.location.assign('/login?next=' + encodeURIComponent(window.location.pathname + window.location.search)); return; }
       if (!res.ok) throw Error(translate(lang, "components.axly.OAuthConsent.this.request.is.invalid.or.the.service.is"));
-      const value = await res.json() as Consent; setData(value); setScopes(value.scopes.filter(s => s !== 'private:read' && !s.endsWith(':write') && !s.endsWith(':publish') && !s.startsWith('teams:'))); setWorkspaceIds([]);
+      const value = await res.json() as Consent; setData(value); setScopes(defaultMcpConsentScopes(value.scopes)); setWorkspaceIds([]);
     } catch (e) { setError(mcpUiError(e, lang)); }
   }
   useEffect(() => { void load(); }, []);

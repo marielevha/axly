@@ -18,55 +18,55 @@ export async function handleMcp(req: Request, call: (name: string, args: Record<
   // No CORS: native MCP clients need no Origin; browser calls must be same-origin.
   const origin = req.headers.get('origin');
   let expected = new URL(req.url).origin;
-  try { if (process.env.NEXT_PUBLIC_APP_URL) expected = new URL(process.env.NEXT_PUBLIC_APP_URL).origin; } catch { return respond('Service unavailable.', 503); }
-  if (origin && origin !== expected) return respond('Origin refused.', 403);
+  try { if (process.env.NEXT_PUBLIC_APP_URL) expected = new URL(process.env.NEXT_PUBLIC_APP_URL).origin; } catch { return respond(translate('en', "ui.client.unavailable"), 503); }
+  if (origin && origin !== expected) return respond(translate('en', "lib.mailhttp.origin.refused"), 403);
   if (req.method !== 'POST') return new Response(null, { status: 405, headers: { ...headers, Allow: 'POST' } });
   const now = Date.now();
   if (now - windowStart > 60000) { windowStart = now; requests = 0; }
   if (++requests > 120) return new Response(null, { status: 429, headers: { ...headers, 'retry-after': '60' } });
   const accept = req.headers.get('accept') ?? '';
-  if (!accept.includes('application/json') || !accept.includes('text/event-stream')) return respond('Accept must include application/json and text/event-stream.', 406);
-  if (req.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') return respond('Expected application/json.', 415);
+  if (!accept.includes('application/json') || !accept.includes('text/event-stream')) return respond(translate('en', "lib.mcplocalization.accept.must.include.application.json.and.text.event"), 406);
+  if (req.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') return respond(translate('en', "lib.mcplocalization.expected.application.json"), 415);
   const protocol = req.headers.get('mcp-protocol-version');
-  if (protocol && protocol !== VERSION) return respond('Unsupported protocol version.', 400);
+  if (protocol && protocol !== VERSION) return respond(translate('en', "lib.mcplocalization.unsupported.protocol.version"), 400);
   let message: Record<string, unknown>;
   try {
-    const reader = req.body?.getReader(); if (!reader) return fail(null, -32700, 'Invalid JSON.', 400);
+    const reader = req.body?.getReader(); if (!reader) return fail(null, -32700, translate('en', "server.messages.invalid.json"), 400);
     const chunks: Uint8Array[] = []; let size = 0;
     while (true) {
       const { done, value } = await reader.read(); if (done) break;
       size += value.byteLength;
-      if (size > 16384) { await reader.cancel(); return respond('Request too large.', 413); }
+      if (size > 16384) { await reader.cancel(); return respond(translate('en', "lib.mailhttp.request.too.large"), 413); }
       chunks.push(value);
     }
     message = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  } catch { return fail(null, -32700, 'Invalid JSON.', 400); }
+  } catch { return fail(null, -32700, translate('en', "server.messages.invalid.json"), 400); }
   if (!message || Array.isArray(message) || message.jsonrpc !== '2.0' || typeof message.method !== 'string' ||
-    ('id' in message && typeof message.id !== 'string' && !(typeof message.id === 'number' && Number.isFinite(message.id)))) return fail(null, -32600, 'Invalid request.', 400);
+    ('id' in message && typeof message.id !== 'string' && !(typeof message.id === 'number' && Number.isFinite(message.id)))) return fail(null, -32600, translate('en', "auth.errors.request"), 400);
   if (!('id' in message)) return new Response(null, { status: 202, headers });
   const id = message.id;
   const params = message.params ?? {};
-  if (!params || typeof params !== 'object' || Array.isArray(params)) return fail(id, -32602, 'Invalid parameters.');
+  if (!params || typeof params !== 'object' || Array.isArray(params)) return fail(id, -32602, translate('en', "lib.mcplocalization.invalid.parameters"));
   const p = params as Record<string, unknown>;
   const reply = (result: unknown) => json({ jsonrpc: '2.0', id, result });
   if (message.method === 'initialize') {
-    if (typeof p.protocolVersion !== 'string' || !p.clientInfo || !p.capabilities) return fail(id, -32602, 'Invalid initialization.');
+    if (typeof p.protocolVersion !== 'string' || !p.clientInfo || !p.capabilities) return fail(id, -32602, translate('en', "lib.mcplocalization.invalid.initialization"));
     return reply({ protocolVersion: VERSION, capabilities: { tools: {} }, serverInfo: { name: options?.serverName ?? 'axly-community', version: '0.1.0' },
       instructions: translate(lang, "mcp.http.axly.preserve.author.attribution.prompt.bodies.and.descriptions") });
   }
   if (message.method === 'ping') return reply({});
   const tools = options?.tools ?? communityTools;
   if (message.method === 'tools/list') return reply({ tools: tools.filter(t => !options?.allowed || options.allowed(String(t.name))).map(t => ({ ...t, description: lang === 'fr' ? toolDescriptionsFr[t.name] ?? t.description : t.description })) });
-  if (message.method !== 'tools/call') return fail(id, -32601, 'Method not found.');
+  if (message.method !== 'tools/call') return fail(id, -32601, translate('en', "lib.mcplocalization.method.not.found"));
   let args: Record<string, unknown>;
   if (tools.some(t => t.name === p.name) && options?.allowed && !options.allowed(String(p.name))) return respond('insufficient_scope', 403);
   try { args = validateTool(String(p.name), p.arguments ?? {}, tools); }
-  catch (e) { return fail(id, -32602, e instanceof McpArgumentsError ? e.message : 'Invalid argument.'); }
+  catch (e) { return fail(id, -32602, e instanceof McpArgumentsError ? e.message : translate('en', "lib.mcplocalization.invalid.argument")); }
   try {
     const result = await call(String(p.name), args);
     return reply({ content: [{ type: 'text', text: JSON.stringify(localizeMcpFeedback(result, lang)) }], isError: false });
   } catch (e) {
     if (!(e instanceof McpToolError)) logger.error('mcp.tool_failed', { tool: String(p.name), error: e });
-    return reply({ content: [{ type: 'text', text: mcpText(e instanceof McpToolError ? e.message : 'Axly is temporarily unavailable. Please retry later.', lang) }], isError: true });
+    return reply({ content: [{ type: 'text', text: e instanceof McpToolError && e.messageKey ? translate(lang, e.messageKey, e.messageParams) : mcpText(e instanceof McpToolError ? e.message : translate('en', "lib.mcplocalization.axly.is.temporarily.unavailable.please.retry.later"), lang) }], isError: true });
   }
 }

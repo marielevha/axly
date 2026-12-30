@@ -1,3 +1,4 @@
+import { translate } from '@/lib/translations';
 import { logger } from '@/lib/logger';
 import { WorkspaceError } from '@/lib/workspaces';
 import type { WorkspacePlan } from '@/lib/workspace-types';
@@ -28,40 +29,40 @@ export function stripeBillingConfiguration() {
 /** Private server client. No secret or raw provider error is returned to a browser. */
 export async function stripeBillingRequest(path: string, body?: URLSearchParams, idempotency?: string): Promise<Record<string, any>> {
   const configuration = stripeBillingConfiguration();
-  if (!configuration.keyValid) throw new WorkspaceError('La clé Stripe et son mode doivent être configurés côté serveur.', 503);
-  if (!/^[a-z_]+\//i.test(path) || path.includes('://') || path.includes('..')) throw new WorkspaceError('Ressource Stripe invalide.');
+  if (!configuration.keyValid) throw new WorkspaceError(translate('fr', "server.messages.the.stripe.key.and.environment.must.be.configured.on.the.server"), 503, "server.messages.the.stripe.key.and.environment.must.be.configured.on.the.server");
+  if (!/^[a-z_]+\//i.test(path) || path.includes('://') || path.includes('..')) throw new WorkspaceError(translate('fr', "server.messages.invalid.stripe.resource"), 400, "server.messages.invalid.stripe.resource");
   let response: Response;
   try {
     response = await fetch(`https://api.stripe.com/v1/${path}`, {
       method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`, 'Stripe-Version': STRIPE_BILLING_API_VERSION, ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}), ...(idempotency ? { 'Idempotency-Key': idempotency } : {}) },
       body, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000),
     });
-  } catch (error) { logger.error('stripe.unreachable', { resource: path.split('/')[0], error }); throw new WorkspaceError('Stripe est momentanément injoignable. Vous pouvez réessayer sans créer un second paiement.', 502); }
+  } catch (error) { logger.error('stripe.unreachable', { resource: path.split('/')[0], error }); throw new WorkspaceError(translate('fr', "server.messages.stripe.is.temporarily.unreachable.you.can.retry.without.creating.a.second.payment"), 502, "server.messages.stripe.is.temporarily.unreachable.you.can.retry.without.creating.a.second.payment"); }
   if (!response.ok) {
-    if ([401, 403].includes(response.status)) throw new WorkspaceError('Vérifiez la clé Stripe et ses autorisations côté serveur.', 503);
-    if (response.status === 404) throw new WorkspaceError('Cette ressource Stripe est introuvable dans le mode configuré.', 409);
-    if (response.status === 409) throw new WorkspaceError('Une demande de paiement identique est déjà en cours. Réessayez dans un instant.', 409);
-    throw new WorkspaceError('Stripe n’a pas pu traiter cette demande. Vérifiez la configuration ou réessayez.', 502);
+    if ([401, 403].includes(response.status)) throw new WorkspaceError(translate('fr', "server.messages.check.the.stripe.key.and.its.permissions.on.the.server"), 503, "server.messages.check.the.stripe.key.and.its.permissions.on.the.server");
+    if (response.status === 404) throw new WorkspaceError(translate('fr', "server.messages.this.stripe.resource.was.not.found.in.the.configured.environment"), 409, "server.messages.this.stripe.resource.was.not.found.in.the.configured.environment");
+    if (response.status === 409) throw new WorkspaceError(translate('fr', "server.messages.an.identical.payment.request.is.already.in.progress.please.retry.shortly"), 409, "server.messages.an.identical.payment.request.is.already.in.progress.please.retry.shortly");
+    throw new WorkspaceError(translate('fr', "server.messages.stripe.could.not.process.this.request.check.the.configuration.or.retry"), 502, "server.messages.stripe.could.not.process.this.request.check.the.configuration.or.retry");
   }
-  try { return await response.json(); } catch { throw new WorkspaceError('Réponse Stripe invalide.', 502); }
+  try { return await response.json(); } catch { throw new WorkspaceError(translate('fr', "server.messages.invalid.stripe.response"), 502, "server.messages.invalid.stripe.response"); }
 }
 
 export function assertStripeObjectMode(object: Record<string, any>) {
-  if (typeof object.livemode !== 'boolean' || object.livemode !== (stripeBillingConfiguration().mode === 'live')) throw new WorkspaceError('Le paiement Stripe appartient à un autre mode (test/réel).', 409);
+  if (typeof object.livemode !== 'boolean' || object.livemode !== (stripeBillingConfiguration().mode === 'live')) throw new WorkspaceError(translate('fr', "server.messages.the.stripe.payment.belongs.to.a.different.environment.test.live"), 409, "server.messages.the.stripe.payment.belongs.to.a.different.environment.test.live");
 }
 
 export async function validateStripePlanPrice(plan: WorkspacePlan, interval: 'month' | 'year') {
   const id = interval === 'month' ? plan.monthly_price_id : plan.yearly_price_id;
-  if (!id || !/^price_[A-Za-z0-9]+$/.test(id)) throw new WorkspaceError('Le tarif Stripe de cette offre n’est pas encore configuré.', 503);
+  if (!id || !/^price_[A-Za-z0-9]+$/.test(id)) throw new WorkspaceError(translate('fr', "server.messages.the.stripe.price.for.this.plan.is.not.configured.yet"), 503, "server.messages.the.stripe.price.for.this.plan.is.not.configured.yet");
   const price = await stripeBillingRequest(`prices/${encodeURIComponent(id)}`);
   assertStripeObjectMode(price);
-  if (!price.active || price.type !== 'recurring' || price.recurring?.interval !== interval || price.recurring?.interval_count !== 1 || price.recurring?.usage_type !== 'licensed' || price.billing_scheme !== 'per_unit' || price.transform_quantity || String(price.currency).toUpperCase() !== plan.currency || !Number.isSafeInteger(price.unit_amount) || price.unit_amount < 1 || (interval === 'month' && price.unit_amount !== plan.monthly_amount)) throw new WorkspaceError('Le tarif Stripe doit correspondre au prix, à la devise et à la périodicité de l’offre, avec une quantité fixe par workspace.', 409);
+  if (!price.active || price.type !== 'recurring' || price.recurring?.interval !== interval || price.recurring?.interval_count !== 1 || price.recurring?.usage_type !== 'licensed' || price.billing_scheme !== 'per_unit' || price.transform_quantity || String(price.currency).toUpperCase() !== plan.currency || !Number.isSafeInteger(price.unit_amount) || price.unit_amount < 1 || (interval === 'month' && price.unit_amount !== plan.monthly_amount)) throw new WorkspaceError(translate('fr', "server.messages.the.stripe.price.must.match.the.plan.s.price.currency.and.billing.interval.with.a.fixed.quantity.per"), 409, "server.messages.the.stripe.price.must.match.the.plan.s.price.currency.and.billing.interval.with.a.fixed.quantity.per");
   return price;
 }
 
 export function stripeHostedUrl(value: unknown, portal = false): string {
-  if (typeof value !== 'string') throw new WorkspaceError('Lien de paiement Stripe invalide.', 502);
+  if (typeof value !== 'string') throw new WorkspaceError(translate('fr', "server.messages.invalid.stripe.checkout.url"), 502, "server.messages.invalid.stripe.checkout.url");
   try { const url = new URL(value); if (url.protocol !== 'https:' || url.hostname !== (portal ? 'billing.stripe.com' : 'checkout.stripe.com')) throw new Error(); }
-  catch { throw new WorkspaceError('Lien de paiement Stripe invalide.', 502); }
+  catch { throw new WorkspaceError(translate('fr', "server.messages.invalid.stripe.checkout.url"), 502, "server.messages.invalid.stripe.checkout.url"); }
   return value;
 }

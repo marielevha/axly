@@ -8,15 +8,16 @@ import { communityOnlyEnabled } from '@/lib/app-features';
 import { listWorkspaces } from '@/lib/workspaces';
 
 export const oauthScopes = {
-  'prompts:read': 'Lire mes prompts communautaires',
-  'favorites:read': 'Lire mes favoris',
-  'collections:read': 'Lire mes collections et leurs contenus accessibles',
-  'private:read': 'Inclure mes prompts privés et brouillons (autorisation supplémentaire)',
+  'categories:propose': translate('fr', 'McpCategories.scope'),
+  'prompts:read': translate('fr', 'ui.oauth.promptsReadScope'),
+  'favorites:read': translate('fr', 'ui.oauth.favorites'),
+  'collections:read': translate('fr', 'ui.oauth.collectionsReadScope'),
+  'private:read': translate('fr', 'ui.oauth.privateReadScope'),
   'prompts:write': translate('fr', 'McpDrafts.communityScope'),
-  'prompts:publish': 'Publier mes prompts Community, après confirmation dans Axly',
-  'teams:read': 'Lire les espaces Teams sélectionnés',
+  'prompts:publish': translate('fr', "components.axly.OAuthConsent.publish.my.community.prompts.after.confirmation.in.axly"),
+  'teams:read': translate('fr', 'ui.oauth.teamsReadScope'),
   'teams:write': translate('fr', 'McpDrafts.teamsScope'),
-  'teams:publish': 'Publier mes prompts Teams, après confirmation dans Axly',
+  'teams:publish': translate('fr', "components.axly.OAuthConsent.publish.my.teams.prompts.after.confirmation.in.axly"),
 } as const;
 export const availableOAuthScopes = () => Object.keys(oauthScopes).filter(s => !communityOnlyEnabled() || !s.startsWith('teams:'));
 export class OAuthError extends Error {

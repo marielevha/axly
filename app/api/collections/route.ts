@@ -1,3 +1,5 @@
+import { mcpLanguage } from '@/lib/mcp-localization';
+import { translate } from '@/lib/translations';
 import { paginateQuery } from '@/lib/paginated-query';
 import { publicIdentityJson } from '@/lib/public-identity';
 import { NextResponse } from "next/server";
@@ -69,7 +71,7 @@ export async function POST(req: Request) {
     if (unverified) return unverified;
   }
   for (const id of b.promptIds ?? []) {
-    if (typeof id !== 'string' || (await promptAccessResponse(req, id))) return NextResponse.json({ error: 'Prompt inaccessible.' }, { status: 404 });
+    if (typeof id !== 'string' || (await promptAccessResponse(req, id))) return NextResponse.json({ error: translate(mcpLanguage(req), "server.messages.prompt.inaccessible") }, { status: 404 });
   }
 
   const [row] = await db

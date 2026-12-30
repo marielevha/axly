@@ -157,10 +157,10 @@ export function tWorkspaceRole(value: string, lang: Lang = getLang()): string {
 }
 
 export function tVersionNote(value: string, lang: Lang = getLang()): string {
-  if (lang === 'en') return value;
-  return ({ 'Initial version': 'Version initiale', 'Updated content': 'Contenu modifié',
-    'Initial version via MCP': 'Version initiale créée via un assistant',
-    'Updated via MCP': 'Contenu modifié via un assistant' } as Record<string, string>)[value] ?? value;
+  // Keep stored provenance intact; system notes use the same user-facing labels.
+  if (value === 'Initial version' || value === 'Initial version via MCP') return translate(lang, 'versionNotes.initial');
+  if (value === 'Updated content' || value === 'Updated via MCP') return translate(lang, 'versionNotes.updated');
+  return value;
 }
 
 export function tWorkspaceAuditAction(value: string, lang: Lang = getLang()): string {

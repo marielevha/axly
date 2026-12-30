@@ -1,3 +1,4 @@
+import { translate } from '@/lib/translations';
 // Shared types between the API routes and the client app.
 
 export type PromptStatus = "draft" | "published" | "archived";
@@ -183,11 +184,11 @@ export interface TopPrompt {
 }
 
 export const BADGES: Record<string, { label: string; description: string }> = {
-  first_prompt: { label: "First Prompt", description: "Published a first prompt to the hub" },
-  top_contributor: { label: "Top Contributor", description: "Published 5 or more prompts" },
-  community_favorite: { label: "Community Favorite", description: "Received 10 or more reviews" },
-  top3_winner: { label: "Top 3 Winner", description: "One of their prompts reached the Top 3" },
-  knowledge_builder: { label: "Knowledge Builder", description: "Wrote 5 or more comments and reviews" },
+  first_prompt: { label: translate('en', 'badges.first.prompt'), description: translate('en', 'badges.published.a.first.prompt.to.the.hub') },
+  top_contributor: { label: translate('en', 'badges.top.contributor'), description: translate('en', 'badges.published.5.or.more.prompts') },
+  community_favorite: { label: translate('en', 'badges.community.favorite'), description: translate('en', 'badges.received.10.or.more.reviews') },
+  top3_winner: { label: translate('en', 'mail.top.3.winner'), description: translate('en', 'badges.one.of.their.prompts.reached.the.top.3') },
+  knowledge_builder: { label: translate('en', 'badges.knowledge.builder'), description: translate('en', 'badges.wrote.5.or.more.comments.and.reviews') },
 };
 
 export const AI_MODELS = [

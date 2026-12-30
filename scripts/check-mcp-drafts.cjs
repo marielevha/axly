@@ -16,10 +16,27 @@ const {promptRevision}=mod('lib/mcp-revision.ts');
  const scope='prompts:read prompts:write prompts:publish private:read';
  await pool.query('INSERT INTO internal_oauth_grants (id,user_id,client_id,scope,resource,credential_hash,created_at,expires_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',['draft-grant','draft-user','draft-client',scope,oauth.personalResource(),auth.tokenHash('fixture'),new Date().toISOString(),new Date(Date.now()+600000).toISOString()]);
  const identity=await oauth.authorizedGrant('draft-grant','draft-user');assert(identity);
+ const {actionTools,previewAction}=mod('lib/mcp-actions.ts');
+ const {validateTool}=mod('lib/mcp-community.ts');
+ for(const name of ['create_prompt','publish_prompt']){
+  const tool=actionTools.find(tool=>tool.name===name);assert(!tool.inputSchema.required.includes('visibility'));assert.equal(tool.inputSchema.properties.visibility.default,'team');
+ }
+ const publicArgs={workspace:'community',title:'Default public audience',body:'Default audience draft'};
+ validateTool('create_prompt',publicArgs,actionTools);
+ const defaultDraft=await prepareAction('create_prompt',publicArgs,identity);
+ const publicRow=(await pool.query('SELECT status,visibility FROM prompts WHERE id=$1',[defaultDraft.result.id])).rows[0];
+ assert.equal(publicRow.visibility,'team');assert.equal(publicRow.status,'draft');assert.equal(publicArgs.visibility,undefined);
+ const publicCurrent=(await pool.query('SELECT * FROM prompts WHERE id=$1',[defaultDraft.result.id])).rows[0];
+ const publishArgs={workspace:'community',id:defaultDraft.result.id,revision:promptRevision(publicCurrent)};
+ validateTool('publish_prompt',publishArgs,actionTools);
+ const defaultPublish=await prepareAction('publish_prompt',publishArgs,identity);
+ assert.equal(defaultPublish.status,'pending');assert.equal((await previewAction(defaultPublish.actionId,identity.userId)).args.visibility,'team');
+ assert.equal((await pool.query('SELECT status FROM prompts WHERE id=$1',[defaultDraft.result.id])).rows[0].status,'draft');
+ await decideAction(defaultPublish.actionId,identity.userId,'reject');
  const create=await prepareAction('create_prompt',{workspace:'community',title:'Auto draft',body:'First {topic}',visibility:'private'},identity);
  assert.equal(create.status,'completed');assert.equal(create.confirmationRequired,false);assert.equal(create.confirmationUrl,undefined);
  const read=async()=> (await pool.query('SELECT * FROM prompts WHERE id=$1',[create.result.id])).rows[0];
- assert.equal((await read()).status,'draft');assert.equal((await actionStatus(create.actionId,identity)).status,'completed');
+ assert.equal((await read()).visibility,'private');assert.equal((await read()).status,'draft');assert.equal((await actionStatus(create.actionId,identity)).status,'completed');
  await assert.rejects(decideAction(create.actionId,identity.userId,'approve'));
  let prompt=await read();
  const edited=await prepareAction('update_prompt',{workspace:'community',id:prompt.id,revision:promptRevision(prompt),body:'Second {topic}'},identity);

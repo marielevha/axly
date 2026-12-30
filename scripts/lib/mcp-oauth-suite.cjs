@@ -71,7 +71,7 @@ module.exports = async ({ base, pool, restart }) => {
   check(token.scope, 'prompts:read', 'consent can reduce scopes');
   check((await mcp(token.access_token, 'list_my_favorites')).status, 403, 'scope enforced');
   const advertised = await mcp(token.access_token, '', {}, 'tools/list');
-  check(advertised.data.result.tools.map(t => t.name), ['list_my_prompts', 'get_my_prompt'], 'list only authorized tools');
+  check(advertised.data.result.tools.map(t => t.name), ['list_categories', 'list_my_prompts', 'get_my_prompt'], 'list only authorized tools');
   check((await exchange(p, code)).status, 400, 'one-time code');
   check((await mcp(token.access_token, 'list_my_prompts')).status, 401, 'code replay revokes its grant');
   const deny = await consent();
@@ -145,6 +145,7 @@ module.exports = async ({ base, pool, restart }) => {
   check((await mcp(disabled.access_token, 'list_my_prompts')).status, 401, 'suspended user rejected');
   await pool.query("UPDATE internal_user_state SET status='active' WHERE user_id=$1", [uid]);
   await require('./mcp-writes-teams-suite.cjs')({ base, pool, request, mcp, consent, approve, exchange, authorize, a, b, check });
+  await require('./mcp-categories-suite.cjs')({ pool, request, mcp, consent, approve, exchange, authorize, a, b, check });
   const password = await authorize('prompts:read');
   await pool.query("UPDATE internal_users SET password_hash='changed-test-credential' WHERE id=$1", [uid]);
   check((await mcp(password.access_token, 'list_my_prompts')).status, 401, 'password reset invalidates delegated access');

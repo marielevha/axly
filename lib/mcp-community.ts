@@ -1,3 +1,4 @@
+import { translate } from '@/lib/translations';
 import { sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { getPromptById, getRandomPrompt, getTopPrompts, listPrompts } from '@/lib/queries';
@@ -9,11 +10,11 @@ const string = { type: 'string', minLength: 1, maxLength: 200 };
 const filters = { category: string, model: string };
 const limit = { type: 'integer', minimum: 1, maximum: 20, default: 10 };
 export const communityTools = [
-  ['search_prompts', 'Search published public Community prompts.', { query: string, ...filters, limit }],
-  ['get_prompt', 'Read a public prompt with its author attribution and latest version.', { id: { type: 'string', format: 'uuid' } }, ['id']],
-  ['list_categories', 'List approved public Community categories.', {}],
-  ['get_top_prompts', 'Read Community rankings using the existing weighted scoring algorithm.', { scope: { type: 'string', enum: ['all', 'month', 'copies'] }, category: string, limit }],
-  ['get_random_prompt', 'Discover one public Community prompt.', {}],
+  ['search_prompts', translate('en', "mcp.tools.search_prompts.description"), { query: string, ...filters, limit }],
+  ['get_prompt', translate('en', "mcp.tools.get_prompt.description"), { id: { type: 'string', format: 'uuid' } }, ['id']],
+  ['list_categories', translate('en', 'McpCategories.listDescription'), {}],
+  ['get_top_prompts', translate('en', "mcp.tools.get_top_prompts.description"), { scope: { type: 'string', enum: ['all', 'month', "copies"] }, category: string, limit }],
+  ['get_random_prompt', translate('en', "mcp.tools.get_random_prompt.description"), {}],
 ].map(([name, description, properties, required]) => ({
   name, description, inputSchema: { type: 'object', properties, required: required ?? [], additionalProperties: false },
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: name !== 'get_random_prompt', openWorldHint: false },
@@ -22,23 +23,23 @@ export const communityTools = [
 export class McpArgumentsError extends Error {}
 export function validateTool(name: string, args: unknown, tools: McpTool[] = communityTools): Record<string, unknown> {
   const tool = tools.find(t => t.name === name);
-  if (!tool) throw new McpArgumentsError('Unknown tool.');
-  if (!args || typeof args !== 'object' || Array.isArray(args)) throw new McpArgumentsError('Arguments must be an object.');
+  if (!tool) throw new McpArgumentsError(translate('en', "lib.mcplocalization.unknown.tool"));
+  if (!args || typeof args !== 'object' || Array.isArray(args)) throw new McpArgumentsError(translate('en', "lib.mcplocalization.arguments.must.be.an.object"));
   const a = args as Record<string, unknown>;
   const properties = tool.inputSchema.properties as Record<string, Record<string, unknown>>;
   for (const key of Object.keys(a)) {
     const schema = properties[key]; const value = a[key];
-    if (!Object.hasOwn(properties, key)) throw new McpArgumentsError('Unsupported argument.');
+    if (!Object.hasOwn(properties, key)) throw new McpArgumentsError(translate('en', "lib.mcplocalization.unsupported.argument"));
     if (schema.type === 'integer') {
-      if (!Number.isInteger(value) || Number(value) < Number(schema.minimum ?? 1) || Number(value) > Number(schema.maximum ?? 20)) throw new McpArgumentsError('Invalid integer argument.');
+      if (!Number.isInteger(value) || Number(value) < Number(schema.minimum ?? 1) || Number(value) > Number(schema.maximum ?? 20)) throw new McpArgumentsError(translate('en', "lib.mcplocalization.invalid.integer.argument"));
     } else if (typeof value !== 'string' || !value.trim() || value.length > Number(schema.maxLength ?? 200) ||
       (Array.isArray(schema.enum) && !schema.enum.includes(value)) ||
       (typeof schema.pattern === 'string' && !new RegExp(schema.pattern).test(value)) ||
       (schema.format === 'uuid' && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value))) {
-      throw new McpArgumentsError('Invalid argument.');
+      throw new McpArgumentsError(translate('en', "lib.mcplocalization.invalid.argument"));
     }
   }
-  for (const key of tool.inputSchema.required as string[]) if (!(key in a)) throw new McpArgumentsError('Missing required argument.');
+  for (const key of tool.inputSchema.required as string[]) if (!(key in a)) throw new McpArgumentsError(translate('en', "lib.mcplocalization.missing.required.argument"));
   return a;
 }
 

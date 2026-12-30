@@ -1,3 +1,4 @@
+import { translate } from '@/lib/translations';
 import { randomUUID } from 'node:crypto';
 import { getIdentityPool as getDatabasePool } from '@/lib/db';
 import { databaseProvider } from '@/lib/database-config';
@@ -6,7 +7,7 @@ import { ensureInternalAuth } from '@/lib/auth/internal';
 import type { AccountRole } from '@/lib/account-types';
 
 export class AccountError extends Error {
-  constructor(message: string, readonly status = 400) { super(message); }
+  constructor(message: string, readonly status = 400, readonly messageKey?: import('@/lib/translations').MessageKey) { super(message); }
 }
 type Query = { sql: string; params?: unknown[] };
 type Result = { rows: Record<string, unknown>[]; rowCount: number | null };
@@ -18,7 +19,7 @@ export type AccountMutation = {
 /** One transaction includes current administrator checks, the change, revocation and audit. */
 function* operation(actorId: string, mutation: AccountMutation): Generator<Query, void, Result> {
   const actor = (yield { sql: `SELECT u.email,u.role,COALESCE(s.status,'active') AS status FROM internal_users u LEFT JOIN internal_user_state s ON s.user_id=u.id WHERE u.id=$1`, params: [actorId] }).rows[0];
-  if (!actor || actor.role !== 'Administrateur' || actor.status !== 'active') throw new AccountError('Accès administrateur requis.', 403);
+  if (!actor || actor.role !== 'Administrateur' || actor.status !== 'active') throw new AccountError(translate('fr', 'server.messages.administrator.access.required'), 403, "server.messages.administrator.access.required");
   const now = new Date().toISOString();
   let email = mutation.email;
   let detail = '';
@@ -27,13 +28,13 @@ function* operation(actorId: string, mutation: AccountMutation): Generator<Query
     detail = mutation.role!;
   } else {
     const target = (yield { sql: `SELECT u.id,u.email,u.role,u.name,COALESCE(s.status,'active') AS status FROM internal_users u LEFT JOIN internal_user_state s ON s.user_id=u.id WHERE u.id=$1`, params: [mutation.id] }).rows[0];
-    if (!target) throw new AccountError('Compte introuvable.', 404);
+    if (!target) throw new AccountError(translate('fr', 'server.messages.account.not.found'), 404, "server.messages.account.not.found");
     email = String(target.email);
     const removesAdmin = target.role === 'Administrateur' && target.status === 'active' && (mutation.action === 'suspend' || (mutation.action === 'update' && mutation.role !== target.role));
-    if (mutation.id === actorId && (mutation.action === 'suspend' || (mutation.action === 'update' && mutation.role !== target.role))) throw new AccountError('Vous ne pouvez pas suspendre votre compte ou modifier votre propre rôle.');
+    if (mutation.id === actorId && (mutation.action === 'suspend' || (mutation.action === 'update' && mutation.role !== target.role))) throw new AccountError(translate('fr', 'server.messages.you.cannot.suspend.your.account.or.change.your.own.role'), 400, "server.messages.you.cannot.suspend.your.account.or.change.your.own.role");
     if (removesAdmin) {
       const count = (yield { sql: `SELECT count(*) AS n FROM internal_users u LEFT JOIN internal_user_state s ON s.user_id=u.id WHERE u.role='Administrateur' AND COALESCE(s.status,'active')='active'` }).rows[0];
-      if (Number(count.n) <= 1) throw new AccountError('Au moins un administrateur actif doit être conservé.');
+      if (Number(count.n) <= 1) throw new AccountError(translate('fr', 'server.messages.at.least.one.active.administrator.must.be.retained'), 400, "server.messages.at.least.one.active.administrator.must.be.retained");
     }
     if (mutation.action === 'update') {
       yield { sql: 'UPDATE internal_users SET name=$1,role=$2 WHERE id=$3', params: [mutation.name ?? target.name, mutation.role, mutation.id] };
