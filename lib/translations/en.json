@@ -1,4 +1,5 @@
 {
+  "proxy.featureUnavailable": "This feature is unavailable in Community mode.",
   "McpVisibility.description": "Optional; defaults to team. In Community, team means public after confirmed publication. In Teams, it means the organization or selected team only, never public Community. Set private explicitly for author-only access. Creation always saves a draft; publication still requires confirmation.",
   "ui.contributions.amountStatus": "Amount / status",
   "ui.contributions.supporter": "Supporter",

@@ -1,4 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { translate, type MessageKey } from '@/lib/translations';
+import { mcpLanguage } from '@/lib/mcp-localization';
 import { isSameOrigin, publicUrl } from '@/lib/request-origin';
 import { getSessionFromRequest } from '@/lib/auth/session';
 import { englishPagePath } from '@/lib/route-aliases';
@@ -16,6 +18,9 @@ export async function proxy(req: NextRequest) {
   return response;
 }
 async function route(req: NextRequest, headers: Headers): Promise<NextResponse> {
+  const language = mcpLanguage(req);
+  const localizedError = (key: MessageKey, status: number, extraHeaders: Record<string, string> = {}) =>
+    NextResponse.json({ error: translate(language, key) }, { status, headers: { 'content-language': language, 'cache-control': 'no-store', ...extraHeaders } });
   const localized = splitPublicLocale(req.nextUrl.pathname);
   // Derive locale from the URL, never a client-supplied header.
   headers.delete(LOCALE_HEADER);
@@ -49,7 +54,7 @@ async function route(req: NextRequest, headers: Headers): Promise<NextResponse> 
   if (path === '/api/mcp' || path === '/api/mcp/personal' || path.startsWith('/api/oauth/') || path.startsWith('/.well-known/oauth-')) return pass();
   if (communityOnlyEnabled() && isExtendedFeaturePath(englishPagePath(path) ?? path)) {
     return path.startsWith('/api/')
-      ? NextResponse.json({ error: 'Fonctionnalité indisponible en mode Community.' }, { status: 404 })
+      ? localizedError('proxy.featureUnavailable', 404)
       : NextResponse.redirect(publicUrl('/', req));
   }
   if (path === '/api/billing/webhook' && req.method === 'POST') return pass();
@@ -61,7 +66,7 @@ async function route(req: NextRequest, headers: Headers): Promise<NextResponse> 
   if (['/login','/register','/forgot-password','/reset-password','/verify-email','/unavailable'].includes(path) || path.startsWith('/api/auth/') || path.startsWith('/_next/') || ['/favicon.ico', '/axly-notif.svg'].includes(path)) return pass();
   if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !isSameOrigin(req)) {
     logger.warn('security.origin_rejected', context());
-    return NextResponse.json({ error: 'Origine refusée.' }, { status: 403 });
+    return localizedError('lib.mailhttp.origin.refused', 403);
   }
   if ((['GET', 'HEAD'].includes(req.method) && ['/support', '/support/thanks', '/api/support', '/api/support/receipt'].includes(path)) || (req.method === 'POST' && ['/api/support/checkout', '/api/support/capture'].includes(path))) return pass();
   // Public copies still require the origin check above and parent access checks in the handler.
@@ -80,11 +85,11 @@ async function route(req: NextRequest, headers: Headers): Promise<NextResponse> 
   try { if (await getSessionFromRequest(req)) return pass(); }
   catch (error) {
     logger.error('proxy.session_unavailable', { ...context(), error });
-    if (path.startsWith('/api/')) return NextResponse.json({error:'Le service est temporairement indisponible. Réessayez dans un instant.'},{status:503,headers:{'cache-control':'no-store','retry-after':'5'}});
+    if (path.startsWith('/api/')) return localizedError('errors.unavailable', 503, { 'retry-after': '5' });
     const unavailable = new URL('/unavailable',req.url);
     return NextResponse.rewrite(unavailable,{request:{headers},status:503,headers:{'cache-control':'no-store','retry-after':'5'}});
   }
-  if (path.startsWith('/api/')) return NextResponse.json({ error: 'Authentification requise.' }, { status: 401 });
+  if (path.startsWith('/api/')) return localizedError('errors.authentication', 401);
   const login = publicUrl('/login', req);
   login.searchParams.set('next', req.nextUrl.pathname + req.nextUrl.search);
   return NextResponse.redirect(login);

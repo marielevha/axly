@@ -59,7 +59,7 @@ let calls = 0;
 function files(directory) {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap(item => item.isDirectory() ? files(path.join(directory, item.name)) : /\.tsx?$/.test(item.name) ? [path.join(directory, item.name)] : []);
 }
-for (const file of ['app', 'components', 'lib'].flatMap(directory => files(path.join(root, directory))).filter(file => !file.includes(path.join('lib', 'translations')))) {
+for (const file of [...['app', 'components', 'lib'].flatMap(directory => files(path.join(root, directory))), path.join(root, 'proxy.ts')].filter(file => !file.includes(path.join('lib', 'translations')))) {
   const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
   const policyErrors = sourcePolicyViolations(source, path.relative(root, file));
   assert.deepEqual(policyErrors, [], policyErrors.join('\n'));

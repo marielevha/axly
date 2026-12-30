@@ -1,4 +1,5 @@
 {
+  "proxy.featureUnavailable": "Fonctionnalité indisponible en mode Community.",
   "McpVisibility.description": "Facultative ; team par défaut. Dans Community, team signifie public après confirmation de publication. Dans Teams, la visibilité reste limitée à l’organisation ou à l’équipe sélectionnée, jamais à Community. Préciser private pour un accès réservé à l’auteur. La création enregistre toujours un brouillon ; la publication nécessite toujours une confirmation.",
   "ui.contributions.amountStatus": "Montant / statut",
   "ui.contributions.supporter": "Contributeur",

@@ -1,10 +1,19 @@
-process.env.DB_PROVIDER='sqlite';process.env.SQLITE_PATH=':memory:';process.env.AXLY_MAIL_ENABLED='false';process.env.AXLY_MAIL_PROVIDER='disabled';
+process.env.AXLY_COMMUNITY_ONLY='false';process.env.DB_PROVIDER='sqlite';process.env.SQLITE_PATH=':memory:';process.env.AXLY_MAIL_ENABLED='false';process.env.AXLY_MAIL_PROVIDER='disabled';
 const assert=require('node:assert/strict'),path=require('node:path'),{load,root}=require('./lib/load-typescript.cjs');
 const mod=file=>load(path.join(root,file));const {translate}=mod('lib/translations/index.ts');
 const {workspaceFailure,WorkspaceError}=mod('lib/workspaces.ts');const {supportFailure}=mod('lib/support.ts');const {SupportError}=mod('lib/support-payment.ts');
 const {securityRoute}=mod('lib/auth/security-http.ts');const {handleMcp}=mod('lib/mcp-http.ts');const {actionTools,requiredWriteScope}=mod('lib/mcp-actions.ts');const {communityTools}=mod('lib/mcp-community.ts');
 (async()=>{
  for(const lang of ['en','fr']){
+  const {NextRequest}=require('next/server');const {proxy}=mod('proxy.ts');
+  const unauthenticated=await proxy(new NextRequest('https://axly.example.test/api/workspaces',{headers:{cookie:'axly-lang='+lang}}));
+  assert.equal(unauthenticated.status,401);assert.equal(unauthenticated.headers.get('content-language'),lang);assert.equal((await unauthenticated.json()).error,translate(lang,'errors.authentication'));
+  const originDenied=await proxy(new NextRequest('https://axly.example.test/api/prompts',{method:'POST',headers:{cookie:'axly-lang='+lang,origin:'https://other.example.test'}}));
+  assert.equal(originDenied.status,403);assert.equal((await originDenied.json()).error,translate(lang,'lib.mailhttp.origin.refused'));
+  process.env.AXLY_COMMUNITY_ONLY='true';
+  const unavailable=await proxy(new NextRequest('https://axly.example.test/api/workspaces',{headers:{cookie:'axly-lang='+lang}}));
+  assert.equal(unavailable.status,404);assert.equal((await unavailable.json()).error,translate(lang,'proxy.featureUnavailable'));
+  process.env.AXLY_COMMUNITY_ONLY='false';
   const req=new Request('https://axly.example.test/api/test',{headers:{cookie:'axly-lang='+lang}});
   const key='server.messages.workspace.not.found';const r=workspaceFailure(new WorkspaceError(translate('fr',key),404,key),req);
   assert.equal(r.status,404);assert.equal(r.headers.get('content-language'),lang);assert.equal((await r.json()).error,translate(lang,key));
