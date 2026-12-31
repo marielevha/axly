@@ -8,7 +8,7 @@ import { verifiedEmails } from '@/lib/auth/verification';
 // ---------------------------------------------------------------------------
 import { db } from "@/lib/db";
 import { activeWorkspace, scopeKey } from '@/lib/workspace-context';
-import { sql, eq, and, inArray, type SQL } from "drizzle-orm";
+import { sql, eq, and, inArray, getTableColumns, type SQL } from "drizzle-orm";
 import {
   badgeDefinitions,
   badgeDesigns,
@@ -87,6 +87,8 @@ function toDate(v: unknown): Date | null {
 }
 
 export async function loadBadges(filter?: { ids?: string[]; activeOnly?: boolean }): Promise<LoadedBadge[]> {
+  const { id: designId, ...designColumns } = getTableColumns(badgeDesigns);
+  const { id: rulesId, ...rulesColumns } = getTableColumns(badgeRuleSets);
   const where: SQL[] = [];
   if (filter?.ids) {
     if (filter.ids.length === 0) return [];
@@ -94,7 +96,13 @@ export async function loadBadges(filter?: { ids?: string[]; activeOnly?: boolean
   }
   if (filter?.activeOnly) where.push(eq(badgeDefinitions.status, "active"));
   const rows = await db
-    .select({ def: badgeDefinitions, design: badgeDesigns, rules: badgeRuleSets })
+    .select({
+      def: badgeDefinitions,
+      // Drizzle detects missing LEFT JOIN rows from the first selected column.
+      // Historical created_at values may legitimately be NULL: use a non-null ID first.
+      design: { id: designId, ...designColumns },
+      rules: { id: rulesId, ...rulesColumns },
+    })
     .from(badgeDefinitions)
     .leftJoin(badgeDesigns, eq(badgeDesigns.badgeId, badgeDefinitions.id))
     .leftJoin(badgeRuleSets, eq(badgeRuleSets.badgeId, badgeDefinitions.id))
